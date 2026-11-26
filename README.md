@@ -20,7 +20,8 @@ network). It offers two tools. Neither returns a secret value.
   a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
   `origin_changed`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `protonpass_tools/browser_fill.py` and the core).
   `origin` is exactly `scheme://host[:port]` (no path). The item is the only one in a vault with `fill` on whose URL has exactly that
-  origin; several give `ambiguous` with their ids (and titles where the vault has `titles`) and a second call names one with `item_id`.
+  origin; several give `ambiguous` with their ids and a second call names one with `item_id`. Titles are listed only for a vault with
+  `titles` on; with it off the candidates are ids only, so turn `titles` on for the vault used for logins if the model should choose.
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
   refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`.
