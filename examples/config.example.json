@@ -1,0 +1,17 @@
+{
+  "schema": "protonpass-tools.config/v1",
+  "session": {
+    "directory": "/opt/example/proton-cli-session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton-cli"
+  },
+  "vaults": {
+    "example-vault": {
+      "vault_id": "example-vault-id",
+      "share_id": "example-share-id",
+      "search": true,
+      "titles": true,
+      "read": ["login.username"]
+    }
+  }
+}
