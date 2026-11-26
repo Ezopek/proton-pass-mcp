@@ -40,7 +40,7 @@ class ServerProcess(unittest.TestCase):
         replies = self.run_server("--config", EXAMPLE, "--audit-log", self.audit)
         self.assertEqual([r["id"] for r in replies], [1, 2, 3])
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "proton-pass-mcp")
-        self.assertEqual([t["name"] for t in replies[1]["result"]["tools"]], ["status"])
+        self.assertEqual([t["name"] for t in replies[1]["result"]["tools"]], ["status", "login"])
         receipt = json.loads(replies[2]["result"]["content"][0]["text"])
         self.assertEqual((receipt["outcome"], list(receipt["scope"])), ("ok", ["example-vault"]))
         with open(self.audit, encoding="utf-8") as handle:
