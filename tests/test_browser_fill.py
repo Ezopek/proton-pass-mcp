@@ -431,6 +431,16 @@ class Refusals(Browser):
         self.assertEqual(self.page.dom, {"username": USER}, "the password was never written; the identifier stays, as after any submit")
         self.assertEqual((self.page.submits, len(self.capture.scripts("clear"))), (0, 1))
 
+    def test_a_focus_listener_that_moves_the_action_stops_the_typing_before_the_value_is_set(self):
+        for kind, dom in (("password", {"username": USER}), ("username", {})):
+            with self.subTest(kind=kind):
+                self.setUp()
+                self.page.flip_action_on_focus = kind
+                result = self.tool()
+                self.assertEqual((result["outcome"], result["code"]), bf.ORIGIN_CHANGED[:2])
+                self.assertEqual(self.page.dom, dom, "the value of the field whose focus moved the action was never set")
+                self.assertEqual(self.page.submits, 0)
+
     def test_a_listener_that_moves_the_action_after_the_last_field_is_origin_changed_too(self):
         self.page.flip_action_after = "password"
         result = self.tool()

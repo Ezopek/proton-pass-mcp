@@ -33,6 +33,7 @@ class FakePage:
         self.sticky = ()  # field kinds a page framework writes back after they were cleared
         self.ready = True  # False: the current document is still being parsed
         self.action_same = True  # False: the form's action (as the browser resolves it) has another origin than the page
+        self.flip_action_on_focus = None  # a field kind whose focus listener points the form's action at another origin
         self.flip_action_after = None  # a field kind whose input listener points the form's action at another origin once it was typed
 
     def navigate(self, origin=None):
@@ -111,8 +112,10 @@ class FakeCapture:
             return {"code": "form"}  # all fields in one form that posts to this origin, or nothing is written
         filled = []
         for kind in [kind for kind in kinds if kind != page.vanish]:
-            if filled and not page.action_same:
-                return {"code": "action", "filled": filled}  # the form moved while typing: nothing more is typed
+            if kind == page.flip_action_on_focus:
+                page.action_same = False
+            if not page.action_same:
+                return {"code": "action", "filled": filled}  # the form moved while typing (or on a focus): nothing more is typed
             page.dom[kind] = plan["values"][kind]
             filled.append(kind)
             if kind == page.flip_action_after:
