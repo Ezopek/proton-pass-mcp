@@ -111,8 +111,8 @@ class Server:
         arguments = params.get("arguments") if isinstance(params, dict) else None
         tool = TOOLS.get(name) if isinstance(name, str) else None
         if tool is None or not (arguments is None or isinstance(arguments, dict)):
-            # the unknown name is never echoed or logged: the client chose it
-            self._audit("unknown", None, None, "denied", "unknown_operation" if tool is None else "invalid_request")
+            # an unknown name is never echoed or logged (the client chose it); a known tool with bad arguments is logged by name
+            self._audit("unknown" if tool is None else name, None, None, "denied", "unknown_operation" if tool is None else "invalid_request")
             raise RpcError(INVALID_PARAMS, "unknown tool" if tool is None else "invalid arguments")
         try:
             receipt, vault, item_id = tool["run"](self._core, {} if arguments is None else arguments)

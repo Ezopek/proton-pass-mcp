@@ -260,7 +260,7 @@ class AuditLog(ServerCase):
         self.assertEqual(len(lines), 4)
         self.assertEqual([(l["tool"], l["outcome"], l["code"]) for l in lines], [
             ("status", "ok", "none"), ("status", "denied", "invalid_request"),
-            ("unknown", "denied", "unknown_operation"), ("unknown", "denied", "invalid_request")])
+            ("unknown", "denied", "unknown_operation"), ("status", "denied", "invalid_request")])
         for line in lines:
             self.assertEqual(set(line), {"tool", "vault", "item_id", "outcome", "code", "time"})
             self.assertIsNone(line["vault"])
