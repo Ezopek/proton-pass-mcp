@@ -6,6 +6,7 @@ checks of the released binary (2026-11-16, "Observed checks"), and the **live ob
 development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
 The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
+The server's tools are `status` and `login`; the other operations below (read, create, update, trash, ...) are operations of the Core that the backend implements, not server tools.
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
@@ -134,7 +135,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   The binary may differ; the parsers are closed and fail closed.
 - Discovery completeness is a source reading (see above), trashed items are invisible to it, and `vault_id` is verified by `vaults list` per
   call (an extra process). Not proved: that a built binary behaves as its source reads; a hidden-item rule outside the listing code;
-  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the server's way back (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
+  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the Core's way back (the server exposes no tool for them) (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
 - `contained` is always False for the real runner (as for the official backend), so refusals other than a validated success surface as
   `upstream_unavailable`.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
