@@ -179,6 +179,12 @@ class FieldRecords(unittest.TestCase):
             body = self.site.handle("GET", "/" + variant, HOST_A)[2].decode()
             self.assertIn("/__field?variant=%s&name=" % variant, body)
 
+    def test_the_watch_script_reports_on_events_at_once_and_on_submit_and_page_hide_and_polls_for_silent_writes(self):
+        body = self.site.handle("GET", "/plain", HOST_A)[2].decode()
+        for part in ("['input', 'change']", "}, true);", "document.addEventListener('submit', all, true)",
+                     "window.addEventListener('pagehide', all)", "setInterval(all, 200)"):
+            self.assertIn(part, body)
+
     def test_reset_clears_attempts_fields_and_sessions(self):
         _, head, _ = post(self.site, "/plain", good())
         self.site.handle("GET", "/__field?variant=plain&name=password&length=3")
