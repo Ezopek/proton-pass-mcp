@@ -348,7 +348,7 @@ def parse_fill_item(stdout, request, contract):
                                                        for name in ("username", "email", "password")))
     seeds = [doc.get("totp")] + [f.get("value") for f in doc.get("fields") or () if _is(f, dict) and f.get("type") == "totp"]
     return {"state": contract.state_map[_STATES[doc["state"]]], "revision": doc["revision"], "urls": tuple(urls),
-            "username": doc.get("username", ""), "email": doc.get("email", ""), "password": doc.get("password", ""),
+            "name": doc.get("name", ""), "username": doc.get("username", ""), "email": doc.get("email", ""), "password": doc.get("password", ""),
             "has_totp": any(_is(seed, str) and seed != "" for seed in seeds)}
 
 

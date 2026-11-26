@@ -18,12 +18,16 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 network). It offers two tools. Neither returns a secret value.
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
-- `login(origin, item_id?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
+- `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
   a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
-  `origin_changed`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `protonpass_tools/browser_fill.py` and the core).
+  `origin_changed`, `title_mismatch`, `title_not_unique`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `protonpass_tools/browser_fill.py` and the core).
   `origin` is exactly `scheme://host[:port]` (no path). The item is the only one in a vault with `fill` on whose URL has exactly that
-  origin; several give `ambiguous` with their ids and a second call names one with `item_id`. Titles are listed only for a vault with
-  `titles` on; with it off the candidates are ids only, so turn `titles` on for the vault used for logins if the model should choose.
+  origin; several give `ambiguous` with their ids and a second call names one with `item_id` and `item_title` (the candidate's title, copied
+  exactly; each is required with the other, else `invalid_request`), so the client's permission prompt shows the entry's name and not only
+  its id. Titles are listed only for a vault with `titles` on; with it off the candidates are ids only and such an item cannot be chosen
+  by id: `permission_denied`, so turn `titles` on for the vault used for logins if the model should choose. The title is compared exactly
+  (no case folding, trimming or normalisation) before any secret is read: another title is `title_mismatch`, and a title that another
+  candidate in a vault with `titles` on also has is `title_not_unique` (rename one entry). The title is not written to the audit log.
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
   refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`.

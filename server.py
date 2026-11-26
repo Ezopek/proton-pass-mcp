@@ -69,13 +69,16 @@ TOOLS = {
                        "(for example ok, ambiguous, ambiguous_tab, browser_required, no_matching_login, origin_changed) and, for "
                        "ambiguous, the candidate item ids and titles. Open the site's login page in a tab first, then call this with "
                        "its origin, written exactly as scheme://host[:port] with no path (for example https://www.example.com). "
-                       "When several saved logins match, call again with item_id set to one of the candidates. The tab must be the "
-                       "only open tab with that origin: close any other. When you have finished the work, close the tab you opened: "
+                       "When several saved logins match, call again with item_id and item_title set to one candidate's item id and "
+                       "title, copied exactly. A candidate listed without a title key cannot be chosen: tell the user. The tab must "
+                       "be the only open tab with that origin: close any other. When you have finished the work, close the tab you opened: "
                        "left-over tabs with the same origin make the next call fail with ambiguous_tab. Never type a password or a "
                        "code yourself.",
         "inputSchema": {"type": "object",
                         "properties": {"origin": {"type": "string", "description": "scheme://host[:port] of the open login page"},
-                                       "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"}},
+                                       "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"},
+                                       "item_title": {"type": "string", "description": "that candidate's title, copied exactly; "
+                                                      "required with item_id"}},
                         "required": ["origin"], "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
         "run": _login,

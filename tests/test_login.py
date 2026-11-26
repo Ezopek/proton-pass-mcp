@@ -113,10 +113,14 @@ class Success(LoginCase):
         self.assertIn("ambiguous_tab", tool["description"])
         self.assertEqual(tool["inputSchema"], {"type": "object", "required": ["origin"], "additionalProperties": False, "properties": {
             "origin": {"type": "string", "description": "scheme://host[:port] of the open login page"},
-            "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"}}})
+            "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"},
+            "item_title": {"type": "string", "description": "that candidate's title, copied exactly; required with item_id"}}})
+        self.assertIn("item_id and item_title set to one candidate's item id and title, copied exactly", tool["description"])
+        self.assertIn("A candidate listed without a title key cannot be chosen: tell the user.", tool["description"])
 
     def test_the_input_is_closed_through_the_server(self):
-        for arguments in ({}, {"item_id": "L-1"}, {"origin": ORIGIN, "vault": "work"}, {"origin": ORIGIN + "/path"}, {"origin": 5}):
+        for arguments in ({}, {"item_id": "L-1"}, {"origin": ORIGIN, "item_id": "L-1"}, {"origin": ORIGIN, "item_title": "Synthetic login"},
+                          {"origin": ORIGIN, "vault": "work"}, {"origin": ORIGIN + "/path"}, {"origin": 5}):
             with self.subTest(arguments=arguments):
                 self.refused(self.call_login(arguments), bf.INVALID_REQUEST)
         reply = self.rpc("tools/call", {"name": "login", "arguments": "x"})  # not an object: a protocol error, logged under its name
@@ -135,7 +139,8 @@ class ItemChoice(LoginCase):
         self.refused(result, base.AMBIGUOUS)
         self.assertEqual(result["candidates"], [{"vault": "work", "item_id": "L-1"}, {"vault": "work", "item_id": "L-3"}])
         self.assertEqual(self.browser.close_count(), len(self.browser.sockets))
-        named = self.call_login({"origin": ORIGIN, "item_id": "L-3"})
+        self.configure(work={"fill": True, "fill_otp": True, "titles": True})  # an item is chosen by its id and title
+        named = self.call_login({"origin": ORIGIN, "item_id": "L-3", "item_title": "Second work login"})
         self.assertEqual((named["outcome"], named["item_id"]), ("ok", "L-3"))
         self.assertEqual(self.written()[0]["arguments"][0]["value"]["values"]["password"], "second-password")
         self.assertEqual([(l["code"], l["item_id"]) for l in self.audit()], [("none", None), ("none", "L-3")])
@@ -150,7 +155,7 @@ class ItemChoice(LoginCase):
     def test_a_named_item_that_is_not_a_candidate_finds_no_login_and_reads_no_secret(self):
         for item_id in ("L-2", "N-1", "X-9"):  # another origin, a note, no such item
             with self.subTest(item_id=item_id):
-                self.refused(self.call_login({"origin": ORIGIN, "item_id": item_id}), base.NO_MATCH)
+                self.refused(self.call_login({"origin": ORIGIN, "item_id": item_id, "item_title": "Synthetic login"}), base.NO_MATCH)
         self.assertNotIn("get", self.verbs())
 
     def test_an_origin_without_a_saved_login_finds_none(self):
@@ -296,7 +301,7 @@ class ResultCodes(LoginCase):
             self.page.fields = {"username": False, "password": False, "otp": False}
 
         def no_matching_login():
-            self.login_args = {"origin": ORIGIN, "item_id": "nope"}
+            self.login_args = {"origin": ORIGIN, "item_id": "nope", "item_title": "x"}
 
         def origin_changed():
             self.page.action_same = False

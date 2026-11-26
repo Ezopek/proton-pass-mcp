@@ -17,6 +17,7 @@ CODES = frozenset({
     "resource_limit", "coverage_unknown", "upstream_rejected", "commit_unknown",
     # browser login fill: refusals of the fill tool, fixed words only
     "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
+    "title_mismatch", "title_not_unique",
 })
 NEXT_ACTIONS = frozenset({"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"})
 

@@ -15,7 +15,9 @@ VOCAB_CODES = {"none", "unknown_operation", "invalid_request", "invalid_reason",
                "capability_disabled", "permission_denied", "session_unavailable", "upstream_unavailable",
                "schema_mismatch", "field_missing", "resource_limit", "coverage_unknown", "upstream_rejected", "commit_unknown",
                # CHANGED (browser login fill): the fill tool's own refusals
-               "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring"}
+               "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
+               # CHANGED (login item title): the title check's refusals
+               "title_mismatch", "title_not_unique"}
 VOCAB_NEXT = {"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"}
 
 
