@@ -1,0 +1,28 @@
+name: mutation
+# Advisory: it reports which mutants of the stage's decision code the tests miss. It is not the `gate` job and no branch rule waits for it
+# (the job also never turns red on surviving mutants). Details: docs/MUTATION-TESTING.md.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  mutation:
+    name: mutation
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the sandbox
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+
+      - name: Mutation run on the decision code
+        run: /usr/bin/python3 -B -I scripts/test_mutation.py --summary "$GITHUB_STEP_SUMMARY"
