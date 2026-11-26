@@ -147,9 +147,9 @@ WRITE_JS = r"""function (plan) {
   kinds.forEach(function (kind, i) {
     var el = els[i];
     if (moved || !el.isConnected) return;
-    // a listener of the page (on the field typed before) may have pointed the form at another origin: type nothing more
-    if (filled.length && !sameAction()) { moved = true; return; }
     el.focus();
+    // a listener of the page (on the focus, or on the field typed before) may have pointed the form at another origin: type nothing more
+    if (!sameAction()) { moved = true; return; }
     setter.call(el, plan.values[kind]);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
