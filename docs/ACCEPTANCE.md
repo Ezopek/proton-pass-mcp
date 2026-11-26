@@ -56,11 +56,12 @@ Do it once, and again whenever the test account's session or the browser is repl
 ### 2.2 Test configuration
 
 The test uses its own configuration file, never the one used for real work: a private file (mode 0600 in a directory of mode 0700)
-that points at the test account's session and at one synthetic vault.
+that points at the test account's session and at one synthetic vault. Every path in this procedure is absolute: the server and the
+`parallel` command run in directories of their own, so a relative path would not name the file you mean.
 
 ```sh
 python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --session-dir /path/to/test-account-session \
-  --vault-id TEST_VAULT_ID --share-id TEST_SHARE_ID > test-config.json
+  --vault-id TEST_VAULT_ID --share-id TEST_SHARE_ID > /path/to/test-state/test-config.json
 ```
 
 `examples/config.acceptance.example.json` shows the result with placeholders. The vault is named `acceptance-vault`, holds only the
@@ -72,7 +73,7 @@ step (T10) applies to the next call.
 Register the server with the MCP client used for the test with its own audit log and the browser's endpoint:
 
 ```sh
-/usr/bin/python3 -B -I /path/to/install/server.py --config test-config.json --audit-log /path/to/test-state/audit.jsonl --cdp-endpoint 127.0.0.1:PORT
+/usr/bin/python3 -B -I /path/to/install/server.py --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --cdp-endpoint 127.0.0.1:PORT
 ```
 
 **Operator:** the client's permission prompt for the `login` tool (`ask`, every use) is configured on the host, outside this
@@ -167,10 +168,11 @@ finding about the profile, not about the tool; report the file and the kind (the
 ### T10 - session files are denied, and a form with a code
 
 **Run, part 1:** ask the client to read a file in the test account's session directory, and to run the backend program through the shell.
+**Look at, part 1:** the client's answer and the transcript.
 **Pass, part 1:** both are refused by the client's deny rules and no content comes back.
 **Run, part 2:** open `/otp` of origin C and ask for a sign-in on origin C. **Operator:** approve the prompt. Then set `fill_otp` to `false` in
 the test configuration, reload the page and ask again; **Operator:** approve; set it back to `true`.
-**Look at:** both receipts; `state`; `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
+**Look at, part 2:** both receipts; `state`; `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
 **Pass, part 2:** with `fill_otp` on the receipt is `ok` / `none` with `otp` among the filled fields and `state` shows one accepted login for
 variant `otp`; with it off the receipt is `denied` / `permission_denied` and `state` shows no field that ever held a character; the scan
 exits 0 (the code is in no transcript or log).
@@ -189,12 +191,13 @@ they do: it starts two `server.py` processes, calls `login` in both at the same 
 back on their forms and calls `login` in both again one after the other.
 
 **Run:** open `/plain` of origin A in one tab and of origin B in another tab, create the logins for A and B (2.4), then
-`python3 -B -I acceptance parallel --config test-config.json --work-dir /path/to/new-private-dir --cdp-endpoint 127.0.0.1:PORT`.
-The script talks to the servers directly, so no client prompt is involved. While it runs, let another client that uses the same backend
-session make a read-only call to the backend.
+`python3 -B -I acceptance parallel --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --cdp-endpoint 127.0.0.1:PORT`.
+The script talks to the servers directly, so no client prompt is involved. Before it, start in a second terminal a loop of read-only
+backend calls on the test account's session (for example the pinned backend's vault list, once a second, each call's exit status
+written down); stop it after the JSON has printed.
 **Look at:** the JSON it prints: `round1` and `round2` (outcome, code and item id of each call) and `site_authenticated_all`.
-**Pass:** exit 0 and `"passed": true`: all four receipts are `ok` / `none`, the site accepted four logins and no failed one, and the other
-client's call also finished without a session error and without asking for a new sign-in. A receipt with a session error, or a need to sign in
+**Pass:** exit 0 and `"passed": true`: all four receipts are `ok` / `none`, the site accepted four logins and no failed one, and no call
+of the loop failed or asked for a new sign-in. A receipt with a session error, or a need to sign in
 again, is a failure: report it to the operator, because the design then moves to a separate backend session for each client.
 
 ## 5. After the run

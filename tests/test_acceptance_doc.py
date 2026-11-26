@@ -24,13 +24,19 @@ class Procedure(unittest.TestCase):
         self.assertEqual(sorted(self.sections), ["T1", "T10", "T11", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
         self.assertIn("## 4. A7 - two parallel logins", self.text)
 
-    def test_every_step_says_what_to_run_what_to_look_at_and_what_passes(self):
-        for step, text in self.sections.items():
-            for part in ("**Run", "**Look at:**", "**Pass"):
-                self.assertIn(part, text, step)
+    def test_every_step_says_what_to_run_what_to_look_at_and_what_passes_once_for_each_of_its_parts(self):
         a7 = self.text[self.text.index("## 4. A7"):]
-        for part in ("**Run:**", "**Look at:**", "**Pass:**"):
-            self.assertIn(part, a7)
+        for step, text in list(self.sections.items()) + [("A7", a7)]:
+            counts = [len(re.findall(r"^\*\*%s\b" % part, text, re.M)) for part in ("Run", "Look at", "Pass")]
+            self.assertGreater(counts[0], 0, step)
+            self.assertEqual(counts, [counts[0]] * 3, step)
+
+    def test_the_paths_in_the_commands_are_absolute(self):
+        for line in (l for l in self.text.splitlines() if not l.startswith("|")):  # the table rows name placeholders
+            for flag in ("--config", "--work-dir", "--audit-log", "--session-dir", "--executable"):
+                for value in re.findall(flag + r" (\S+)", line):
+                    self.assertTrue(value.startswith(("/", "$")), line)
+        self.assertNotIn("> test-config.json", self.text)
 
     def test_the_steps_that_need_the_operator_are_marked(self):
         for step in ("T2", "T3", "T4", "T5", "T7", "T8", "T10", "T11"):
