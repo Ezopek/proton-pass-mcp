@@ -150,10 +150,10 @@ def main():
         with open(log, "wb") as fh:
             code = run(bwrap(work, venv) + ["/venv/bin/python", "-B", "-m", "mutmut", "run", "--max-children", str(opts.max_children)]
                        + patterns(), stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT, timeout=opts.timeout)
-        if code != 0:
-            with open(log, encoding="utf-8", errors="replace") as fh:
-                sys.stderr.write("".join(re.sub(r"[\r\u2800-\u28ff]", "", line) for line in fh.readlines()[-30:]))
         counts, survivors = collect(work)
+        if code != 0 or not any(counts.values()):  # the tool could not run: show why, by running the unmutated tests in the same sandbox
+            run(bwrap(work, venv) + ["--chdir", "/work/mutants", "/venv/bin/python", "-B", "-m", "pytest", "-x", "-q", "--tb=short", "-p", "no:cacheprovider",
+                                     "--ignore=tests/test_static_imports.py", "tests/"], stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         version = subprocess.run([os.path.join(venv, "bin", "python"), "-c", "import importlib.metadata as m; print(m.version('mutmut'))"],
                                  capture_output=True, text=True, check=False).stdout.strip()
         text = report(counts, survivors, version)
