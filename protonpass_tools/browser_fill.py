@@ -22,7 +22,8 @@ One call, in this order (the design is the browser-login-fill proposal, settled 
    process only (``Core._fill``). It refuses (a code field without ``fill_otp``, a field the item has no value for) before anything is typed,
    so a form is never filled in part.
 6. One ``Runtime.callFunctionOn`` in the same isolated world context writes the values and submits the form. The script itself checks nonce,
-   ``location.origin``, the form and its ``action`` first and answers ``origin_changed`` before it writes anything. A navigation destroys
+   ``location.origin``, the form and its ``action`` first and answers ``origin_changed`` before it writes anything, and stops typing (``origin_changed``, never ``ok``) when a listener of the page moves the
+   ``action`` to another origin while the fields are typed. A navigation destroys
    the context, so the CDP call fails; so does a lost answer after the write, and the two cannot be told apart: a CDP error is
    ``commit_unknown``.
 7. From that call on, whatever happens (a reply, a refusal, a timeout, a CDP error, a dropped connection), the final check runs: it waits for
@@ -142,16 +143,19 @@ WRITE_JS = r"""function (plan) {
   }
   if (!whole()) return { code: "form" };
   var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-  var filled = [];
+  var filled = [], moved = false;
   kinds.forEach(function (kind, i) {
     var el = els[i];
-    if (!el.isConnected) return;
+    if (moved || !el.isConnected) return;
+    // a listener of the page (on the field typed before) may have pointed the form at another origin: type nothing more
+    if (filled.length && !sameAction()) { moved = true; return; }
     el.focus();
     setter.call(el, plan.values[kind]);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
     filled.push(kind);
   });
+  if (moved || !sameAction()) return { code: "action", filled: filled };  // typed, but the form no longer posts to this origin: not submitted, not success
   var submitted = false;
   if (filled.length === kinds.length && whole()) {
     form.requestSubmit();
