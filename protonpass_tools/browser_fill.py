@@ -1,50 +1,46 @@
 """Host boundary of the browser login fill: logs in on the page a CDP-driven browser already has open.
 
-It imports no browser or host module and runs no process. The CDP handle and the tab focus are injected: ``make_handler`` and ``fill_login``
-take a ``capture`` callable (returns the handle on the page session, or raises when there is none) and a ``focus`` callable (a best-effort
-request to point that session at a suitable tab; its result and any exception are dropped). The tests inject fakes. It opens no socket itself:
-the CDP handle is the caller's.
+It imports no browser or host module and runs no process. The CDP handle is injected: ``fill_login`` takes an ``open_page`` callable that
+gets the origin the model asked for and returns the handle on the one tab whose main document has that origin (``cdp.make_open_page``), raises
+``AmbiguousTab`` when several tabs have it and any other exception when there is none. The tests inject fakes. It opens no socket itself.
 
 One call, in this order (the design is the browser-login-fill proposal, settled here):
 
-1. The model's input is closed: at most ``vault`` and ``item_id``. No URL, value, endpoint, selector or switch exists to name; the tool always
-   submits.
-2. The permission gate: ``core.call("status")`` must show a vault with ``fill`` enabled, else the call ends before any page script ran. (This
-   is a second log record of the plugin for the call: one ``status`` line before the ``fill`` line.)
-3. The handle: first ``focus(task_id or "default")`` asks the host to point its page session at
-   a tab (the host's choice, typically the tab being driven if it is ``http(s)``, else the first ``http(s)`` tab); when the focus does nothing or
-   fails in any way, the session stays as it is. Then
-   ``capture(task_id or "default")`` takes the handle on that session. None: ``browser_required``. The login can therefore happen in a different
-   tab from the one the model is looking at (the host's choice); the item match by exact origin and the isolated-world checks are unchanged.
+1. The model's input is closed: ``origin`` (required, exactly ``scheme://host[:port]`` as ``core.url_origin`` spells it) and ``item_id``
+   (optional). No URL, value, endpoint, selector or switch exists to name; the tool always submits.
+2. The permission gate: ``core.call("status")`` must show a vault with ``fill`` enabled, else the call ends before any tab was opened or
+   page script ran. (This is a second log record of the plugin for the call: one ``status`` line before the ``fill`` line.)
+3. The handle: ``open_page(origin)``. Several tabs: ``ambiguous_tab``; none or a failure: ``browser_required``. The handle is closed when
+   the call ends.
 4. Inspection, in an ISOLATED WORLD of the top-level frame (``Page.createIsolatedWorld``): the page's own scripts cannot read its globals, so
    the one-time nonce and the element references kept there are not forgeable by the page; the DOM is shared. The inspection reads
    ``location.origin`` of the top document, finds the username, password and code fields (visible, enabled, top document and open shadow
-   roots only; iframes are not looked into) and returns the origin, which fields exist and whether they all sit in one ``<form>`` that has
-   ``requestSubmit``, nothing else. No such form: ``form_not_submittable``, before any secret is asked for.
+   roots only; iframes are not looked into) and returns the origin, which fields exist, whether they all sit in one ``<form>`` that has
+   ``requestSubmit`` and whether that form's ``action`` has the page's origin, nothing else. Another origin than the requested one, or an
+   ``action`` on another origin: ``origin_changed``, nothing written, no secret asked for. No such form: ``form_not_submittable``.
 5. ``core.call("fill", ...)`` with that origin: it selects the login (exact origin), checks the snapshot and returns the secrets to this
    process only (``Core._fill``). It refuses (a code field without ``fill_otp``, a field the item has no value for) before anything is typed,
    so a form is never filled in part.
 6. One ``Runtime.callFunctionOn`` in the same isolated world context writes the values and submits the form. The script itself checks nonce,
-   ``location.origin`` and the form first and answers ``origin_changed`` before it writes anything. A navigation destroys the context, so the CDP
-   call fails; so does a lost answer after the write, and the two cannot be told apart: a CDP error is ``commit_unknown``.
+   ``location.origin``, the form and its ``action`` first and answers ``origin_changed`` before it writes anything. A navigation destroys
+   the context, so the CDP call fails; so does a lost answer after the write, and the two cannot be told apart: a CDP error is
+   ``commit_unknown``.
 7. From that call on, whatever happens (a reply, a refusal, a timeout, a CDP error, a dropped connection), the final check runs: it waits for
    the page to leave the document after a submit (``SUBMIT_WAIT_S``), clears every password and code field of the top-level document that is
    current then (the same one, or the new one in a new isolated world) and reads them back. A failed or non-empty read-back is
    ``cleanup_unverified``, never ``ok``. No retry.
 
 The result holds fixed words, the candidates of an ambiguity (a title only for a vault with ``titles``) and booleans. Never a password,
-username, code, seed or URL; every exception is turned into a fixed code and no text of it is kept or logged. The final check protects the DOM
-of the current top-level document against an ordinary page read; it does not protect against code that reads the page's own script state, the
-host's CDP events or the browser's profile files.
+username, code, seed, URL or tab detail; every exception is turned into a fixed code and no text of it is kept or logged. The final check
+protects the DOM of the current top-level document against an ordinary page read; it does not protect against code that reads the page's
+own script state, the host's CDP events or the browser's profile files.
 """
 
-import json
 import secrets
 import time
 
 from .core import FILL, url_origin
 
-TOOL_NAME = "protonpass_fill_login"
 CDP_TIMEOUT_S = 5.0
 WRITE_TIMEOUT_S = 3.0  # the TOTP code is checked for MIN_OTP_VALIDITY_S left; the write must not outlive that margin
 SUBMIT_WAIT_S = 3.0  # how long after a submit the page may take to leave the document (and, there, to finish parsing) before the check
@@ -55,7 +51,7 @@ FIELDS = ("username", "password", "otp")
 # (outcome, code, next_action) of this tool's own refusals; the Core's triples are copied as they come.
 BROWSER_REQUIRED = ("unavailable", "browser_required", "correct_request")
 NO_FIELDS = ("not_found", "no_fields", "correct_request")
-NO_MATCHING_LOGIN = ("not_found", "no_matching_login", "correct_request")
+AMBIGUOUS_TAB = ("ambiguous", "ambiguous_tab", "narrow_scope")
 ORIGIN_CHANGED = ("denied", "origin_changed", "none")
 INVALID_REQUEST = ("denied", "invalid_request", "correct_request")
 SCOPE_DENIED = ("denied", "scope_denied", "contact_operator")
@@ -119,7 +115,13 @@ INSPECT_JS = r"""function (nonce) {
   var found = [user, pass, otp].filter(Boolean);
   var form = found.length ? found[0].form : null;
   var one = !!form && typeof form.requestSubmit === "function" && found.every(function (el) { return el.form === form; });
-  return { origin: location.origin, fields: { username: !!user, password: !!pass, otp: !!otp }, form: one };
+  // the form's target must have the page's origin: the prototype getter (not form.action, which a field named "action" shadows) gives the resolved URL
+  var same = true;
+  if (form) {
+    try { same = new URL(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form)).origin === location.origin; }
+    catch (e) { same = false; }
+  }
+  return { origin: location.origin, fields: { username: !!user, password: !!pass, otp: !!otp }, form: one, action: same };
 }"""
 
 WRITE_JS = r"""function (plan) {
@@ -129,9 +131,13 @@ WRITE_JS = r"""function (plan) {
   var kinds = ["username", "password", "otp"].filter(function (kind) { return typeof plan.values[kind] === "string"; });
   var els = kinds.map(function (kind) { return st.els[kind]; });
   var form = els.length && els[0] ? els[0].form : null;
-  // the page may have changed since the inspection (also inside the loop below, by an input listener): all fields, one form, or nothing
+  // the page may have changed since the inspection (also inside the loop below, by an input listener): all fields, one form that posts to this origin, or nothing
+  function sameAction() {
+    try { return new URL(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form)).origin === location.origin; }
+    catch (e) { return false; }
+  }
   function whole() {
-    return !!form && typeof form.requestSubmit === "function" &&
+    return !!form && typeof form.requestSubmit === "function" && sameAction() &&
       els.every(function (el) { return el && el.isConnected && el.form === form; });
   }
   if (!whole()) return { code: "form" };
@@ -202,7 +208,7 @@ def _now():
 
 def _result(triple, **extra):
     outcome, code, next_action = triple
-    out = {"schema": "v1", "operation": "fill_login", "outcome": outcome, "code": code, "next_action": next_action,
+    out = {"schema": "v1", "operation": "login", "outcome": outcome, "code": code, "next_action": next_action,
            "observed_at": _now()}
     out.update(extra)
     return out
@@ -217,28 +223,28 @@ class _Stop(Exception):
 
 
 def _parse(args):
-    if not isinstance(args, dict) or not set(args) <= {"vault", "item_id"}:
+    if not isinstance(args, dict) or "origin" not in args or not set(args) <= {"origin", "item_id"}:
         raise _Stop(_result(INVALID_REQUEST))
-    vault, item_id = args.get("vault"), args.get("item_id")
-    if ("vault" in args and (type(vault) is not str or not vault)) or ("item_id" in args and (type(item_id) is not str or not item_id)):
+    origin, item_id = args["origin"], args.get("item_id")
+    if type(origin) is not str or url_origin(origin) != origin or ("item_id" in args and (type(item_id) is not str or not item_id)):
         raise _Stop(_result(INVALID_REQUEST))
-    if item_id is not None and vault is None:
-        raise _Stop(_result(INVALID_REQUEST))
-    return vault, item_id
+    return origin, item_id
 
 
-def _gate(core, vault):
-    """Refuse before any page script when no vault (or not the named one) has `fill` on and bound to a backend."""
+def _gate(core):
+    """Refuse before any tab is opened or page script runs when no vault has `fill` on and bound to a backend."""
     status = core.call("status", {})
     if status.get("outcome") != "ok" or not isinstance(status.get("scope"), dict):
         raise _Stop(_result(DISABLED))
-    scope = status["scope"]
-    entries = [scope.get(vault)] if vault is not None else list(scope.values())
-    operations = [entry.get("operations", {}).get(FILL) for entry in entries if isinstance(entry, dict)]
+    operations = [entry.get("operations", {}).get(FILL) for entry in status["scope"].values() if isinstance(entry, dict)]
     if not any(operations):
         raise _Stop(_result(SCOPE_DENIED))
     if not any(op.get("enabled") for op in operations if op):
         raise _Stop(_result(DISABLED))
+
+
+class AmbiguousTab(Exception):
+    """Raised by ``open_page`` when several tabs have the requested origin."""
 
 
 class _Page:
@@ -279,23 +285,26 @@ class _Page:
         return value
 
 
-def _inspect(page, nonce):
+def _inspect(page, nonce, requested):
     try:
         page.open()
         found = page.run(INSPECT_JS, nonce)
         origin = url_origin(found["origin"]) if type(found["origin"]) is str else None
         fields = found["fields"]
-        if not (type(fields) is dict and all(type(fields.get(kind)) is bool for kind in FIELDS) and type(found["form"]) is bool):
+        if not (type(fields) is dict and all(type(fields.get(kind)) is bool for kind in FIELDS)
+                and type(found["form"]) is bool and type(found["action"]) is bool):
             raise ValueError("fields")
     except Exception:  # noqa: BLE001 - no handle, no page, a CDP error or a malformed reply: never carry its text
         raise _Stop(_result(BROWSER_REQUIRED)) from None
-    if origin is None:
-        raise _Stop(_result(NO_MATCHING_LOGIN))  # an opaque origin (about:blank, file:, data:, a sandbox) names no site
+    if origin != requested:
+        raise _Stop(_result(ORIGIN_CHANGED))  # the tab moved on since it was chosen (an opaque origin names no site and never equals)
     if not any(fields.values()):
         raise _Stop(_result(NO_FIELDS))
     if not found["form"]:
         raise _Stop(_result(FORM_NOT_SUBMITTABLE))  # a form is always submitted: with none to submit nothing is typed, nothing is asked for
-    return origin, {kind: fields[kind] for kind in FIELDS}
+    if not found["action"]:
+        raise _Stop(_result(ORIGIN_CHANGED))  # the form would send what is typed to another origin: nothing is typed, nothing is asked for
+    return {kind: fields[kind] for kind in FIELDS}
 
 
 # What is known of the write call. ``verdict``: None for a usable reply, else the fixed refusal for it. ``filled``/``submitted``: None when the
@@ -348,33 +357,39 @@ def _clean(page, nonce, sleep, wait):
         return False
 
 
-def fill_login(core, args, task_id, capture, focus, sleep=time.sleep):
+def fill_login(core, args, open_page, sleep=time.sleep):
     """The whole call; returns the result dict. Never raises."""
     try:
-        return _fill_login(core, args, task_id, capture, focus, sleep)
+        return _fill_login(core, args, open_page, sleep)
     except _Stop as stop:
         return stop.result
     except Exception:  # noqa: BLE001 - never raise into the host, never carry exception text
         return _result(DISABLED)
 
 
-def _fill_login(core, args, task_id, capture, focus, sleep):
-    vault, item_id = _parse(args)
-    _gate(core, vault)
+def _fill_login(core, args, open_page, sleep):
+    origin, item_id = _parse(args)
+    _gate(core)
     try:
-        focus(task_id or "default")
-    except Exception:  # noqa: BLE001 - an injected focus that raises: the session stays as it is
-        pass
-    try:
-        cdp = capture(task_id or "default")
-        page = _Page(cdp)
-    except Exception:  # noqa: BLE001 - no browser session, no attached page
+        cdp = open_page(origin)
+    except AmbiguousTab:
+        raise _Stop(_result(AMBIGUOUS_TAB)) from None
+    except Exception:  # noqa: BLE001 - no browser, no tab with this origin, a failed exchange
         raise _Stop(_result(BROWSER_REQUIRED)) from None
+    try:
+        return _fill_page(core, origin, item_id, cdp, sleep)
+    finally:
+        try:
+            cdp.close()
+        except Exception:  # noqa: BLE001 - the connection is gone either way
+            pass
+
+
+def _fill_page(core, origin, item_id, cdp, sleep):
+    page = _Page(cdp)
     nonce = secrets.token_hex(16)
-    origin, fields = _inspect(page, nonce)
+    fields = _inspect(page, nonce, origin)
     request = dict({"origin": origin}, **fields)
-    if vault is not None:
-        request["vault"] = vault
     if item_id is not None:
         request["item_id"] = item_id
     receipt = core.call(FILL, request)
@@ -399,9 +414,3 @@ def _fill_login(core, args, task_id, capture, focus, sleep):
         return _result(wrote.verdict)
     return _result(OK, filled=wrote.filled, submitted=wrote.submitted, **chosen)
 
-
-def make_handler(core, capture, focus, sleep=time.sleep):
-    def handler(args, **kwargs):  # host task/session kwargs other than task_id are ignored and never logged
-        return json.dumps(fill_login(core, args, kwargs.get("task_id"), capture, focus, sleep), sort_keys=True)
-
-    return handler
