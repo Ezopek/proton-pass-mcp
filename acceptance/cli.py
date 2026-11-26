@@ -76,33 +76,40 @@ def _serve():
     return 0
 
 
-def _parallel(args):
-    from protonpass_tools import cdp
-
+def _parallel(args, session_factory=None, open_page_factory=None, site_get=None, site_reset=None):
+    """A7. The four callables default to the real ones (a ``server.py`` process, the CDP client, the site over HTTP); a test passes fakes."""
     from . import parallel, process
 
+    session_factory = session_factory or process.ServerSession
+    site_get = site_get or process.site_get
+    site_reset = site_reset or process.site_reset
+    if open_page_factory is None:
+        from protonpass_tools import cdp
+
+        open_page_factory = cdp.make_open_page
+    config, work = os.path.abspath(args.config), os.path.abspath(args.work_dir)  # each server runs with the work directory as its own cwd
     origins = args.origin or [origin(PORT), origin(OTHER_PORT)]
-    os.makedirs(args.work_dir, mode=0o700, exist_ok=True)
-    open_page = cdp.make_open_page(args.cdp_endpoint)
+    os.makedirs(work, mode=0o700, exist_ok=True)
+    open_page = open_page_factory(args.cdp_endpoint)
 
     def reset_pages():
         parallel.back_to_forms(origins, open_page)
 
-    process.site_reset(PORT)
-    sessions = [process.ServerSession(args.config, os.path.join(args.work_dir, "audit-%d.jsonl" % i), args.cdp_endpoint, args.work_dir)
-                for i in range(len(origins))]
+    site_reset(PORT)
+    sessions = [session_factory(config, os.path.join(work, "audit-%d.jsonl" % i), args.cdp_endpoint, work) for i in range(len(origins))]
     try:
         result = parallel.run(sessions, origins, reset_pages)
     finally:
         for session in sessions:
             session.close()
-    site_ok = parallel.judge_site(process.site_get("/__attempts", PORT), 2 * len(origins))
+    site_ok = parallel.judge_site(site_get("/__attempts", PORT), 2 * len(origins))
     verdict = dict(parallel.summary(result), site_authenticated_all=site_ok, passed=result["pass"] and site_ok)
     print(json.dumps(verdict, indent=2))
     return 0 if verdict["passed"] else 1
 
 
-def main(argv=None):
+def main(argv=None, hooks=None):
+    """``hooks``: keyword arguments for ``_parallel`` (tests only)."""
     args = _build().parse_args(argv)
     if args.command == "serve":
         return _serve()
@@ -122,7 +129,7 @@ def main(argv=None):
             process.site_reset(PORT)
             print("reset")
             return 0
-        return _parallel(args)
+        return _parallel(args, **(hooks or {}))
     from . import scan
 
     if args.command == "scan":
