@@ -5,15 +5,30 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 
 - `protonpass_tools/` - the host-independent core: operations and policy (`core.py`), the capability contracts, the process adapters for the
   community `proton-cli` fork release and the official `pass-cli` (reference only), the process runner, and the browser login fill
-  (`browser_fill.py`), which takes its CDP handle and tab focus from the caller. It imports only the standard library and itself.
+  (`browser_fill.py`), which takes its CDP handle from the caller, and the CDP client behind it (`cdp.py`). It imports only the standard
+  library and itself.
 - `server.py` - the stdio MCP server over the core (see Server below); `examples/` - the example configuration.
 - `tests/` and `process_tests/` - offline suites over fake CLIs and synthetic data. `docs/COMMUNITY-BACKEND.md` records the adopted backend.
 
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
-network). It offers one tool for now, `status`: which vaults it can use and which permissions are on for each, and whether the
-backend is ready, as the core reports it. It never returns a value.
+network). It offers two tools. Neither returns a secret value.
+
+- `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
+- `login(origin, item_id?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
+  a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
+  `origin_changed`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `protonpass_tools/browser_fill.py` and the core).
+  `origin` is exactly `scheme://host[:port]` (no path). The item is the only one in a vault with `fill` on whose URL has exactly that
+  origin; several give `ambiguous` with their ids (and titles where the vault has `titles`) and a second call names one with `item_id`.
+  The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
+  model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
+  refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`.
+
+**Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
+`127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full
+control of the browser, so keep it on a loopback or otherwise private address. Approval of each `login` is the MCP client's permission
+prompt on that tool, configured on the client side; the server has no approval code of its own.
 
 **Install.** Copy `server.py` and the `protonpass_tools/` directory side by side into one directory, for example
 `~/.local/share/proton-pass-mcp/`, and register this command with your MCP client (the system Python, isolated mode):
@@ -22,7 +37,7 @@ backend is ready, as the core reports it. It never returns a value.
 /usr/bin/python3 -B -I ~/.local/share/proton-pass-mcp/server.py
 ```
 
-Optional arguments: `--config FILE` and `--audit-log FILE` (the defaults below).
+Optional arguments: `--config FILE`, `--audit-log FILE` and `--cdp-endpoint HOST:PORT` (the defaults below and above).
 
 **Configuration.** One JSON file, by default `~/.config/proton-pass-mcp/config.json` (create it mode 0600 in a 0700 directory). It uses
 the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork
@@ -33,12 +48,12 @@ never writes it. A missing or invalid file fails closed: every call answers `una
 
 **Audit log.** Every `tools/call` appends one JSON line to `~/.local/state/proton-pass-mcp/audit.jsonl` (created 0600, its directory
 0700): `tool`, `vault`, `item_id`, `outcome`, `code` and `time` (UTC). Values never appear; `vault` and `item_id` are `null` for
-`status`. A call whose line cannot be written is answered `unavailable` with the code `audit_unavailable`.
+`status` and, for `login`, unless the call filled a form (then they name the login used). A call whose line cannot be written is answered `unavailable` with the code `audit_unavailable`.
 
 ## Tests
 
 ```sh
 /usr/bin/python3 -B -I -m unittest discover -s tests -t . -v      # unit suite, stdlib only
 /usr/bin/python3 -B -I scripts/test_offline.py --quiet 30         # the same suite in a bwrap sandbox (CI)
-/usr/bin/python3 -B -I scripts/test_runner.py --quiet 30          # the process suite in a bwrap sandbox (CI)
+/usr/bin/python3 -B -I scripts/test_runner.py --quiet 30          # the process suite in a bwrap sandbox (CI), incl. the CDP client on loopback
 ```

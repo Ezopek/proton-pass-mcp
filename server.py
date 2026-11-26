@@ -1,6 +1,7 @@
 """Stdio MCP server for Proton Pass: JSON-RPC 2.0 over stdin/stdout, standard library only (no SDK, no network).
 
-Run it with the system Python in isolated mode: ``/usr/bin/python3 -B -I /path/to/server.py [--config FILE] [--audit-log FILE]``.
+Run it with the system Python in isolated mode:
+``/usr/bin/python3 -B -I /path/to/server.py [--config FILE] [--audit-log FILE] [--cdp-endpoint HOST:PORT]``.
 
 One JSON message per line in each direction. The server answers ``initialize``, ``ping``, ``tools/list`` and ``tools/call``; a message
 without an ``id`` is a notification and gets no reply. Nothing but JSON-RPC messages is written to stdout.
@@ -20,6 +21,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # isolated mode (-I) leaves the script's directory off sys.path
 
 from protonpass_tools import COMMUNITY_BACKEND_VALUE, build_core  # noqa: E402
+from protonpass_tools.browser_fill import fill_login  # noqa: E402
+from protonpass_tools.cdp import DEFAULT_ENDPOINT, make_open_page, parse_endpoint  # noqa: E402
 from protonpass_tools.core import internal_failure_receipt  # noqa: E402
 
 SERVER_NAME = "proton-pass-mcp"
@@ -40,12 +43,18 @@ class RpcError(Exception):
         self.message = message
 
 
-def _status(core, arguments):
+def _status(server, arguments):
     """The scope only: vaults, which permissions are on, backend readiness as the core reports it. Returns (receipt, vault, item_id)."""
-    return core.call("status", arguments), None, None
+    return server.core.call("status", arguments), None, None
 
 
-# name -> description, input schema, runner(core, arguments) -> (receipt, vault, item_id). Later tools are added here.
+def _login(server, arguments):
+    """Fill the login form of the one open tab with this origin. The audit names the chosen vault and item (opaque ids) on success only."""
+    result = fill_login(server.core, arguments, server.open_page)
+    return result, result.get("vault"), result.get("item_id")
+
+
+# name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id). Later tools are added here.
 TOOLS = {
     "status": {
         "description": "Show which vaults this server can use and which permissions are on for each, and whether the backend is "
@@ -53,6 +62,23 @@ TOOLS = {
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {"readOnlyHint": True},
         "run": _status,
+    },
+    "login": {
+        "description": "Sign in to a website: fills and submits the login form of an already open browser tab with the saved "
+                       "credential for exactly this origin. The credential is never returned to you; the result is only a fixed code "
+                       "(for example ok, ambiguous, ambiguous_tab, browser_required, no_matching_login, origin_changed) and, for "
+                       "ambiguous, the candidate item ids and titles. Open the site's login page in a tab first, then call this with "
+                       "its origin, written exactly as scheme://host[:port] with no path (for example https://www.example.com). "
+                       "When several saved logins match, call again with item_id set to one of the candidates. The tab must be the "
+                       "only open tab with that origin: close any other. When you have finished the work, close the tab you opened: "
+                       "left-over tabs with the same origin make the next call fail with ambiguous_tab. Never type a password or a "
+                       "code yourself.",
+        "inputSchema": {"type": "object",
+                        "properties": {"origin": {"type": "string", "description": "scheme://host[:port] of the open login page"},
+                                       "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"}},
+                        "required": ["origin"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
+        "run": _login,
     },
 }
 
@@ -83,8 +109,9 @@ def _reject_constant(_name):
 
 
 class Server:
-    def __init__(self, core, audit_path):
-        self._core = core
+    def __init__(self, core, audit_path, open_page=None):
+        self.core = core
+        self.open_page = make_open_page() if open_page is None else open_page
         self._audit_path = audit_path
 
     def _audit(self, tool, vault, item_id, outcome, code):
@@ -115,7 +142,7 @@ class Server:
             self._audit("unknown" if tool is None else name, None, None, "denied", "unknown_operation" if tool is None else "invalid_request")
             raise RpcError(INVALID_PARAMS, "unknown tool" if tool is None else "invalid arguments")
         try:
-            receipt, vault, item_id = tool["run"](self._core, {} if arguments is None else arguments)
+            receipt, vault, item_id = tool["run"](self, {} if arguments is None else arguments)
         except Exception:  # noqa: BLE001 - never carry exception text
             receipt, vault, item_id = internal_failure_receipt(name), None, None
         if not self._audit(name, vault, item_id, receipt["outcome"], receipt["code"]):
@@ -162,9 +189,9 @@ def _send(stdout, reply):
     stdout.flush()
 
 
-def serve(stdin, stdout, config_path, audit_path):
-    """Serve JSON-RPC lines from the binary stream ``stdin`` to ``stdout`` until end of input."""
-    server = Server(build_core(config_path, COMMUNITY_BACKEND_VALUE), audit_path)
+def serve(stdin, stdout, config_path, audit_path, open_page=None):
+    """Serve JSON-RPC lines from the binary stream ``stdin`` to ``stdout`` until end of input. ``open_page``: see ``cdp.make_open_page``."""
+    server = Server(build_core(config_path, COMMUNITY_BACKEND_VALUE), audit_path, open_page)
     while True:
         line = stdin.readline(MAX_LINE + 1)
         if not line:
@@ -183,15 +210,26 @@ def serve(stdin, stdout, config_path, audit_path):
             _send(stdout, reply)
 
 
+def _endpoint(text):
+    try:
+        parse_endpoint(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected host:port") from None
+    return text
+
+
 def main(argv=None, stdin=None, stdout=None):
     parser = argparse.ArgumentParser(prog="server.py", description="Stdio MCP server for Proton Pass.")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="operator configuration file (default: %(default)s)")
     parser.add_argument("--audit-log", default=DEFAULT_AUDIT_LOG, help="audit log file (default: %(default)s)")
+    parser.add_argument("--cdp-endpoint", default=DEFAULT_ENDPOINT, type=_endpoint,
+                        help="DevTools endpoint of the browser, host:port (default: %(default)s)")
     opts = parser.parse_args(argv)
     config_path = os.path.abspath(os.path.expanduser(opts.config))
     audit_path = os.path.abspath(os.path.expanduser(opts.audit_log))
     try:
-        serve(sys.stdin.buffer if stdin is None else stdin, sys.stdout.buffer if stdout is None else stdout, config_path, audit_path)
+        serve(sys.stdin.buffer if stdin is None else stdin, sys.stdout.buffer if stdout is None else stdout, config_path, audit_path,
+              make_open_page(opts.cdp_endpoint))
     except BrokenPipeError:
         pass
     return 0
