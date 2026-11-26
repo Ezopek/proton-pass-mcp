@@ -14,24 +14,21 @@ jobs:
   gate:
     name: gate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # PLACEHOLDER: replace this step with real build and test steps in the
-      # pull request that adds the first source code. Until then the gate only
-      # confirms that no toolchain manifest exists, so an empty gate cannot
-      # silently pass once code arrives.
-      - name: Bootstrap placeholder
+
+      - name: Install the offline test sandbox
         run: |
-          found=$(find . -path ./.git -prune -o \( -type f -o -type l \) \( -name go.mod -o -name pyproject.toml -o -name package.json -o -name '*.py' \) -print)
-          if [ -z "$found" ]; then
-            echo "No source code exists yet; nothing to build or test."
-            exit 0
-          fi
-          echo "Found toolchain manifest(s):"
-          echo "$found"
-          echo "::error::Toolchain manifest(s) found. Extend the gate workflow with build and test steps for this toolchain."
-          exit 1
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+
+      - name: Offline core suite
+        run: /usr/bin/python3 -B -I scripts/test_offline.py --quiet 30
+
+      - name: Offline process suite
+        run: /usr/bin/python3 -B -I scripts/test_runner.py --quiet 30
+
   alarm:
     needs: gate
     if: failure() && github.event_name == 'push'
