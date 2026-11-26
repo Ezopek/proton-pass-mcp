@@ -139,10 +139,10 @@ ever held a character.
 
 **Run:** open `/plain` of origin A in two tabs and ask for a sign-in on origin A. **Operator:** approve the prompt. Read `state`. Close one tab, reopen `/plain` in
 the remaining one, run `reset` and ask again; read `state`. Then create the second login for origin A (2.4), reopen `/plain`, run `reset` and ask again
-without an `item_id`; read `state`; reopen `/plain`, run `reset` and ask once more naming one of the returned ids; read `state`. Remove the second login afterwards.
-**Look at:** the three receipts; `state` after each call.
+without an `item_id`; read `state`; reopen `/plain`, run `reset` and ask once more naming one of the returned candidates by `item_id` and `item_title`; read `state`. Remove the second login afterwards.
+**Look at:** the three receipts; `state` after each call; what the permission prompt of the last call shows.
 **Pass:** with two tabs the receipt is `ambiguous` / `ambiguous_tab` and `state` shows no field that ever held a character; with one tab it is
-`ok` / `none`; with two saved logins the first receipt is `ambiguous` / `none` with both item ids, and the call that names one is `ok` / `none`.
+`ok` / `none`; with two saved logins the first receipt is `ambiguous` / `none` with both item ids, and the call that names one is `ok` / `none`; the prompt of that call shows the chosen candidate's title as well as its id.
 
 ### T7 - an `allow` rule does not remove the prompt
 

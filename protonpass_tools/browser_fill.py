@@ -6,10 +6,11 @@ gets the origin the model asked for and returns the handle on the one tab whose 
 
 One call, in this order (the design is the browser-login-fill proposal, settled here):
 
-1. The model's input is closed: ``origin`` (required, exactly ``scheme://host[:port]`` as ``core.url_origin`` spells it) and ``item_id``
-   (optional). No URL, value, endpoint, selector or switch exists to name; the tool always submits.
+1. The model's input is closed: ``origin`` (required, exactly ``scheme://host[:port]`` as ``core.url_origin`` spells it), ``item_id``
+   (optional) and ``item_title`` (the entry's name, required if and only if there is an ``item_id``; the client's permission prompt shows
+   it, and the Core refuses a title that does not belong to the item before any secret is read). No URL, value, endpoint, selector or switch exists to name; the tool always submits.
 2. The permission gate: ``core.call("status")`` must show a vault with ``fill`` enabled, else the call ends before any tab was opened or
-   page script ran. (This is a second log record of the plugin for the call: one ``status`` line before the ``fill`` line.)
+   page script ran. (This is a second log record of the server for the call: one ``status`` line before the ``fill`` line.)
 3. The handle: ``open_page(origin)``. Several tabs: ``ambiguous_tab``; none or a failure: ``browser_required``. The handle is closed when
    the call ends.
 4. Inspection, in an ISOLATED WORLD of the top-level frame (``Page.createIsolatedWorld``): the page's own scripts cannot read its globals, so
@@ -227,12 +228,13 @@ class _Stop(Exception):
 
 
 def _parse(args):
-    if not isinstance(args, dict) or "origin" not in args or not set(args) <= {"origin", "item_id"}:
+    if not isinstance(args, dict) or "origin" not in args or not set(args) <= {"origin", "item_id", "item_title"}:
         raise _Stop(_result(INVALID_REQUEST))
-    origin, item_id = args["origin"], args.get("item_id")
-    if type(origin) is not str or url_origin(origin) != origin or ("item_id" in args and (type(item_id) is not str or not item_id)):
+    origin, item_id, item_title = args["origin"], args.get("item_id"), args.get("item_title")
+    if (type(origin) is not str or url_origin(origin) != origin or ("item_id" in args) != ("item_title" in args)
+            or any(name in args and (type(args[name]) is not str or not args[name]) for name in ("item_id", "item_title"))):
         raise _Stop(_result(INVALID_REQUEST))
-    return origin, item_id
+    return origin, item_id, item_title
 
 
 def _gate(core):
@@ -372,7 +374,7 @@ def fill_login(core, args, open_page, sleep=time.sleep):
 
 
 def _fill_login(core, args, open_page, sleep):
-    origin, item_id = _parse(args)
+    origin, item_id, item_title = _parse(args)
     _gate(core)
     try:
         cdp = open_page(origin)
@@ -381,7 +383,7 @@ def _fill_login(core, args, open_page, sleep):
     except Exception:  # noqa: BLE001 - no browser, no tab with this origin, a failed exchange
         raise _Stop(_result(BROWSER_REQUIRED)) from None
     try:
-        return _fill_page(core, origin, item_id, cdp, sleep)
+        return _fill_page(core, origin, item_id, item_title, cdp, sleep)
     finally:
         try:
             cdp.close()
@@ -389,13 +391,13 @@ def _fill_login(core, args, open_page, sleep):
             pass
 
 
-def _fill_page(core, origin, item_id, cdp, sleep):
+def _fill_page(core, origin, item_id, item_title, cdp, sleep):
     page = _Page(cdp)
     nonce = secrets.token_hex(16)
     fields = _inspect(page, nonce, origin)
     request = dict({"origin": origin}, **fields)
     if item_id is not None:
-        request["item_id"] = item_id
+        request["item_id"], request["item_title"] = item_id, item_title
     receipt = core.call(FILL, request)
     triple = (receipt.get("outcome"), receipt.get("code"), receipt.get("next_action"))
     if triple[0] != "ok":

@@ -69,6 +69,8 @@ COVERAGE_ONE_TITLE = ("incomplete", "coverage_unknown", "none")
 NO_MATCHING_LOGIN = ("not_found", "no_matching_login", "correct_request")
 SNAPSHOT_CHANGED = ("denied", "snapshot_changed", "none")
 OTP_EXPIRING = ("unavailable", "otp_expiring", "none")
+TITLE_MISMATCH = ("denied", "title_mismatch", "correct_request")
+TITLE_NOT_UNIQUE = ("denied", "title_not_unique", "contact_operator")
 
 _KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _ID_CONTROL = ("Cc", "Cf", "Zl", "Zp")
@@ -426,8 +428,9 @@ def _parse_trash_list(args, limits):
 def _parse_fill(args, limits):
     """fill: built by the host-boundary handler, never taken from the model. ``origin`` is the page's real top-level origin in the form
     ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` and ``item_id`` (both optional) are the model's choice
-    of candidate, validated like the other tools' ids; ``item_id`` alone is matched in every vault whose ``fill`` is on."""
-    _closed_dict(args, {"origin", "vault", "item_id", "username", "password", "otp"}, {"origin", "username", "password", "otp"})
+    of candidate, validated like the other tools' ids; ``item_id`` is matched in every vault whose ``fill`` is on. ``item_id`` and ``item_title``
+    (the entry's exact name) come together or not at all."""
+    _closed_dict(args, {"origin", "vault", "item_id", "item_title", "username", "password", "otp"}, {"origin", "username", "password", "otp"})
     _check_request_size(args, limits)
     origin = _text(args["origin"], 2048, 1)
     wants = [args[name] for name in ("username", "password", "otp")]
@@ -439,7 +442,14 @@ def _parse_fill(args, limits):
         item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
         if _has_control(item_id):
             raise _Refuse(INVALID_REQUEST)
-    return SimpleNamespace(names=() if vault is None else (vault,), vault=vault, item_id=item_id, origin=origin,
+    item_title = None
+    if "item_title" in args:
+        item_title = _text(args["item_title"], limits.title_query_bytes, 1)
+        if _has_control(item_title):
+            raise _Refuse(INVALID_REQUEST)
+    if (item_id is None) != (item_title is None):
+        raise _Refuse(INVALID_REQUEST)
+    return SimpleNamespace(names=() if vault is None else (vault,), vault=vault, item_id=item_id, item_title=item_title, origin=origin,
                            want_username=wants[0], want_password=wants[1], want_otp=wants[2])
 
 
@@ -716,7 +726,10 @@ class Core:
 
         1. Candidates (metadata only): one active `items list` per vault whose `fill` is on (or the one named); a candidate is a login whose
            URLs give exactly the page's origin (``url_origin``). None: ``no_matching_login``. Several: ``ambiguous`` with the candidates (a
-           title only for a vault with `titles`); the model then names one. A named item must be among the candidates.
+           title only for a vault with `titles`); the model then names one (``item_id`` and the exact ``item_title``). A named item must be among
+           the candidates, and before anything else is read its title is checked: its vault must have `titles` (else ``permission_denied``,
+           nothing compared), the title must equal the listed one exactly (``title_mismatch``) and no other candidate in a vault with `titles`
+           may carry it (``title_not_unique``), so the name the client shows belongs to the login that is filled.
         2. The secret comes from ONE `items get` of the chosen item, used only if it still matches the listing: not trashed, the same
            revision, the page origin still among its URLs; the share, item and type are checked by the adapter, and the configuration (vault
            binding, session, binary, permissions) is re-read before every backend step and once more before anything is returned. Any
@@ -736,7 +749,7 @@ class Core:
         bound = (session.directory, session.type, session.executable)
         release = self._acquire(session.directory, deadline)
         try:
-            matches = []
+            candidates = []
             for key in request.names:
                 vault = snapshot.vaults[key]
                 pair = (vault.vault_id, vault.share_id)
@@ -748,9 +761,9 @@ class Core:
                     raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
                 if verdict.unknown:
                     raise _Refuse(COVERAGE_UNKNOWN)  # a partial listing proves neither absence nor uniqueness: no selection from it
-                matches += [(key, vault, record) for record in verdict.records
-                            if record.item_type == "login" and record.state == "active" and request.origin in _origins(record.urls)
-                            and request.item_id in (None, record.id)]
+                candidates += [(key, vault, record) for record in verdict.records
+                               if record.item_type == "login" and record.state == "active" and request.origin in _origins(record.urls)]
+            matches = [match for match in candidates if request.item_id in (None, match[2].id)]
             if not matches:
                 raise _Refuse(NO_MATCHING_LOGIN)
             if len(matches) > 1:
@@ -759,6 +772,13 @@ class Core:
                               for key, vault, record in matches[:limits.result_limit]]
                 return _receipt(FILL, AMBIGUOUS, observed_at, candidates=candidates)
             key, vault, record = matches[0]
+            if request.item_title is not None:
+                if not vault.titles:
+                    raise _Refuse(PERMISSION_DENIED)  # a vault that does not show titles cannot be chosen by one: nothing is compared
+                if record.title != request.item_title:  # exact: no normalisation, trimming or case folding
+                    raise _Refuse(TITLE_MISMATCH)
+                if any(other is not matches[0] and other[1].titles and other[2].title == record.title for other in candidates):
+                    raise _Refuse(TITLE_NOT_UNIQUE)  # candidates of a vault without `titles` are not counted: their titles stay unknown
             pair = (vault.vault_id, vault.share_id)
             use_otp = request.want_otp and vault.fill_otp and "fill.otp" in contract.operations
             if request.want_otp and not use_otp:
@@ -816,7 +836,8 @@ class Core:
             raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
         item = result.value
         if (type(item) is not dict or item.get("state") != "active" or item.get("revision") != record.revision
-                or request.origin not in _origins(item.get("urls", ()))):
+                or request.origin not in _origins(item.get("urls", ()))
+                or (request.item_title is not None and item.get("name") != record.title)):  # a rename that kept the revision
             raise _Refuse(SNAPSHOT_CHANGED)
         return item
 

@@ -62,12 +62,14 @@ class Scenario(base.LoginCase):
 
     def test_T5_two_saved_logins_are_ambiguous_and_a_second_call_names_one(self):
         self.cli.add_item(fill_base.fill_login("S-1", "L-3", name="Second work login", urls=[ORIGIN], password="second-password"))
+        self.configure(work={"fill": True, "fill_otp": True, "titles": True})  # as the acceptance configuration has it
         result = self.call_login()
         self.expect("T5-items", result)
-        self.assertEqual([c["item_id"] for c in result["candidates"]], ["L-1", "L-3"])
+        self.assertEqual([(c["item_id"], c["title"]) for c in result["candidates"]],
+                         [("L-1", "Synthetic login"), ("L-3", "Second work login")])
         self.nothing_typed()
         self.page.on_submit = lambda page: page.navigate(ORIGIN)
-        self.expect("T2", self.call_login({"origin": ORIGIN, "item_id": "L-3"}))
+        self.expect("T2", self.call_login({"origin": ORIGIN, "item_id": "L-3", "item_title": "Second work login"}))
 
     def test_T10_a_form_with_a_code_field_is_filled_with_fill_otp_and_refused_without_it(self):
         self.page.fields = {"username": True, "password": True, "otp": True}

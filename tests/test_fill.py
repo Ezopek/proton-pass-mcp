@@ -189,10 +189,11 @@ class Selection(FillCase):
         self.assertEqual(self.fill()["outcome"], "ok")
 
     def test_a_named_item_must_be_among_the_candidates(self):
-        self.assertEqual(self.fill(item_id="L-2")["code"], "no_matching_login")  # a login of another origin
-        self.assertEqual(self.fill(item_id="N-1")["code"], "no_matching_login")  # not a login
-        self.assertEqual(self.fill(item_id="nope")["code"], "no_matching_login")
-        self.assertEqual(self.fill(item_id="L-1")["credentials"]["password"], PW)
+        self.configure(work={"fill": True, "titles": True})
+        self.assertEqual(self.fill(item_id="L-2", item_title="Other")["code"], "no_matching_login")  # a login of another origin
+        self.assertEqual(self.fill(item_id="N-1", item_title="Synthetic login")["code"], "no_matching_login")  # not a login
+        self.assertEqual(self.fill(item_id="nope", item_title="Synthetic login")["code"], "no_matching_login")
+        self.assertEqual(self.fill(item_id="L-1", item_title="Synthetic login")["credentials"]["password"], PW)
 
     def test_a_trashed_login_is_not_listed_and_so_no_candidate(self):
         self.cli.items[("S-1", "L-1")]["state"] = 2
@@ -209,7 +210,7 @@ class Selection(FillCase):
         self.configure(work={"fill": True, "titles": True})
         receipt = self.fill()
         self.assertEqual([c.get("title") for c in receipt["candidates"]], ["Synthetic login", "Second work login"])
-        self.assertEqual(self.fill(item_id="L-3")["outcome"], "ok")
+        self.assertEqual(self.fill(item_id="L-3", item_title="Second work login")["outcome"], "ok")
 
     def test_without_a_vault_every_fill_vault_is_a_source_and_a_vault_without_fill_is_none(self):
         self.configure(home={"fill": True, "titles": True})
@@ -222,11 +223,11 @@ class Selection(FillCase):
         self.assertEqual(self.cli.calls and [c for c in self.cli.calls if "--vault=S-2" in c[0]], [])
 
     def test_an_item_id_without_a_vault_names_one_login_among_all_fill_vaults(self):
-        self.configure(home={"fill": True})  # work's L-1 and home's X-1 both have the origin
+        self.configure(home={"fill": True, "titles": True})  # work's L-1 and home's X-1 both have the origin
         self.assertEqual(self.fill(vault=None)["outcome"], "ambiguous")
-        receipt = self.fill(vault=None, item_id="X-1")
+        receipt = self.fill(vault=None, item_id="X-1", item_title="Home one")
         self.assertEqual((receipt["outcome"], receipt["vault"], receipt["item_id"]), ("ok", "home", "X-1"))
-        self.assertEqual(self.fill(vault=None, item_id="L-2")["code"], "no_matching_login")  # another origin's item
+        self.assertEqual(self.fill(vault=None, item_id="L-2", item_title="Other")["code"], "no_matching_login")  # another origin's item
 
     def test_a_vault_with_listing_and_reading_enabled_but_without_fill_is_refused_before_any_process(self):
         self.configure(work={"search": True, "titles": True, "read": ["login.password"]})
@@ -259,6 +260,121 @@ class Selection(FillCase):
     def test_the_official_backend_has_no_fill(self):
         self.assertNotIn("fill", live.CONTRACT.operations)
         self.assertIn("fill", live.COMMUNITY_CONTRACT.operations)
+
+
+class ItemTitle(FillCase):
+    """A login named by ``item_id`` needs the entry's exact ``item_title``; a title that does not belong to that item ends the call
+    before any secret is read (no `items get`, no `items totp`)."""
+
+    WORK = {"fill": True, "fill_otp": True, "titles": True}
+    MISMATCH = ("denied", "title_mismatch", "correct_request")
+    NOT_UNIQUE = ("denied", "title_not_unique", "contact_operator")
+    INVALID = ("denied", "invalid_request", "correct_request")
+    TITLE = "Synthetic login"
+
+    def setUp(self):
+        super().setUp()
+        self.cli.add_item(fill_login("S-1", "L-3", name="Second work login", urls=[ORIGIN]))
+
+    def refused_unread(self, receipt, triple):
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"]), triple, receipt)
+        self.assertNotIn("credentials", receipt)
+        self.assertNotIn("get", self.verbs())
+        self.assertNotIn("totp", self.verbs())
+
+    def test_the_matching_title_fills_and_is_not_returned(self):
+        receipt = self.fill(item_id="L-1", item_title=self.TITLE)
+        self.assertEqual((receipt["outcome"], receipt["vault"], receipt["item_id"]), ("ok", "work", "L-1"))
+        self.assertEqual(receipt["credentials"], {"username": USER, "password": PW})
+        self.assertNotIn(self.TITLE, json.dumps({k: v for k, v in receipt.items() if k != "credentials"}))
+        self.assertEqual(self.verbs(), ["vaults", "list", "vaults", "get"])
+        self.assertNotIn(self.TITLE, json.dumps(self.log_dicts()))
+        self.assertEqual(self.fill(item_id="L-3", item_title="Second work login")["item_id"], "L-3")
+
+    def test_a_title_that_is_not_the_items_exact_title_is_refused_before_any_secret_is_read(self):
+        for title in ("Nope", "Second work login", "synthetic login", "SYNTHETIC LOGIN", "Synthetic login ", " Synthetic login",
+                      "Synthetic  login"):
+            with self.subTest(title=title):
+                self.cli.calls.clear()
+                self.refused_unread(self.fill(item_id="L-1", item_title=title), self.MISMATCH)
+
+    def test_a_malformed_title_is_an_invalid_request_before_any_listing(self):
+        for title in ("", "Synthetic\u0000login", "Synthetic\nlogin", "Synthetic\u202elogin", "Synthetic login\u200b", "x" * 257, "\u00e9" * 129, "\ud800", 5, None,
+                      ["Synthetic login"]):
+            with self.subTest(title=title):
+                receipt = self.fill(item_id="L-1", item_title=title)
+                self.assertEqual((receipt["outcome"], receipt["code"]), self.INVALID[:2])
+        self.assertEqual(self.cli.calls, [])
+        self.assertEqual(self.fill(item_id="L-1", item_title="x" * 256)["code"], "title_mismatch")  # the limit is inclusive
+
+    def test_the_title_and_the_item_id_come_together_or_not_at_all(self):
+        for extra in ({"item_title": self.TITLE}, {"item_id": "L-1"}):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.fill(**extra)["code"], "invalid_request")
+        self.assertEqual(self.cli.calls, [])
+        self.assertEqual(self.fill(item_id="L-1", item_title=self.TITLE)["outcome"], "ok")
+
+    def test_the_title_is_checked_before_the_code_field_permission_and_before_items_get(self):
+        self.configure(work={"fill": True, "titles": True})  # no fill_otp
+        self.refused_unread(self.fill(otp=True, item_id="L-1", item_title="Nope"), self.MISMATCH)
+        self.refused_unread(self.fill(otp=True, item_id="L-1", item_title=self.TITLE), PERMISSION_DENIED)
+
+    def test_an_item_in_a_vault_without_titles_cannot_be_chosen_by_id_whatever_the_title(self):
+        self.configure(work={"fill": True, "fill_otp": True})
+        for title in (self.TITLE, "Second work login", "Nope", "x"):
+            with self.subTest(title=title):
+                self.cli.calls.clear()
+                self.refused_unread(self.fill(item_id="L-1", item_title=title), PERMISSION_DENIED)
+
+    def test_a_duplicate_title_among_candidates_of_vaults_with_titles_is_refused(self):
+        self.cli.add_item(fill_login("S-1", "L-4", name=self.TITLE, urls=[ORIGIN]))
+        self.refused_unread(self.fill(item_id="L-1", item_title=self.TITLE), self.NOT_UNIQUE)
+        self.refused_unread(self.fill(item_id="L-4", item_title=self.TITLE), self.NOT_UNIQUE)
+        self.assertEqual(self.fill(item_id="L-3", item_title="Second work login")["outcome"], "ok")  # a unique title still works
+
+    def test_a_duplicate_title_in_another_vault_with_titles_is_refused_without_naming_a_vault(self):
+        self.configure(home={"fill": True, "titles": True})
+        self.cli.items[("S-2", "X-1")].update(name=self.TITLE)
+        self.refused_unread(self.fill(vault=None, item_id="L-1", item_title=self.TITLE), self.NOT_UNIQUE)
+
+    def test_a_duplicate_title_in_a_vault_without_titles_changes_nothing(self):
+        self.configure(home={"fill": True})  # titles off: its candidates are not counted
+        self.cli.items[("S-2", "X-1")].update(name=self.TITLE)
+        receipt = self.fill(vault=None, item_id="L-1", item_title=self.TITLE)
+        self.assertEqual((receipt["outcome"], receipt["vault"], receipt["item_id"]), ("ok", "work", "L-1"))
+        self.cli.items[("S-2", "X-1")].update(name="Another")
+        self.assertEqual(self.fill(vault=None, item_id="L-1", item_title=self.TITLE)["outcome"], "ok")
+
+    def test_the_same_item_id_in_several_vaults_is_still_ambiguous(self):
+        self.configure(home={"fill": True, "titles": True})
+        self.cli.add_item(fill_login("S-2", "L-1", name=self.TITLE, urls=[ORIGIN]))
+        receipt = self.fill(vault=None, item_id="L-1", item_title=self.TITLE)
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"]), AMBIGUOUS)
+        self.assertNotIn("get", self.verbs())
+
+    def test_a_title_beyond_the_result_limit_still_counts_as_a_duplicate(self):
+        self.core = self.new_core(limits=dataclasses.replace(Limits(), result_limit=2))
+        self.cli.add_item(fill_login("S-1", "L-9", name=self.TITLE, urls=[ORIGIN]))  # the third candidate, past the cut of an ambiguity
+        self.refused_unread(self.fill(item_id="L-1", item_title=self.TITLE), self.NOT_UNIQUE)
+
+    def test_a_rename_that_keeps_the_revision_between_the_listing_and_items_get_is_a_snapshot_change(self):
+        seen = []
+
+        def rename(verb):
+            if verb == "get" and not seen:
+                seen.append(verb)
+                self.login.update(name="Renamed")
+        self.cli.on_call = rename
+        receipt = self.fill(item_id="L-1", item_title=self.TITLE)
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"]), CHANGED)
+        self.assertNotIn("credentials", receipt)
+        self.assertEqual(self.verbs().count("get"), 1)
+        self.assertNotIn("totp", self.verbs())
+
+    def test_without_an_item_id_a_rename_is_not_checked(self):
+        self.cli.items[("S-1", "L-3")]["urls"] = []
+        self.cli.on_call = lambda verb: self.login.update(name="Renamed") if verb == "get" else None
+        self.assertEqual(self.fill()["outcome"], "ok")
 
 
 class Limited(FillCase):

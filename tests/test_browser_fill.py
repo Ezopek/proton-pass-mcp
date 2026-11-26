@@ -103,8 +103,9 @@ class Login(Browser):
 
     def test_a_named_item_is_used_when_it_is_a_candidate(self):
         self.cli.add_item(base.fill_login("S-1", "L-3", name="Second", urls=[ORIGIN], password="second-password"))
+        self.configure(work={"fill": True, "fill_otp": True, "titles": True})
         self.assertEqual(self.tool()["outcome"], "ambiguous")
-        result = self.tool({"origin": ORIGIN, "item_id": "L-1"})
+        result = self.tool({"origin": ORIGIN, "item_id": "L-1", "item_title": "Synthetic login"})
         self.assertEqual(result["outcome"], "ok")
         self.assertEqual(self.capture.scripts("write")[0]["arguments"][0]["value"]["values"]["password"], PW)
 
@@ -395,6 +396,9 @@ class Refusals(Browser):
     def test_the_input_is_closed(self):
         for args in ({"url": ORIGIN}, {"selector": "#password"}, {"value": PW}, {"endpoint": "ws://x"}, {}, {"item_id": "L-1"},
                      {"origin": ORIGIN, "vault": "work"}, {"origin": ORIGIN, "item_id": ""}, {"origin": ORIGIN, "item_id": 5},
+                     {"origin": ORIGIN, "item_id": "L-1"}, {"origin": ORIGIN, "item_title": "Synthetic login"},
+                     {"origin": ORIGIN, "item_id": "L-1", "item_title": ""}, {"origin": ORIGIN, "item_id": "L-1", "item_title": 5},
+                     {"origin": ORIGIN, "item_id": "", "item_title": "Synthetic login"},
                      {"origin": ORIGIN, "submit": True}, {"origin": ORIGIN, "url": ORIGIN}, {"origin": ORIGIN + "/"},
                      {"origin": ORIGIN + "/login"}, {"origin": "https://One.example.invalid"}, {"origin": "one.example.invalid"},
                      {"origin": "null"}, {"origin": 5}, {"origin": None}, {"origin": ["https://one.example.invalid"]}, [], "x", None):
@@ -424,7 +428,7 @@ class Refusals(Browser):
         self.assertNotIn("get", self.verbs())
 
     def test_page_text_cannot_name_another_item_the_model_cannot_either(self):
-        self.refused(self.tool({"origin": ORIGIN, "item_id": "X-1"}), base.NO_MATCH)  # an item of a vault without fill
+        self.refused(self.tool({"origin": ORIGIN, "item_id": "X-1", "item_title": "Home one"}), base.NO_MATCH)  # an item of a vault without fill
         self.assertNotIn("get", self.verbs())
 
     def test_an_opaque_origin_names_no_site(self):
