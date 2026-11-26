@@ -73,7 +73,7 @@ def sha256_file(path):
 def source_hashes():
     out = {}
     out["server.py"] = sha256_file(os.path.join(REPO, "server.py"))
-    for top in ("protonpass_tools", "tests", "scripts", "examples"):
+    for top in ("protonpass_tools", "tests", "scripts", "examples", "acceptance", "docs"):
         for root, dirs, files in os.walk(os.path.join(REPO, top)):
             dirs[:] = sorted(d for d in dirs if d != "__pycache__")
             for name in sorted(files):
@@ -94,7 +94,7 @@ def bwrap_prefix():
             argv += ["--ro-bind", link, link]
     argv += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/home", "--tmpfs", "/run",
              "--tmpfs", "/scratch", "--dir", "/work"]
-    for part in ("protonpass_tools", "tests", "examples", "server.py"):  # the server and its example configuration, for the server tests
+    for part in ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py"):  # the server and its example configuration, for the server tests
         if os.path.exists(os.path.join(REPO, part)):
             argv += ["--ro-bind", os.path.join(REPO, part), "/work/" + part]
     argv += ["--chdir", "/work", "--clearenv"]

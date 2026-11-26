@@ -28,8 +28,8 @@ PYTHON = "/usr/bin/python3"
 BWRAP = "/usr/bin/bwrap"
 SUITE = [PYTHON, "-B", "-I", "-m", "unittest", "discover", "-s", "process_tests", "-t", ".", "-v"]
 MARK = "bwrap-v1"
-SOURCE_PARTS = ("protonpass_tools", "tests", "process_tests", "scripts", "examples")
-BIND_PARTS = ("protonpass_tools", "tests", "process_tests", "examples", "server.py")
+SOURCE_PARTS = ("protonpass_tools", "tests", "process_tests", "scripts", "examples", "acceptance", "docs")
+BIND_PARTS = ("protonpass_tools", "tests", "process_tests", "examples", "acceptance", "docs", "server.py")
 
 # machine -> (AUDIT_ARCH, (add_key, request_key, keyctl))
 ARCHES = {
