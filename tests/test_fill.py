@@ -205,6 +205,13 @@ class Selection(FillCase):
         self.assertEqual(self.fill(vault=None)["outcome"], "ok")
         self.assertEqual(self.cli.calls and [c for c in self.cli.calls if "--vault=S-2" in c[0]], [])
 
+    def test_an_item_id_without_a_vault_names_one_login_among_all_fill_vaults(self):
+        self.configure(home={"fill": True})  # work's L-1 and home's X-1 both have the origin
+        self.assertEqual(self.fill(vault=None)["outcome"], "ambiguous")
+        receipt = self.fill(vault=None, item_id="X-1")
+        self.assertEqual((receipt["outcome"], receipt["vault"], receipt["item_id"]), ("ok", "home", "X-1"))
+        self.assertEqual(self.fill(vault=None, item_id="L-2")["code"], "no_matching_login")  # another origin's item
+
     def test_a_vault_with_listing_and_reading_enabled_but_without_fill_is_refused_before_any_process(self):
         self.configure(work={"search": True, "titles": True, "read": ["login.password"]})
         self.assertEqual((self.fill()["outcome"], self.fill()["code"]), SCOPE_DENIED[:2])
@@ -223,7 +230,7 @@ class Selection(FillCase):
                {"origin": ORIGIN, "username": 1, "password": True, "otp": False},
                {"origin": "https://One.example.invalid", "username": True, "password": True, "otp": False},
                {"origin": "null", "username": True, "password": True, "otp": False},
-               {"origin": ORIGIN, "username": True, "password": True, "otp": False, "item_id": "L-1"},  # no vault
+               {"origin": ORIGIN, "username": True, "password": True, "otp": False, "item_id": "L\u0000-1"},
                {"origin": ORIGIN, "username": True, "password": True, "otp": False, "vault": "work", "item_id": ""},
                {"origin": ORIGIN, "username": True, "password": True, "otp": False, "url": ORIGIN},
                {"origin": ORIGIN, "username": True, "password": True, "otp": False, "selector": "#x"}]

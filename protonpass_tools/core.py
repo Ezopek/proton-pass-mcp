@@ -425,8 +425,8 @@ def _parse_trash_list(args, limits):
 
 def _parse_fill(args, limits):
     """fill: built by the host-boundary handler, never taken from the model. ``origin`` is the page's real top-level origin in the form
-    ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` (optional) and ``item_id`` (which needs
-    a vault) are the model's choice of candidate, validated like the other tools' ids."""
+    ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` and ``item_id`` (both optional) are the model's choice
+    of candidate, validated like the other tools' ids; ``item_id`` alone is matched in every vault whose ``fill`` is on."""
     _closed_dict(args, {"origin", "vault", "item_id", "username", "password", "otp"}, {"origin", "username", "password", "otp"})
     _check_request_size(args, limits)
     origin = _text(args["origin"], 2048, 1)
@@ -437,7 +437,7 @@ def _parse_fill(args, limits):
     item_id = None
     if "item_id" in args:
         item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
-        if vault is None or _has_control(item_id):
+        if _has_control(item_id):
             raise _Refuse(INVALID_REQUEST)
     return SimpleNamespace(names=() if vault is None else (vault,), vault=vault, item_id=item_id, origin=origin,
                            want_username=wants[0], want_password=wants[1], want_otp=wants[2])
