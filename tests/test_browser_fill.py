@@ -1,10 +1,11 @@
-"""Browser login fill, handler half (browser login fill): `protonpass_fill_login` over a fake captured CDP handle and the fake community CLI.
+"""Browser login fill, handler half: ``fill_login`` over a fake CDP handle and the fake community CLI.
 
 HARNESS ONLY, synthetic data. ``tests/support/fake_cdp.py`` models one page in Python and answers by which page script it was sent; no
 browser, JavaScript or host runs here, so what the real scripts do in Chromium is not shown (that is the follow-up trial).
 """
 
 import json
+import time
 import unittest
 import unittest.mock
 
@@ -15,14 +16,12 @@ from tests.support import make_config
 from tests.support.fake_cdp import FakeCapture, FakePage
 
 PW, SEED, USER, ORIGIN, CODE = base.PW, base.SEED, base.USER, base.ORIGIN, "246810"
-TASK = "TASK-1"
 PERMISSION_DENIED = ("denied", "permission_denied", "contact_operator")
 FIELD_MISSING = ("unavailable", "field_missing", "correct_request")
 
 
-def no_focus(task_id):
-    """A focus that does nothing, as when the host cannot point the session at another tab."""
-    return None
+def make_handler(core, open_page, sleep=time.sleep):
+    return lambda args: json.dumps(bf.fill_login(core, args, open_page, sleep), sort_keys=True)
 
 
 class Browser(base.FillCase):
@@ -32,11 +31,10 @@ class Browser(base.FillCase):
         self.capture = FakeCapture(self.page)
         self.results = []
         self.sleeps = []
-        self.handler = bf.make_handler(self.core, capture=self.capture, focus=no_focus, sleep=self.sleeps.append)
+        self.handler = make_handler(self.core, self.capture, self.sleeps.append)
 
-    def tool(self, args=None, task_id=TASK):
-        kwargs = {} if task_id is None else {"task_id": task_id, "session_id": "SESSION-X", "user_task": "x"}
-        raw = self.handler({} if args is None else args, **kwargs)
+    def tool(self, args=None):
+        raw = self.handler({"origin": ORIGIN} if args is None else args)
         self.assertIsInstance(raw, str)
         result = json.loads(raw)
         self.results.append(raw)
@@ -77,7 +75,8 @@ class Login(Browser):
                                        "vault", "item_id"})
         self.assertEqual((result["vault"], result["item_id"]), ("work", "L-1"))  # non-secret: a later call can name the same login
         self.assertEqual(self.page.submits, 1)
-        self.assertEqual(self.capture.captured, [TASK])
+        self.assertEqual(self.capture.captured, [ORIGIN])
+        self.assertEqual(self.capture.closed, 1, "the handle is closed when the call ends")
         writes = self.capture.scripts("write")
         self.assertEqual(len(writes), 1)
         plan = writes[0]["arguments"][0]["value"]
@@ -95,14 +94,10 @@ class Login(Browser):
         self.tool()
         self.assertEqual([(line["operation"], line["outcome"]) for line in self.log_dicts()], [("status", "ok"), ("fill", "ok")])
 
-    def test_without_a_task_id_the_default_supervisor_key_is_used(self):
-        self.tool(task_id=None)
-        self.assertEqual(self.capture.captured, ["default"])
-
     def test_a_named_item_is_used_when_it_is_a_candidate(self):
         self.cli.add_item(base.fill_login("S-1", "L-3", name="Second", urls=[ORIGIN], password="second-password"))
         self.assertEqual(self.tool()["outcome"], "ambiguous")
-        result = self.tool({"vault": "work", "item_id": "L-1"})
+        result = self.tool({"origin": ORIGIN, "item_id": "L-1"})
         self.assertEqual(result["outcome"], "ok")
         self.assertEqual(self.capture.scripts("write")[0]["arguments"][0]["value"]["values"]["password"], PW)
 
@@ -141,7 +136,7 @@ class FinalCheck(Browser):
 
     def test_a_submit_that_changes_nothing_clears_the_password_and_the_code_but_keeps_the_username(self):
         self.page.fields = {"username": True, "password": True, "otp": True}
-        result = self.tool({})  # no on_submit: a wrong password or a single-page app, the same document stays
+        result = self.tool()  # no on_submit: a wrong password or a single-page app, the same document stays
         self.assertEqual((result["outcome"], result["submitted"]), ("ok", True))
         self.assertEqual(len(self.capture.scripts("clear")), 1)
         self.assertEqual(self.page.dom, {"username": USER})
@@ -267,7 +262,7 @@ class FinalCheck(Browser):
             if len(self.sleeps) == 3 and self.page.loader == 1:  # the response arrives after the timeout, during the wait
                 echo(self.page)
 
-        self.handler = bf.make_handler(self.core, capture=self.capture, focus=no_focus, sleep=navigate_while_waiting)
+        self.handler = make_handler(self.core, self.capture, navigate_while_waiting)
         self.timeout_after_the_page_took_the_write()
         result = self.tool()
         self.assertEqual((result["outcome"], result["code"]), bf.UNCERTAIN[:2])
@@ -322,7 +317,7 @@ class Totp(Browser):
     def test_a_code_step_on_another_origin_is_refused_and_the_code_is_never_fetched(self):
         self.page.fields = {"username": False, "password": False, "otp": True}
         self.page.origin = "https://login.other.example.invalid"
-        self.refused(self.tool(), base.NO_MATCH)
+        self.refused(self.tool({"origin": self.page.origin}), base.NO_MATCH)
         self.assertNotIn("totp", self.verbs())
 
     def test_a_code_field_without_fill_otp_is_refused_before_any_item_is_read_and_nothing_is_typed(self):
@@ -356,14 +351,16 @@ class Refusals(Browser):
         self.assertEqual(self.capture.calls, [])
         self.assertEqual(self.cli.calls, [])
 
-    def test_a_named_vault_without_fill_is_refused_before_the_page(self):
-        self.refused(self.tool({"vault": "home"}), base.SCOPE_DENIED)
+    def test_a_vault_that_has_no_fill_is_never_a_source_of_the_login(self):
+        self.configure(work={"fill": False}, home={"fill": False})  # no vault has fill: the same refusal, before any tab is opened
+        self.refused(self.tool(), base.SCOPE_DENIED)
         self.assertEqual(self.capture.calls, [])
+        self.assertEqual(self.capture.captured, [])
 
     def test_without_a_backend_the_tool_fails_closed_before_the_page(self):
         core = Core(host_identity=None, config_locator=self.config_path, port=None)
-        handler = bf.make_handler(core, capture=self.capture, focus=no_focus, sleep=lambda s: None)
-        result = json.loads(handler({}, task_id=TASK))
+        handler = make_handler(core, self.capture, lambda s: None)
+        result = json.loads(handler({"origin": ORIGIN}))
         self.assertEqual((result["outcome"], result["code"]), ("unavailable", "capability_disabled"))
         self.assertEqual(self.capture.calls, [])
 
@@ -373,31 +370,67 @@ class Refusals(Browser):
         self.assertEqual(self.capture.calls, [])
 
     def test_the_input_is_closed(self):
-        for args in ({"url": ORIGIN}, {"selector": "#password"}, {"value": PW}, {"endpoint": "ws://x"}, {"origin": ORIGIN},
-                     {"item_id": "L-1"}, {"vault": ""}, {"vault": 5}, {"vault": "work", "item_id": ""}, {"submit": True},
-                     {"submit": False}, {"vault": "work", "submit": True}, [], "x", None):
+        for args in ({"url": ORIGIN}, {"selector": "#password"}, {"value": PW}, {"endpoint": "ws://x"}, {}, {"item_id": "L-1"},
+                     {"origin": ORIGIN, "vault": "work"}, {"origin": ORIGIN, "item_id": ""}, {"origin": ORIGIN, "item_id": 5},
+                     {"origin": ORIGIN, "submit": True}, {"origin": ORIGIN, "url": ORIGIN}, {"origin": ORIGIN + "/"},
+                     {"origin": ORIGIN + "/login"}, {"origin": "https://One.example.invalid"}, {"origin": "one.example.invalid"},
+                     {"origin": "null"}, {"origin": 5}, {"origin": None}, {"origin": ["https://one.example.invalid"]}, [], "x", None):
             with self.subTest(args=args):
-                result = json.loads(self.handler(args, task_id=TASK))
+                result = json.loads(self.handler(args))
                 self.assertEqual((result["outcome"], result["code"]), ("denied", "invalid_request"))
         self.assertEqual(self.capture.calls, [])
+        self.assertEqual(self.capture.captured, [])
+        self.assertEqual(self.cli.calls, [])
 
-    def test_a_foreign_origin_and_a_foreign_port_find_no_login_and_never_reach_items_get(self):
+    def test_a_tab_that_is_not_on_the_requested_origin_is_origin_changed_and_never_reaches_items_get(self):
         for origin in ("https://evil.example.invalid", ORIGIN + ":8443", "http://one.example.invalid", "https://one.example.invalid.evil.test"):
             with self.subTest(origin=origin):
-                self.page = FakePage(origin)
+                self.page = FakePage(origin)  # the tab moved on after it was chosen
                 self.capture = FakeCapture(self.page)
-                self.handler = bf.make_handler(self.core, capture=self.capture, focus=no_focus, sleep=lambda s: None)
+                self.handler = make_handler(self.core, self.capture, lambda s: None)
                 self.cli.calls.clear()
-                self.refused(self.tool(), base.NO_MATCH)
-                self.assertNotIn("get", self.verbs())
+                self.refused(self.tool(), bf.ORIGIN_CHANGED)
+                self.assertEqual(self.cli.calls, [])
+
+    def test_an_origin_without_a_saved_login_finds_none_and_never_reaches_items_get(self):
+        other = "https://nobody.example.invalid"
+        self.page = FakePage(other)
+        self.capture = FakeCapture(self.page)
+        self.handler = make_handler(self.core, self.capture, lambda s: None)
+        self.refused(self.tool({"origin": other}), base.NO_MATCH)
+        self.assertNotIn("get", self.verbs())
 
     def test_page_text_cannot_name_another_item_the_model_cannot_either(self):
-        self.refused(self.tool({"vault": "work", "item_id": "X-1"}), base.NO_MATCH)  # an item of another vault and origin set
+        self.refused(self.tool({"origin": ORIGIN, "item_id": "X-1"}), base.NO_MATCH)  # an item of a vault without fill
         self.assertNotIn("get", self.verbs())
 
     def test_an_opaque_origin_names_no_site(self):
         self.page.origin = "null"
-        self.refused(self.tool(), base.NO_MATCH)
+        self.refused(self.tool(), bf.ORIGIN_CHANGED)
+        self.assertEqual(self.cli.calls, [])
+
+    def test_a_form_whose_action_has_another_origin_is_origin_changed_before_any_secret_is_read_or_value_typed(self):
+        self.page.action_same = False
+        self.refused(self.tool(), bf.ORIGIN_CHANGED)
+        self.assertEqual(self.cli.calls, [])
+        self.assertEqual([m for m, _ in self.capture.calls], ["Page.getFrameTree", "Page.createIsolatedWorld", "Runtime.callFunctionOn"])
+
+    def test_a_form_whose_action_changed_after_the_inspection_is_refused_by_the_write_script_and_nothing_is_written(self):
+        self.cli.on_call = lambda verb: setattr(self.page, "action_same", False) if verb == "get" else None
+        result = self.tool()
+        self.assertEqual((result["outcome"], result["code"], result["next_action"]), bf.ORIGIN_CHANGED)
+        self.assertEqual(self.page.dom, {})
+        self.assertEqual(self.page.submits, 0)
+        self.assertEqual(self.capture.scripts("clear"), [], "the script said it wrote nothing")
+
+    def test_two_tabs_with_the_origin_are_ambiguous_tab_and_no_page_script_runs(self):
+        def two(origin):
+            raise bf.AmbiguousTab()
+
+        self.handler = make_handler(self.core, two, lambda s: None)
+        result = self.tool()
+        self.assertEqual((result["outcome"], result["code"], result["next_action"]), bf.AMBIGUOUS_TAB)
+        self.assertEqual(set(result), {"schema", "operation", "outcome", "code", "next_action", "observed_at"})
         self.assertEqual(self.cli.calls, [])
 
     def test_a_page_with_no_fields_gets_no_secret_read(self):
@@ -409,7 +442,7 @@ class Refusals(Browser):
         for failure in (RuntimeError("no running browser supervisor"), ImportError("no module named tools"), KeyError("x")):
             with self.subTest(failure=type(failure).__name__):
                 self.capture = FakeCapture(self.page, fail=failure)
-                self.handler = bf.make_handler(self.core, capture=self.capture, focus=no_focus, sleep=lambda s: None)
+                self.handler = make_handler(self.core, self.capture, lambda s: None)
                 self.refused(self.tool(), bf.BROWSER_REQUIRED)
         self.assertEqual(self.cli.calls, [])
 
@@ -523,91 +556,9 @@ class WriteFailures(Browser):
             def call(self, operation, args):
                 raise RuntimeError("EXC " + PW)
 
-        result = json.loads(bf.make_handler(Broken(), capture=self.capture, focus=no_focus)({}, task_id=TASK))
+        result = json.loads(make_handler(Broken(), self.capture)({"origin": ORIGIN}))
         self.assertEqual((result["outcome"], result["code"]), ("unavailable", "capability_disabled"))
         self.assertNotIn(PW, json.dumps(result))
-
-
-class Focus(Browser):
-    """The model's tab: ``focus`` runs after the gate and before ``capture``, and what it switches to is what the whole call acts on."""
-
-    def setUp(self):
-        super().setUp()
-        self.model_tab = self.page  # the page with the login (ORIGIN)
-        self.attach_tab = FakePage("https://elsewhere.example.invalid")  # where the CDP handle was first attached
-        self.capture.page = self.attach_tab
-        self.focused = []
-        self.at_focus = []
-        self.switch = True
-        self.failure = None
-        self.handler = bf.make_handler(self.core, capture=self.capture, sleep=self.sleeps.append, focus=self.focus)
-
-    def focus(self, task_id):
-        self.focused.append(task_id)
-        self.at_focus.append(([line["operation"] for line in self.log_dicts()], list(self.capture.captured), list(self.capture.calls)))
-        if self.failure is not None:
-            raise self.failure
-        if self.switch:
-            self.capture.page = self.model_tab
-
-    def test_focus_runs_after_the_gate_and_before_capture_with_the_same_key(self):
-        self.model_tab.on_submit = lambda page: page.navigate("https://one.example.invalid")
-        self.assertEqual(self.tool()["outcome"], "ok")
-        self.assertEqual(self.focused, [TASK])
-        self.assertEqual(self.at_focus, [(["status"], [], [])], "the gate ran, nothing was captured or sent yet")
-        self.assertEqual(self.capture.captured, [TASK])
-
-    def test_without_a_task_id_focus_gets_the_default_key_too(self):
-        self.tool(task_id=None)
-        self.assertEqual((self.focused, self.capture.captured), (["default"], ["default"]))
-
-    def test_no_focus_on_invalid_arguments_or_a_gate_refusal(self):
-        self.refused(self.tool({"url": ORIGIN}), bf.INVALID_REQUEST)
-        self.configure(work={"search": True})
-        self.refused(self.tool(), base.SCOPE_DENIED)
-        self.assertEqual(self.focused, [])
-        self.assertEqual(self.capture.captured, [])
-
-    def test_a_focus_that_switches_the_page_sends_inspection_write_and_the_final_check_there(self):
-        self.model_tab.on_submit = lambda page: page.navigate("https://one.example.invalid")
-        result = self.tool()
-        self.assertEqual((result["outcome"], result["submitted"]), ("ok", True))
-        self.assertEqual((self.model_tab.submits, self.attach_tab.submits, self.attach_tab.contexts, self.attach_tab.dom), (1, 0, 0, {}))
-        self.assertEqual(len(self.capture.scripts("inspect")) + len(self.capture.scripts("write")) + len(self.capture.scripts("clear")), 3)
-        self.assertEqual(self.model_tab.contexts, 2, "the inspection's world and the new document's world of the final check")
-
-    def test_the_final_check_reads_the_new_page_too(self):
-        self.model_tab.sticky = ("password",)  # written back after the clearing
-        result = self.tool()
-        self.assertEqual((result["outcome"], result["code"]), bf.CLEANUP_UNVERIFIED[:2])
-        self.assertEqual(self.attach_tab.contexts, 0)
-
-    def test_a_focus_with_no_effect_follows_the_path_of_today(self):
-        self.switch = False  # the host found no http(s) tab, or the focus was refused: the attach-time page stays
-        self.refused(self.tool(), base.NO_MATCH)
-        self.assertEqual(self.focused, [TASK])
-        self.assertEqual((self.attach_tab.contexts, self.model_tab.contexts), (1, 0))
-
-    def test_a_focus_that_raises_follows_the_path_of_today_and_leaks_nothing(self):
-        self.failure = RuntimeError("focus failed at https://focus.example.invalid/secret-path " + PW)
-        self.refused(self.tool(), base.NO_MATCH)
-        everything = " ".join(self.results) + " ".join(r.getMessage() for r in self._log_handler.records)
-        for text in ("focus.example.invalid", "secret-path", "focus failed", PW):
-            self.assertNotIn(text, everything)
-        self.assertEqual(self.capture.captured, [TASK])
-
-    def test_a_focus_that_returns_a_reply_with_a_url_leaks_nothing(self):
-        self.focus = lambda task_id: {"ok": True, "url": "https://focus.example.invalid/path"}
-        self.handler = bf.make_handler(self.core, capture=self.capture, sleep=self.sleeps.append, focus=self.focus)
-        self.capture.page = self.model_tab
-        self.assertEqual(self.tool()["outcome"], "ok")
-        everything = " ".join(self.results) + " ".join(r.getMessage() for r in self._log_handler.records)
-        self.assertNotIn("focus.example.invalid", everything)
-
-    def test_a_focus_that_raises_does_not_stop_a_login_on_the_page_that_is_already_right(self):
-        self.capture.page = self.model_tab
-        self.failure = ValueError("no")
-        self.assertEqual(self.tool()["outcome"], "ok")
 
 
 if __name__ == "__main__":
