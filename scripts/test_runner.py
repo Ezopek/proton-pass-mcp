@@ -28,8 +28,8 @@ PYTHON = "/usr/bin/python3"
 BWRAP = "/usr/bin/bwrap"
 SUITE = [PYTHON, "-B", "-I", "-m", "unittest", "discover", "-s", "process_tests", "-t", ".", "-v"]
 MARK = "bwrap-v1"
-SOURCE_PARTS = ("protonpass_tools", "tests", "process_tests", "scripts")
-BIND_PARTS = ("protonpass_tools", "tests", "process_tests")
+SOURCE_PARTS = ("protonpass_tools", "tests", "process_tests", "scripts", "examples")
+BIND_PARTS = ("protonpass_tools", "tests", "process_tests", "examples", "server.py")
 
 # machine -> (AUDIT_ARCH, (add_key, request_key, keyctl))
 ARCHES = {
@@ -112,7 +112,7 @@ def sha256_file(path):
 
 
 def source_hashes():
-    out = {}
+    out = {"server.py": sha256_file(os.path.join(REPO, "server.py"))}
     for top in SOURCE_PARTS:
         for root, dirs, files in os.walk(os.path.join(REPO, top)):
             dirs[:] = sorted(d for d in dirs if d != "__pycache__")
