@@ -39,7 +39,7 @@ SCOPE = (
     ("protonpass_tools.core", "Core", ("_fill", "_fill_item")),
     ("protonpass_tools.cdp", None, ("_open",)),
 )
-COPIED = ("protonpass_tools", "tests", "examples", "server.py", "setup.cfg")
+COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg")  # what scripts/test_offline.py binds, and the config
 SANDBOX_ENV = {"PATH": "/usr/bin", "HOME": "/nonexistent-home", "TMPDIR": "/scratch", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 STATUS = {1: "killed", 0: "survived", -24: "timeout", 33: "uncovered", 5: "uncovered"}  # mutmut's exit codes for one mutant
 
