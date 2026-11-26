@@ -55,6 +55,13 @@ class Procedure(unittest.TestCase):
         parser_commands = set(cli._build()._subparsers._group_actions[0].choices)
         self.assertEqual(names, parser_commands)
 
+    def test_t1_gives_each_runner_its_own_label_and_the_form_is_reopened_between_fills(self):
+        self.assertIn("--label offline", self.sections["T1"])
+        self.assertIn("--label process", self.sections["T1"])
+        for step in ("T3", "T5", "T10"):
+            self.assertIn("reopen", self.sections[step], step)
+        self.assertIn("`/plain/home`", self.text)
+
     def test_the_text_names_the_synthetic_vault_and_no_other(self):
         self.assertIn("acceptance-vault", self.text)
         self.assertIn("examples/config.acceptance.example.json", self.text)
