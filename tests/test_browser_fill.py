@@ -88,7 +88,14 @@ class Login(Browser):
         self.assertEqual([m for m, _ in self.capture.calls[:3]], ["Page.getFrameTree", "Page.createIsolatedWorld", "Runtime.callFunctionOn"])
         inspect_plan = self.capture.scripts("inspect")[0]
         self.assertEqual(inspect_plan["arguments"][0]["value"], plan["nonce"])  # the nonce that was set is the one the write presents
+        self.assertRegex(plan["nonce"], r"^[0-9a-f]{32}$")
+        self.assertEqual(clears[0]["arguments"][0]["value"], {"nonce": plan["nonce"]})  # the final check finds the inspection's elements by it
+        self.assertEqual(dict(self.capture.timeouts)["write"], bf.WRITE_TIMEOUT_S, "the write must not outlive the code's validity margin")
         self.assertEqual(self.sleeps and self.sleeps[0], bf.POLL_S)
+
+    def test_every_result_names_its_schema_and_operation(self):
+        for result in (self.tool(), self.tool({})):  # a login and an invalid request
+            self.assertEqual((result["schema"], result["operation"]), ("v1", "login"))
 
     def test_the_log_gets_the_status_gate_line_and_the_fill_line_and_no_value(self):
         self.tool()
@@ -106,6 +113,7 @@ class Login(Browser):
         self.refused(self.tool(), ("ambiguous", "none", "narrow_scope"))
         result = json.loads(self.results[-1])
         self.assertEqual(result["candidates"], [{"vault": "work", "item_id": "L-1"}, {"vault": "work", "item_id": "L-3"}])
+        self.assertEqual((result["filled"], result["submitted"]), ([], False), "a refusal says that nothing was typed or submitted")
 
     def test_a_page_without_a_form_is_refused_before_a_secret_is_asked_for(self):
         self.page.has_form = False  # a single-page app whose button submits by script: there is no form to submit
@@ -170,6 +178,21 @@ class FinalCheck(Browser):
         self.page.on_submit = slow
         self.assert_unverified(self.tool(), filled=["username", "password"], submitted=True)
         self.assertEqual(len(self.sleeps), int(bf.SUBMIT_WAIT_S / bf.POLL_S))
+        self.assertEqual(set(self.sleeps), {bf.POLL_S})
+
+    def test_a_document_replaced_without_a_submit_is_read_in_a_new_world(self):
+        self.page.vanish = "password"  # nothing is submitted: the check does not wait, it only compares the document identity
+        trees = []
+
+        def swap(method, kind):
+            if method == "Page.getFrameTree":
+                trees.append(method)
+                if len(trees) == 2:  # the first read is the inspection, the second the final check
+                    self.page.navigate()
+        self.capture.before = swap
+        result = self.tool()
+        self.assertEqual((result["outcome"], result["filled"], result["submitted"]), ("ok", ["username"], False))
+        self.assertEqual([c["executionContextId"] for c in self.capture.scripts("clear")], [2])
 
     def test_a_cdp_error_while_clearing_is_cleanup_unverified_and_its_text_is_dropped(self):
         self.sabotage_clearing(RuntimeError("boom " + PW))
@@ -589,6 +612,73 @@ class WriteFailures(Browser):
         result = json.loads(make_handler(Broken(), self.capture)({"origin": ORIGIN}))
         self.assertEqual((result["outcome"], result["code"]), ("unavailable", "capability_disabled"))
         self.assertNotIn(PW, json.dumps(result))
+
+
+class WriteReplies(Browser):
+    def test_a_script_that_wrote_nothing_is_not_checked_and_one_that_may_have_is(self):
+        for code in ("nonce", "origin", "form"):
+            with self.subTest(code=code):
+                self.capture._write = lambda page, plan, code=code: {"code": code}
+                result = self.tool()
+                self.assertEqual((result["outcome"], result["code"]), bf.ORIGIN_CHANGED[:2])
+                self.assertEqual(self.capture.scripts("clear"), [], "the script said it wrote nothing")
+        self.capture._write = lambda page, plan: {"code": "action", "filled": ["username"]}
+        self.assertEqual(self.tool()["code"], "origin_changed")
+        self.assertEqual(len(self.capture.scripts("clear")), 1, "a script that stopped after typing is checked")
+
+    def test_a_reply_of_the_wrong_shape_may_have_typed_and_is_checked(self):
+        for count, reply in enumerate(({"code": "ok", "filled": ["username"], "submitted": "yes"},
+                                       {"code": "ok", "filled": "username", "submitted": True}, {"code": "ok", "filled": ["username"]}), 1):
+            with self.subTest(reply=reply):
+                self.capture._write = lambda page, plan, reply=reply: reply
+                self.assertEqual(self.tool()["code"], "origin_changed")
+                self.assertEqual(len(self.capture.scripts("clear")), count)
+
+
+class Inspection(Browser):
+    GOOD = {"origin": ORIGIN, "fields": {"username": True, "password": True, "otp": False}, "form": True, "action": True}
+
+    def test_a_reply_of_the_wrong_shape_is_browser_required_and_asks_for_nothing(self):
+        for change in ({"fields": {"username": 1, "password": True, "otp": False}}, {"fields": {"username": True, "password": True}},
+                       {"fields": ["username"]}, {"fields": "username"}, {"form": "yes"}, {"form": 1}, {"action": "yes"}, {"action": None}):
+            with self.subTest(change=change):
+                reply = dict(self.GOOD, **change)
+                self.capture._inspect = lambda page, nonce, reply=reply: reply
+                self.refused(self.tool(), bf.BROWSER_REQUIRED)
+                self.assertEqual(self.cli.calls, [])
+
+
+class Handler(unittest.TestCase):
+    """``fill_login`` over a scripted Core: what the gate and the result mapping do with the answers they are given."""
+
+    class Core:
+        def __init__(self, status, fill=None):
+            self.status, self.fill = status, fill
+
+        def call(self, operation, args):
+            return self.status if operation == "status" else self.fill
+
+    def run_with(self, status, fill=None):
+        capture = FakeCapture(FakePage())
+        return bf.fill_login(self.Core(status, fill), {"origin": ORIGIN}, capture, lambda seconds: None), capture
+
+    def test_a_status_that_is_not_ok_or_a_vault_without_operations_ends_the_call_before_any_tab(self):
+        enabled = {"work": {"operations": {"fill": {"enabled": True}}}}
+        for status, triple in (({"outcome": "unavailable", "scope": enabled}, bf.DISABLED), ({"outcome": "ok", "scope": "work"}, bf.DISABLED),
+                               ({"outcome": "ok", "scope": {"work": {}}}, bf.SCOPE_DENIED),
+                               ({"outcome": "ok", "scope": {"work": {"operations": {"fill": {"enabled": False}}}}}, bf.DISABLED)):
+            with self.subTest(status=status):
+                result, capture = self.run_with(status)
+                self.assertEqual((result["outcome"], result["code"], result["next_action"]), triple)
+                self.assertEqual(capture.captured, [])
+
+    def test_candidates_come_only_with_an_ambiguity(self):
+        status = {"outcome": "ok", "scope": {"work": {"operations": {"fill": {"enabled": True}}}}}
+        candidates = [{"vault": "work", "item_id": "L-1"}]
+        for outcome, code, kept in (("ambiguous", "none", True), ("not_found", "no_matching_login", False)):
+            with self.subTest(outcome=outcome):
+                result, _ = self.run_with(status, {"outcome": outcome, "code": code, "next_action": "narrow_scope", "candidates": candidates})
+                self.assertEqual(("candidates" in result), kept)
 
 
 if __name__ == "__main__":

@@ -7,11 +7,14 @@ receives the origin the handler read from the page and answers with the secrets 
 import dataclasses
 import json
 import platform
+import re
 import sys
+import time
 import unittest
 
 from protonpass_tools import community_cli as cc
 from protonpass_tools import live
+from protonpass_tools.contracts import Limits
 from protonpass_tools.core import Core, load_config, url_origin
 from protonpass_tools.pass_cli import ProcessOutcome
 from tests.support import EXE, FIELD_MISSING, SCOPE_DENIED, SCOPE_FAIL, UPSTREAM, HarnessCase, make_config
@@ -58,6 +61,15 @@ class UrlOrigin(unittest.TestCase):
                       "https://example.com:", None, 5, b"https://example.com"):
             self.assertIsNone(url_origin(value), value)
 
+    def test_the_limits_are_inclusive_and_a_later_scheme_marker_is_data(self):
+        pad = "x" * (2048 - len("https://a.example/"))
+        self.assertEqual(url_origin("https://a.example/" + pad), "https://a.example")  # exactly 2048 characters
+        self.assertIsNone(url_origin("https://a.example/" + pad + "x"))
+        self.assertEqual(url_origin("https://a.example:65535"), "https://a.example:65535")
+        self.assertIsNone(url_origin("https://a.example:65536"))
+        self.assertEqual(url_origin("https://a.example/?next=http://b.example"), "https://a.example")
+        self.assertIsNone(url_origin("https://a.example/caf\u00e9"), "the whole value must be ASCII, not only its host")
+
     def test_no_subdomain_and_no_www_guessing(self):
         self.assertNotEqual(url_origin("https://www.example.com"), url_origin("https://example.com"))
         self.assertNotEqual(url_origin("https://a.example.com"), url_origin("https://example.com"))
@@ -84,10 +96,10 @@ class FillCase(HarnessCase):
         self.write_config(make_config({"work": vault("V-1", "S-1", **(self.WORK if work is None else work)),
                                        "home": vault("V-2", "S-2", **(self.HOME if home is None else home))}, session=SESSION))
 
-    def new_core(self, runner=None):
+    def new_core(self, runner=None, limits=None):
         contract = dataclasses.replace(live.COMMUNITY_CONTRACT, platform_pin=(sys.platform, platform.machine()))
         return Core(host_identity=live.COMMUNITY_HOST, config_locator=self.config_path, port=cc.CommunityAdapter(runner or self.cli),
-                    contracts=(contract,))
+                    contracts=(contract,), **({} if limits is None else {"limits": limits}))
 
     def fill(self, origin=ORIGIN, vault="work", username=True, password=True, otp=False, **extra):
         args = {"origin": origin, "username": username, "password": password, "otp": otp}
@@ -128,6 +140,8 @@ class Selection(FillCase):
         self.assertEqual(set(receipt), {"schema", "operation", "outcome", "code", "next_action", "observed_at", "credentials",
                                         "vault", "item_id"})
         self.assertEqual((receipt["vault"], receipt["item_id"]), ("work", "L-1"))
+        self.assertEqual(receipt["operation"], "fill")
+        self.assertRegex(receipt["observed_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(self.verbs(), ["vaults", "list", "vaults", "get"])
         self.assertEqual(self.cli.writes(), [])
         self.assertEqual(self.log_dicts()[-1]["operation"], "fill")
@@ -189,6 +203,8 @@ class Selection(FillCase):
         receipt = self.fill()
         self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"]), AMBIGUOUS)
         self.assertEqual(receipt["candidates"], [{"vault": "work", "item_id": "L-1"}, {"vault": "work", "item_id": "L-3"}])
+        self.assertEqual(receipt["operation"], "fill")
+        self.assertRegex(receipt["observed_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertNotIn("credentials", receipt)
         self.configure(work={"fill": True, "titles": True})
         receipt = self.fill()
@@ -243,6 +259,32 @@ class Selection(FillCase):
     def test_the_official_backend_has_no_fill(self):
         self.assertNotIn("fill", live.CONTRACT.operations)
         self.assertIn("fill", live.COMMUNITY_CONTRACT.operations)
+
+
+class Limited(FillCase):
+    def test_a_listing_at_the_record_limit_is_used_and_one_over_it_is_incomplete(self):
+        self.core = self.new_core(limits=Limits(scanned_records=3))  # the vault lists three items
+        self.assertEqual(self.fill()["outcome"], "ok")
+        self.core = self.new_core(limits=Limits(scanned_records=2))
+        receipt = self.fill()
+        self.assertEqual(receipt["outcome"], "incomplete")
+        self.assertNotIn("credentials", receipt)
+
+    def test_a_payload_that_arrives_after_the_deadline_is_never_used(self):
+        self.core = self.new_core(limits=Limits(wall_clock_s=0.5))
+        late = (  # (the verb that answers late, the item the call would act on if it believed the answer, the request, the refusal)
+            ("list", {}, {"origin": "https://evil.example.invalid"}, ("incomplete", "resource_limit")),  # a late listing proves no absence
+            ("get", {"password": ""}, {}, ("unavailable", "resource_limit")),  # a late item is not read for its fields
+            ("totp", {}, {"otp": True}, ("unavailable", "resource_limit")),  # nor a late code for its shape
+        )
+        for verb, item, extra, refusal in late:
+            with self.subTest(verb=verb):
+                self.login.update(dict({"password": PW}, **item))
+                self.cli.totp_answer = {"code": "abc", "expires_in_seconds": 20} if verb == "totp" else {"code": "246810", "expires_in_seconds": 20}
+                self.cli.on_call = lambda called, verb=verb: time.sleep(0.7) if called == verb else None
+                receipt = self.fill(**extra)
+                self.assertEqual((receipt["outcome"], receipt["code"]), refusal)
+                self.assertNotIn("credentials", receipt)
 
 
 class SnapshotInvariant(FillCase):
@@ -418,6 +460,67 @@ class Totp(FillCase):
         self.cli.totp_answer = {"code": "246810", "expires_in_seconds": 20}
         self.cli.faults["totp"] = ProcessOutcome("exited", 1, b"", b"error", True)
         self.assertEqual(self.fill(otp=True)["code"], "upstream_unavailable")
+
+
+class TotpGuards(FillCase):
+    class Tampered:
+        """The community adapter with the value of one role replaced: an answer of a port the adapter itself would never give."""
+
+        def __init__(self, inner, role, value):
+            self.inner, self.role, self.value = inner, role, value
+
+        def execute(self, request):
+            result = self.inner.execute(request)
+            return dataclasses.replace(result, value=self.value) if request.role == self.role else result
+
+    def test_a_code_answer_that_is_not_a_text_and_a_number_of_seconds_is_a_schema_mismatch(self):
+        for value in (None, "ab", ("246810",), ("246810", 20, 1), (246810, 20), ("246810", "20"), ("246810", 20.0)):
+            with self.subTest(value=value):
+                self.core = Core(host_identity=live.COMMUNITY_HOST, config_locator=self.config_path, contracts=(dataclasses.replace(
+                    live.COMMUNITY_CONTRACT, platform_pin=(sys.platform, platform.machine())),),
+                    port=self.Tampered(cc.CommunityAdapter(self.cli), "fill_totp", value))
+                receipt = self.fill(otp=True)
+                self.assertEqual((receipt["outcome"], receipt["code"]), ("unavailable", "schema_mismatch"))
+                self.assertNotIn("credentials", receipt)
+
+    def test_the_time_the_second_read_takes_counts_against_the_validity_of_the_code(self):
+        self.cli.totp_answer = {"code": "246810", "expires_in_seconds": 5}
+        self.assertEqual(self.fill(otp=True)["outcome"], "ok")  # control: 5 seconds with nothing spent is enough
+        seen = []
+
+        def slow_second_get(verb):
+            seen.append(verb)
+            if verb == "get" and seen.count("get") == 2:
+                time.sleep(1.2)
+        self.cli.on_call = slow_second_get
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"]), EXPIRING[:2])
+        self.assertNotIn("credentials", receipt)
+
+    def test_fill_otp_switched_off_after_the_code_was_read_stops_before_the_second_read(self):
+        seen = []
+
+        def hook(verb):
+            seen.append(verb)
+            if verb == "totp":
+                self.configure(work={"fill": True, "fill_otp": False})
+        self.cli.on_call = hook
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"]), SCOPE_DENIED[:2])
+        self.assertNotIn("credentials", receipt)
+        self.assertEqual(seen.count("get"), 1, "the item is not read again for a code that may no longer be typed")
+
+    def test_fill_otp_switched_off_while_the_item_is_read_the_second_time_returns_nothing(self):
+        seen = []
+
+        def hook(verb):
+            seen.append(verb)
+            if verb == "get" and seen.count("get") == 2:
+                self.configure(work={"fill": True, "fill_otp": False})
+        self.cli.on_call = hook
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"]), SCOPE_DENIED[:2])
+        self.assertNotIn("credentials", receipt)
 
 
 class Backend(FillCase):

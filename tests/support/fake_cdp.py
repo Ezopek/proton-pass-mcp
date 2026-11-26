@@ -60,6 +60,7 @@ class FakeCapture:
         self.calls = []  # (method, params)
         self.before = None  # callable(method, kind) run before answering a call (kind: the script's name for callFunctionOn)
         self.errors = {}  # kind or method -> exception to raise instead of answering
+        self.timeouts = []  # (kind, timeout) of every call: the allowance the caller gave it
 
     def __call__(self, origin):
         self.captured.append(origin)
@@ -78,6 +79,7 @@ class FakeCapture:
         params = params or {}
         self.calls.append((method, copy.deepcopy(params)))
         kind = self._kind(params) if method == "Runtime.callFunctionOn" else method
+        self.timeouts.append((kind, timeout))
         if self.before is not None:
             self.before(method, kind)
         if kind in self.errors:
