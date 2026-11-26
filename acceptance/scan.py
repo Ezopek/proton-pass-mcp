@@ -57,7 +57,10 @@ def collect(paths, limit=LIMIT):
     for path in paths:
         path = os.path.abspath(path)
         if os.path.isdir(path) and not os.path.islink(path):
-            for base, _, names in os.walk(path):
+            for base, dirs, names in os.walk(path, onerror=lambda error: skipped.append(error.filename)):
+                for name in dirs:  # a link to a directory is not followed: it is not searched
+                    if os.path.islink(os.path.join(base, name)):
+                        skipped.append(os.path.join(base, name))
                 for name in names:
                     _add(os.path.join(base, name), files, skipped, ignored, limit)
         elif os.path.lexists(path):

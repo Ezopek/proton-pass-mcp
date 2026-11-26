@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+import unittest.mock
 
 from acceptance import CODE_PORT, OTHER_PORT, PASSWORD, PORT, SEED, USERNAME, VAULT, origin, scan, totp
 from acceptance.cli import build_config, site_state, synthetic_items
@@ -81,6 +82,24 @@ class Search(Workdir):
         self.assertEqual(status, 2)
         big = self.write("big.bin", b"x" * 100)
         self.assertEqual(scan.run([big], T0, T1, limit=100, out=lambda line: None), 2)
+
+    def test_a_linked_directory_and_an_unreadable_one_are_not_searched_and_say_so(self):
+        real = os.path.join(self.tmp, "real")
+        self.write("real/a.txt", PASSWORD)
+        tree = os.path.join(self.tmp, "tree")
+        os.makedirs(tree)
+        os.symlink(real, os.path.join(tree, "linked"))
+        status, lines = self.run_scan(tree)
+        self.assertEqual(status, 2)
+        self.assertIn("NOT SEARCHED: " + os.path.join(tree, "linked"), lines)
+
+        def walk(path, onerror=None):
+            onerror(PermissionError(13, "denied", os.path.join(path, "closed")))
+            return iter(())
+        with unittest.mock.patch.object(scan.os, "walk", walk):
+            status, lines = self.run_scan(tree)
+        self.assertEqual(status, 2)
+        self.assertIn("NOT SEARCHED: " + os.path.join(tree, "closed"), lines)
 
     def test_a_hit_wins_over_a_file_not_searched(self):
         self.write("d/a.txt", PASSWORD)
