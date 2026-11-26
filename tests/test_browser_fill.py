@@ -423,6 +423,26 @@ class Refusals(Browser):
         self.assertEqual(self.page.submits, 0)
         self.assertEqual(self.capture.scripts("clear"), [], "the script said it wrote nothing")
 
+    def test_a_listener_that_moves_the_action_while_typing_stops_the_typing_and_is_origin_changed_not_success(self):
+        self.page.flip_action_after = "username"
+        result = self.tool()
+        self.assertEqual((result["outcome"], result["code"], result["next_action"]), bf.ORIGIN_CHANGED)
+        self.assertNotIn("filled", result)
+        self.assertEqual(self.page.dom, {"username": USER}, "the password was never written; the identifier stays, as after any submit")
+        self.assertEqual((self.page.submits, len(self.capture.scripts("clear"))), (0, 1))
+
+    def test_a_listener_that_moves_the_action_after_the_last_field_is_origin_changed_too(self):
+        self.page.flip_action_after = "password"
+        result = self.tool()
+        self.assertEqual((result["outcome"], result["code"]), bf.ORIGIN_CHANGED[:2])
+        self.assertEqual(self.page.submits, 0)
+        self.assertEqual(self.page.dom, {"username": USER}, "the password typed was cleared by the final check")
+
+    def test_a_moved_action_and_a_failed_final_check_is_cleanup_unverified(self):
+        self.page.flip_action_after = "password"
+        self.page.sticky = ("password",)
+        self.assertEqual(self.tool()["code"], "cleanup_unverified")
+
     def test_two_tabs_with_the_origin_are_ambiguous_tab_and_no_page_script_runs(self):
         def two(origin):
             raise bf.AmbiguousTab()
