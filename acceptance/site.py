@@ -33,19 +33,26 @@ USER_FIELD = '<label>Username <input name="username" type="text" autocomplete="u
 PASS_FIELD = '<label>Password <input name="password" type="password" autocomplete="current-password"></label>'
 CODE_FIELD = '<label>Code <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>'
 SUBMIT = '<button type="submit">Sign in</button>'
-# Reports the length of a field whenever it changes (a typed value, a script's value, a cleared field), by name only.
+# The events report at
+# once, in the capture phase, so a value that is typed, cleared or submitted between two polls is still seen; the poll catches a write that
+# raised no event. A submit and a page hide report every field before the document goes.
 WATCH_SCRIPT = """<script>
 (function () {
   var seen = {};
-  setInterval(function () {
-    document.querySelectorAll('input[name]').forEach(function (el) {
-      var n = el.value.length;
-      if (n !== (seen[el.name] || 0)) {
-        seen[el.name] = n;
-        fetch('/__field?variant=VARIANT&name=' + encodeURIComponent(el.name) + '&length=' + n, {credentials: 'same-origin', keepalive: true});
-      }
-    });
-  }, 200);
+  function report(el) {
+    var n = el.value.length;
+    if (n !== (seen[el.name] || 0)) {
+      seen[el.name] = n;
+      fetch('/__field?variant=VARIANT&name=' + encodeURIComponent(el.name) + '&length=' + n, {credentials: 'same-origin', keepalive: true});
+    }
+  }
+  function all() { document.querySelectorAll('input[name]').forEach(report); }
+  ['input', 'change'].forEach(function (type) {
+    document.addEventListener(type, function (e) { if (e.target && e.target.name) { report(e.target); } }, true);
+  });
+  document.addEventListener('submit', all, true);
+  window.addEventListener('pagehide', all);
+  setInterval(all, 200);
 })();
 </script>"""
 
