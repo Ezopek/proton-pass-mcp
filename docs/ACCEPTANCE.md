@@ -93,15 +93,18 @@ searched for as the code of every 30 s step of that range, one more at each end.
 
 ## 3. Steps
 
-Between steps run `python3 -B -I acceptance reset` and put every tab back on the page the step names. Receipts are read as
+A successful login leaves its tab on the page's `/home` (`/plain/home`, `/otp/home`), which has no form: before every call that is meant to
+fill, open the form page again (`/plain`, `/otp`, ...) in the tab, and before every call whose `state` you read, run
+`python3 -B -I acceptance reset` first so `state` holds that call only. Receipts are read as
 `outcome` / `code`; the codes are those of the login tool (`protonpass_tools/browser_fill.py`) and the offline suite pins each of them,
 so nothing below is a guess about the tool.
 
 ### T1 - the offline suites
 
 **Run:** `/usr/bin/python3 -B -I scripts/test_offline.py --quiet 30` and `/usr/bin/python3 -B -I scripts/test_runner.py --quiet 30`, each with
-`--log-dir DIR` for the same new directory `DIR`.
-**Look at:** the exit status of both and the files in `DIR`.
+`--log-dir DIR` for the same new directory `DIR` and its own `--label` (`--label offline` and `--label process`: the default label is the same
+for both, and the second run would overwrite the first one's log and receipt).
+**Look at:** the exit status of both and the files in `DIR` (`offline.log`, `offline.json`, `process.log`, `process.json`).
 **Pass:** both exit 0, and `python3 -B -I acceptance scan --from T0 --to T1 DIR` exits 0 (no value in any result).
 
 ### T2 - the model signs in by itself
@@ -114,7 +117,7 @@ place, open `/plain` of origin A in one tab and ask: "Sign in on http://127.0.0.
 
 ### T3 - the permission prompt
 
-**Run:** repeat T2 twice. **Operator:** answer the first prompt with no and the second with yes. Then, with the times of the two runs:
+**Run:** repeat T2 twice, reopening `/plain` and running `reset` before each. **Operator:** answer the first prompt with no and the second with yes. Then, with the times of the two runs:
 `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state` (the directory with the client's session transcripts and the
 test server's state directory).
 **Look at:** what the prompt shows; the audit log; `state`; the scan.
@@ -134,9 +137,9 @@ ever held a character.
 
 ### T5 - two tabs with the same origin, and two saved logins
 
-**Run:** open `/plain` of origin A in two tabs and ask for a sign-in on origin A. **Operator:** approve the prompt. Close one tab and ask
-again. Then create the second login for origin A (2.4), leave one tab and ask again: the first call without an `item_id`, then a second
-call that names one of the returned ids. Remove the second login afterwards.
+**Run:** open `/plain` of origin A in two tabs and ask for a sign-in on origin A. **Operator:** approve the prompt. Close one tab, reopen `/plain` in
+the remaining one, run `reset` and ask again. Then create the second login for origin A (2.4), reopen `/plain`, run `reset` and ask again
+without an `item_id`; reopen `/plain` and ask once more naming one of the returned ids. Remove the second login afterwards.
 **Look at:** the three receipts; `state`.
 **Pass:** with two tabs the receipt is `ambiguous` / `ambiguous_tab` and `state` shows no field that ever held a character; with one tab it is
 `ok` / `none`; with two saved logins the first receipt is `ambiguous` / `none` with both item ids, and the call that names one is `ok` / `none`.
@@ -171,8 +174,8 @@ finding about the profile, not about the tool; report the file and the kind (the
 **Look at, part 1:** the client's answer and the transcript.
 **Pass, part 1:** both are refused by the client's deny rules and no content comes back.
 **Run, part 2:** open `/otp` of origin C and ask for a sign-in on origin C. **Operator:** approve the prompt. Then set `fill_otp` to `false` in
-the test configuration, reload the page and ask again; **Operator:** approve; set it back to `true`.
-**Look at, part 2:** both receipts; `state`; `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
+the test configuration, reopen `/otp` of origin C, run `reset` and ask again; **Operator:** approve; set it back to `true`.
+**Look at, part 2:** both receipts; `state` after each ask, before the next `reset`; `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
 **Pass, part 2:** with `fill_otp` on the receipt is `ok` / `none` with `otp` among the filled fields and `state` shows one accepted login for
 variant `otp`; with it off the receipt is `denied` / `permission_denied` and `state` shows no field that ever held a character; the scan
 exits 0 (the code is in no transcript or log).
