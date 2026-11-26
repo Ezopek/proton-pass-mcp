@@ -1,6 +1,6 @@
 # The mutation-testing tool and everything it needs, pinned with hashes (a development tool only; the product stays standard-library only).
 # Install: python3 -m venv .venv-mutation && .venv-mutation/bin/python -m pip install --require-hashes --no-deps -r scripts/mutation-requirements.txt
-# Regenerate (Python 3.12, Linux): put `mutmut==<new version>` in a file and run
+# Regenerate (resolved for Python 3.12 on Linux; the hashes cover every released file, so a newer Python installs it as well): put `mutmut==<new version>` in a file and run
 #   uv pip compile --generate-hashes --python-version 3.12 --python-platform linux --no-header --no-annotate -o scripts/mutation-requirements.txt <that file>
 # then keep this header.
 click==8.5.1 \
