@@ -1,0 +1,46 @@
+name: gate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # PLACEHOLDER: replace this step with real build and test steps in the
+      # pull request that adds the first source code. Until then the gate only
+      # confirms that no toolchain manifest exists, so an empty gate cannot
+      # silently pass once code arrives.
+      - name: Bootstrap placeholder
+        run: |
+          found=$(find . -path ./.git -prune -o \( -type f -o -type l \) \( -name go.mod -o -name pyproject.toml -o -name package.json -o -name '*.py' \) -print)
+          if [ -z "$found" ]; then
+            echo "No source code exists yet; nothing to build or test."
+            exit 0
+          fi
+          echo "Found toolchain manifest(s):"
+          echo "$found"
+          echo "::error::Toolchain manifest(s) found. Extend the gate workflow with build and test steps for this toolchain."
+          exit 1
+  alarm:
+    needs: gate
+    if: failure() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue when main fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "gate failed on main at ${GITHUB_SHA::7}" --body "The gate run on main failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
