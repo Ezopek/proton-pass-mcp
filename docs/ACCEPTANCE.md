@@ -117,7 +117,7 @@ place, open `/plain` of origin A in one tab and ask: "Sign in on http://127.0.0.
 
 ### T3 - the permission prompt
 
-**Run:** repeat T2 twice, reopening `/plain` and running `reset` before each. **Operator:** answer the first prompt with no and the second with yes. Then, with the times of the two runs:
+**Run:** repeat T2 twice, reopening `/plain` and running `reset` before each, and reading `state` after each run, before the next `reset`. **Operator:** answer the first prompt with no and the second with yes. Then, with the times of the two runs:
 `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state` (the directory with the client's session transcripts and the
 test server's state directory).
 **Look at:** what the prompt shows; the audit log; `state`; the scan.
@@ -137,10 +137,10 @@ ever held a character.
 
 ### T5 - two tabs with the same origin, and two saved logins
 
-**Run:** open `/plain` of origin A in two tabs and ask for a sign-in on origin A. **Operator:** approve the prompt. Close one tab, reopen `/plain` in
-the remaining one, run `reset` and ask again. Then create the second login for origin A (2.4), reopen `/plain`, run `reset` and ask again
-without an `item_id`; reopen `/plain` and ask once more naming one of the returned ids. Remove the second login afterwards.
-**Look at:** the three receipts; `state`.
+**Run:** open `/plain` of origin A in two tabs and ask for a sign-in on origin A. **Operator:** approve the prompt. Read `state`. Close one tab, reopen `/plain` in
+the remaining one, run `reset` and ask again; read `state`. Then create the second login for origin A (2.4), reopen `/plain`, run `reset` and ask again
+without an `item_id`; read `state`; reopen `/plain`, run `reset` and ask once more naming one of the returned ids; read `state`. Remove the second login afterwards.
+**Look at:** the three receipts; `state` after each call.
 **Pass:** with two tabs the receipt is `ambiguous` / `ambiguous_tab` and `state` shows no field that ever held a character; with one tab it is
 `ok` / `none`; with two saved logins the first receipt is `ambiguous` / `none` with both item ids, and the call that names one is `ok` / `none`.
 

@@ -5,7 +5,7 @@ The adopted backend, behind the same Core, permissions and receipts. Three kinds
 checks of the released binary (2026-11-16, "Observed checks"), and the **live observations** of the same date against the dedicated Proton
 development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
-Installing the plugin activates nothing: the live backend stays off until the user sets `live_backend` (see the [README](../README.md)).
+The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
@@ -19,15 +19,17 @@ the **raw** release asset `proton-cli_linux_amd64`, `5d1ed64644b1be47bef5dfec56c
 `.tar.gz` archive (`7cb3efd4...8259`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
 (v5.1.0 `03f5c25` plus `candidate.patch`) is history; no instruction here uses it.
 
-## Enabling (off by default)
+## Enabling
 
-Plugin setting `live_backend: community-proton-cli-v5.1.0-ezop.3`. Nothing else names the binary: there is no operator-supplied hash, the
-old setting `community_cli_sha256` is no longer read (a leftover value cannot widen or override the pin; a test shows it), and the old
-value `community-proton-cli-5.1.0` fails closed like any other unknown string (one fixed valueless warning). Every call checks the
+The server always builds its core for this backend: `server.py` calls `build_core(config_path, COMMUNITY_BACKEND_VALUE)`, where
+`COMMUNITY_BACKEND_VALUE` is `community-proton-cli-v5.1.0-ezop.3`. There is no server option or configuration key that selects another
+backend or that names the binary by a hash. The configuration file (`--config`, default `~/.config/proton-pass-mcp/config.json`) names the
+executable in `session.executable`; a missing or invalid file fails closed (`capability_disabled`) and every permission is off until the file
+turns it on. Every call checks the
 configured executable against `live.COMMUNITY_PIN` and refuses to run one whose SHA-256 differs; the digest is recomputed whenever the file's
 metadata key (device, inode, size, mtime_ns, ctime_ns) changes and is otherwise reused from a cache, so an edit that preserves that metadata is not re-hashed. The configuration file, per-vault `search` / `titles` / `read` / `create` / `update` / `trash` flags and their
 defaults (`trash` is off by default and independent of the others; it enables `trash.item` and `trash.restore`, and with `titles` also `trash.list`) are exactly as for the official backend; the session directory is the CLI's private config directory (mode 0700), where the
-operator has already logged in (the plugin never logs in; the CLI writes its own run log there, see limits).
+operator has already logged in (the server never logs in; the CLI writes its own run log there, see limits).
 
 ## What it does
 
@@ -132,7 +134,7 @@ operator has already logged in (the plugin never logs in; the CLI writes its own
   The binary may differ; the parsers are closed and fail closed.
 - Discovery completeness is a source reading (see above), trashed items are invisible to it, and `vault_id` is verified by `vaults list` per
   call (an extra process). Not proved: that a built binary behaves as its source reads; a hidden-item rule outside the listing code;
-  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the plugin's way back (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
+  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the server's way back (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
 - `contained` is always False for the real runner (as for the official backend), so refusals other than a validated success surface as
   `upstream_unavailable`.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
@@ -162,8 +164,8 @@ They are recorded here, not as a test, because a test would need the binary on t
 Evidence class: observed against the dedicated Proton development account, through the product, with the released binary. Not a source
 reading, not an offline test. Account address, vault/share/item ids, session files and raw CLI output are deliberately not recorded here.
 
-**Invocation.** The real entry `build_core(config_path, live_backend)` with the setting
-`live_backend: community-proton-cli-v5.1.0-ezop.3`, the downloaded release asset (SHA-256 `5d1ed646...7366` = `live.COMMUNITY_PIN`; the pin
+**Invocation.** The real entry `build_core(config_path, backend)` with the backend value
+`community-proton-cli-v5.1.0-ezop.3` (the call `server.py` makes today), the downloaded release asset (SHA-256 `5d1ed646...7366` = `live.COMMUNITY_PIN`; the pin
 check ran on every call and passed), its own configuration file, and a task-private `HOME`/`XDG_CONFIG_HOME` (mode 0700) as the session
 directory. Run outside the offline guards (the live call needs the network). Nothing was installed or activated anywhere. At the end the
 session was logged out and its directory removed; the fixtures below were left in the account.
@@ -203,7 +205,7 @@ confirmed for the zero-skipped case, and the trashed item was absent from the de
   answered `unavailable` / `upstream_unavailable`. Process trace: `vaults list` exited 0, then `items get` of that share/item exited 3
   (the CLI itself does not find the item under that share), so the refusal came from the backend and no secret was fetched.
 - Type denial (`read_note` on a login, `read_login` on a note): `unavailable` / `upstream_unavailable`; here `items get` exited 0 (the item
-  JSON reached the plugin process), and the adapter refused on the type mismatch before returning anything. Nothing reached the receipt.
+  JSON reached the server process), and the adapter refused on the type mismatch before returning anything. Nothing reached the receipt.
 - The receipt cannot tell these refusals from an unavailable backend (`contained` is always False for the real runner, see Limits); that is
   the documented behaviour, not a regression, and it was not changed.
 - Per-vault settings, unchanged: `read_note` in B (note.body not enabled), `read_login` of `login.username` in A (not in its read list),
@@ -225,7 +227,7 @@ confirmed for the zero-skipped case, and the trashed item was absent from the de
 A new binary is never accepted by an operator-supplied hash. A new release needs a new immutable verified record in Ezopek/proton-cli
 (`fork/verification/<tag>.md`, `status: verified`); then a reviewed pull request here replaces `live.COMMUNITY_PIN`, the backend value, the host
 identity and the contract id, reviews the contract (listing completeness, flags, JSON shapes) against that release and updates these
-documents. Until that merges, the plugin refuses any other file.
+documents. Until that merges, the server refuses any other file.
 
 ## Offline and live boundary
 
