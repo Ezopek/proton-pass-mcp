@@ -1,0 +1,1103 @@
+"""Host-independent operations/policy core (design sections 4, 5, 7, 9).
+
+Imports no host-framework, process or network module. The core re-reads the operator's
+configuration file into an immutable snapshot on every call and again before
+every port call, applies one fixed check order, and answers every call with a
+sanitized receipt and exactly one log record. It never raises out of
+``Core.call``. The only dispatch seam is the injected execution port.
+"""
+
+import json
+import logging
+import os
+import platform
+import re
+import stat
+import sys
+import threading
+import time
+import unicodedata
+from types import SimpleNamespace
+
+from .contracts import (
+    ITEM_TYPES, LOGIN_SELECTORS, SELECTORS, SESSION_TYPES, STATES, ConfigSnapshot, Limits, PortRequest, PortResult,
+    Session, SummaryRecord, VaultConfig,
+)
+
+LOGGER = logging.getLogger("protonpass_tools")
+CONFIG_SCHEMA = "protonpass-tools.config/v1"
+DISCOVER_MODES = ("enumerate", "item_id_exact", "title_exact", "title_contains")
+PROJECTIONS = ("id_type", "id_type_title")
+MAX_QUERY_WORDS = 8  # title_contains: at most this many whitespace-separated words
+# discover: WHICH limit a `limit_reached` coverage hit (fixed words, never data). matches_over_limit: more matches than the request's `limit`;
+# output_limit: the listing exceeded the stdout/stderr budget; records_limit: the scanned-record ceiling; timeout: the wall clock; busy: the
+# instance's concurrency allowance. The same triple (incomplete|unavailable / resource_limit) used to hide the difference.
+LIMIT_REASONS = ("matches_over_limit", "output_limit", "records_limit", "timeout", "busy")
+# trash.item moves ONE named item to the recoverable trash and trash.restore brings ONE named item back out of it; trash.list is the
+# read of one vault's trash (ids, titles and types only). There is deliberately no permanent-deletion operation.
+WRITE_OPERATIONS = ("create.login", "create.note", "update.login", "update.note", "trash.item", "trash.restore")
+TRASH_LIST = "trash.list"
+FILL = "fill"  # browser login fill: called by the host-boundary handler with the page's real origin, never by the model
+OPERATIONS = ("status", "discover", "read.login", "read.note", TRASH_LIST, FILL) + WRITE_OPERATIONS
+MIN_OTP_VALIDITY_S = 4  # a TOTP code with less than this left when it is handed over is refused, not typed
+NOTE_SELECTOR = "note.body"  # the one fixed selector of read.note (Story 2.1) and of the note writes
+LOGIN_WRITE_SELECTORS = frozenset({"login.username", "login.email", "login.password"})  # the builtin login fields a write may name
+
+# (outcome, code, next_action) triples used by this slice
+OK = ("ok", "none", "none")
+FOUND = ("found", "none", "none")
+NOT_FOUND = ("not_found", "none", "none")
+AMBIGUOUS = ("ambiguous", "none", "narrow_scope")
+DISABLED = ("unavailable", "capability_disabled", "inspect_capability")
+UNKNOWN_OPERATION = ("denied", "unknown_operation", "correct_request")
+INVALID_REQUEST = ("denied", "invalid_request", "correct_request")
+INVALID_REASON = ("denied", "invalid_reason", "correct_request")
+SCOPE_DENIED = ("denied", "scope_denied", "contact_operator")
+PERMISSION_DENIED = ("denied", "permission_denied", "contact_operator")
+SESSION_UNAVAILABLE = ("unavailable", "session_unavailable", "contact_operator")
+UPSTREAM_UNAVAILABLE = ("unavailable", "upstream_unavailable", "contact_operator")
+SCHEMA_MISMATCH = ("unavailable", "schema_mismatch", "inspect_capability")
+FIELD_MISSING = ("unavailable", "field_missing", "correct_request")
+SCOPE_FAILURE = ("unavailable", "scope_denied", "inspect_capability")
+RESOURCE_UNAVAILABLE = ("unavailable", "resource_limit", "narrow_scope")
+RESOURCE_INCOMPLETE = ("incomplete", "resource_limit", "narrow_scope")
+FAILED_REJECTED = ("failed", "upstream_rejected", "correct_request")  # a write the upstream provably rejected: nothing changed
+UNCERTAIN_WRITE = ("uncertain_write", "commit_unknown", "contact_operator")  # a started write whose effect is unproved
+COVERAGE_UNKNOWN = ("incomplete", "coverage_unknown", "inspect_capability")
+# exactly one observed title match under unknown coverage: usable as it is (nothing to correct), uniqueness and absence stay unknown
+COVERAGE_ONE_TITLE = ("incomplete", "coverage_unknown", "none")
+NO_MATCHING_LOGIN = ("not_found", "no_matching_login", "correct_request")
+SNAPSHOT_CHANGED = ("denied", "snapshot_changed", "none")
+OTP_EXPIRING = ("unavailable", "otp_expiring", "none")
+
+_KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+_ID_CONTROL = ("Cc", "Cf", "Zl", "Zp")
+_REASON_CONTROL = ("Cc", "Cf", "Cs", "Zl", "Zp")
+_VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp"}
+# The words a URL rule can carry in front of its value (`items get` prints `word:value`; the default rule has no word). A rule is not a plain address.
+_URL_RULE_WORDS = frozenset({"exact-host", "exact-url", "never", "pattern", "regex", "starts-with"})
+_ORIGIN_AUTHORITY = re.compile(r"(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::(?P<port>[1-9][0-9]{0,4}))?")
+_DEFAULT_PORTS = {"http": "80", "https": "443"}
+
+
+class ConfigError(Exception):
+    """The configuration file is unusable. Carries no file content."""
+
+
+class _Refuse(Exception):
+    """A refusal carrying its receipt triple (pre-dispatch, or a call-ending failure)."""
+
+    def __init__(self, triple, limit_reached=False, reason=None):
+        super().__init__(triple[1])
+        self.triple = triple
+        self.limit_reached = limit_reached
+        self.reason = reason  # a fixed word naming WHICH limit (discover only; see LIMIT_REASONS)
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+# -- configuration ------------------------------------------------------------------------
+def _abs_normalized(value):
+    return isinstance(value, str) and "\x00" not in value and os.path.isabs(value) and os.path.normpath(value) == value
+
+
+def _has_control(value, categories=_ID_CONTROL):
+    return any(unicodedata.category(ch) in categories for ch in value)
+
+
+def _opaque_id(value):
+    if type(value) is not str or not value or _has_control(value):
+        return False
+    try:
+        return len(value.encode("utf-8")) <= 512
+    except UnicodeEncodeError:
+        return False
+
+
+def _unique_pairs(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ConfigError("duplicate key")
+        out[key] = value
+    return out
+
+
+def _reject_constant(_name):
+    raise ConfigError("non-finite constant")
+
+
+def _build_session(raw):
+    if type(raw) is not dict or set(raw) != {"directory", "type", "executable"}:
+        raise ConfigError("session")
+    if not _abs_normalized(raw["directory"]) or not _abs_normalized(raw["executable"]):
+        raise ConfigError("session path")
+    if type(raw["type"]) is not str or raw["type"] not in SESSION_TYPES:
+        raise ConfigError("session type")
+    return Session(raw["directory"], raw["type"], raw["executable"])
+
+
+def _build_vault(key, raw):
+    if type(raw) is not dict or not {"vault_id", "share_id"} <= set(raw) or set(raw) - _VAULT_ENTRY_KEYS:
+        raise ConfigError("vault entry")
+    if not _opaque_id(raw["vault_id"]) or not _opaque_id(raw["share_id"]):
+        raise ConfigError("vault ids")
+    flags = {}
+    for name in ("search", "titles", "create", "update", "trash", "fill", "fill_otp"):
+        flags[name] = raw.get(name, False)
+        if type(flags[name]) is not bool:
+            raise ConfigError("flag")
+    read = raw.get("read", [])
+    if type(read) is not list or any(type(item) is not str or item not in SELECTORS for item in read):
+        raise ConfigError("selector")  # element types are checked before anything hashes them
+    if len(set(read)) != len(read):
+        raise ConfigError("read")
+    return VaultConfig(key, raw["vault_id"], raw["share_id"], flags["search"], flags["titles"], tuple(read),
+                       flags["create"], flags["update"], flags["trash"], flags["fill"], flags["fill_otp"])
+
+
+def _build_snapshot(doc):
+    if type(doc) is not dict or set(doc) != {"schema", "session", "vaults"} or doc["schema"] != CONFIG_SCHEMA:
+        raise ConfigError("top level")
+    session = _build_session(doc["session"])
+    raw_vaults = doc["vaults"]
+    if type(raw_vaults) is not dict or not 1 <= len(raw_vaults) <= 64:
+        raise ConfigError("vaults")
+    vaults = {}
+    for key, raw in raw_vaults.items():
+        if not _KEY_RE.fullmatch(key):
+            raise ConfigError("vault key")
+        vaults[key] = _build_vault(key, raw)
+    if len({v.vault_id for v in vaults.values()}) != len(vaults) or len({v.share_id for v in vaults.values()}) != len(vaults):
+        raise ConfigError("not one-to-one")
+    return ConfigSnapshot(session, vaults)
+
+
+def load_config(locator, max_bytes=Limits.config_bytes):
+    """Read and validate the operator file into an immutable snapshot, or raise ConfigError."""
+    if not _abs_normalized(locator):
+        raise ConfigError("locator")
+    try:
+        # open first (never blocking), then judge the opened file: no check-then-open race, no FIFO hang
+        with os.fdopen(os.open(locator, os.O_RDONLY | os.O_NONBLOCK), "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:
+                raise ConfigError("file")
+            data = handle.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ConfigError("file size")
+        doc = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_pairs, parse_constant=_reject_constant)
+    except (OSError, ValueError, RecursionError):  # UnicodeDecodeError is a ValueError
+        raise ConfigError("unreadable or invalid") from None
+    return _build_snapshot(doc)
+
+
+# -- origins (browser login fill) ----------------------------------------------------------------
+def url_origin(value):
+    """The canonical origin ``scheme://host[:port]`` of a login URL, or None when the value does not name exactly one.
+
+    Only a plain address with an explicit ``http``/``https`` scheme counts: a URL rule (``never:``, ``regex:``, ``pattern:``, ``starts-with:``,
+    ``exact-host:``, ``exact-url:``, ``rule-N:``) and an address without a scheme are skipped. The host is ASCII, lower case, without a
+    trailing dot, userinfo, backslash, percent escape or whitespace; the port is canonical and dropped when it is the scheme's default; the
+    path, query and fragment are ignored. There is no subdomain, ``www`` or Unicode-host guessing (a non-ASCII host never matches, which is the
+    safe direction), and no URL library: a value this parser does not understand is not an origin. ``location.origin`` of the page goes
+    through the same function, so both sides are spelled alike; the opaque origin ``null`` is not an origin."""
+    if type(value) is not str or not value.isascii() or len(value) > 2048:
+        return None
+    word = value.partition(":")[0]
+    if word in _URL_RULE_WORDS or word.startswith("rule-"):
+        return None
+    scheme, sep, rest = value.partition("://")
+    scheme = scheme.lower()
+    if not sep or scheme not in _DEFAULT_PORTS:
+        return None
+    authority = re.split(r"[/?#]", rest, maxsplit=1)[0].lower()
+    parsed = _ORIGIN_AUTHORITY.fullmatch(authority)
+    if parsed is None:
+        return None
+    port = parsed.group("port")
+    if port is not None:
+        if int(port) > 65535:
+            return None
+        if port == _DEFAULT_PORTS[scheme]:
+            port = None
+    return "%s://%s%s" % (scheme, parsed.group("host"), "" if port is None else ":" + port)
+
+
+def _origins(urls):
+    return {origin for origin in (url_origin(url) for url in urls) if origin is not None}
+
+
+# -- request shapes (closed per operation) --------------------------------------------------
+def _closed_dict(args, allowed, required):
+    if not isinstance(args, dict) or not all(isinstance(k, str) for k in args):
+        raise _Refuse(INVALID_REQUEST)
+    if not set(args) <= allowed or not required <= set(args):
+        raise _Refuse(INVALID_REQUEST)
+
+
+def _text(value, max_bytes, min_bytes=0):
+    """A str that encodes as strict UTF-8 within the byte bounds."""
+    if type(value) is not str:
+        raise _Refuse(INVALID_REQUEST)
+    try:
+        size = len(value.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise _Refuse(INVALID_REQUEST) from None
+    if not min_bytes <= size <= max_bytes:
+        raise _Refuse(INVALID_REQUEST)
+    return value
+
+
+def _string_list(value, allowed=None, max_items=None):
+    if type(value) is not list or not value or (max_items is not None and len(value) > max_items):
+        raise _Refuse(INVALID_REQUEST)
+    items = [_text(v, 1 << 20) for v in value]
+    if len(set(items)) != len(items) or (allowed is not None and not set(items) <= set(allowed)):
+        raise _Refuse(INVALID_REQUEST)
+    return tuple(items)
+
+
+def _check_request_size(args, limits, maximum=None):
+    try:
+        size = len(json.dumps(args, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    except (TypeError, ValueError, RecursionError, UnicodeEncodeError):
+        raise _Refuse(INVALID_REQUEST) from None
+    if size > (limits.request_bytes if maximum is None else maximum):
+        raise _Refuse(INVALID_REQUEST)
+
+
+def _check_reason(args, limits):
+    """Step 3: a present reason is validated, then discarded."""
+    if "reason" not in args:
+        return
+    reason = args["reason"]
+    if not reason or len(reason.encode("utf-8")) > limits.reason_bytes or _has_control(reason, _REASON_CONTROL):
+        raise _Refuse(INVALID_REASON)
+
+
+def fold_title(text):
+    """Caseless, accent-insensitive, compatibility-folded form of a title or a query word, used only by title_contains: NFKD, combining
+    marks dropped, casefold, NFKC (so 'Café', 'CAFE', 'ＢＡＮＫ' and 'Straße'/'STRASSE' meet). A search aid, not an identity."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return unicodedata.normalize("NFKC", stripped.casefold())
+
+
+def _parse_status(args, limits):
+    if not isinstance(args, dict) or args:
+        raise _Refuse(INVALID_REQUEST)
+    return SimpleNamespace(names=())
+
+
+def _parse_discover(args, limits):
+    _closed_dict(args, {"mode", "vaults", "states", "type_filter", "projection", "query", "limit", "reason"},
+                 {"mode", "vaults", "projection", "limit"})
+    _check_request_size(args, limits)
+    mode = args["mode"]
+    if type(mode) is not str or mode not in DISCOVER_MODES:
+        raise _Refuse(INVALID_REQUEST)
+    names = _string_list(args["vaults"], max_items=limits.vaults)
+    states = ("active",)
+    if "states" in args:
+        wanted = _string_list(args["states"], allowed=STATES)
+        states = tuple(s for s in STATES if s in wanted)
+    type_filter = args.get("type_filter")
+    if "type_filter" in args and (type(type_filter) is not str or type_filter not in ITEM_TYPES):
+        raise _Refuse(INVALID_REQUEST)
+    projection = args["projection"]
+    if type(projection) is not str or projection not in PROJECTIONS:
+        raise _Refuse(INVALID_REQUEST)
+    limit = args["limit"]
+    if type(limit) is not int or not 1 <= limit <= limits.result_limit:
+        raise _Refuse(INVALID_REQUEST)
+    query, words = None, ()
+    if mode == "enumerate":
+        if "query" in args:
+            raise _Refuse(INVALID_REQUEST)
+    elif "query" not in args:
+        raise _Refuse(INVALID_REQUEST)
+    elif mode == "item_id_exact":
+        query = _text(args["query"], limits.opaque_id_bytes, 1)
+        if len(names) != 1 or _has_control(query):
+            raise _Refuse(INVALID_REQUEST)
+    elif mode == "title_contains":
+        query = _text(args["query"], limits.title_query_bytes, 1)
+        words = tuple(fold_title(query).split())  # every word must occur in the title, in any order
+        if _has_control(query) or not 1 <= len(words) <= MAX_QUERY_WORDS:
+            raise _Refuse(INVALID_REQUEST)
+    else:
+        query = _text(args["query"], limits.title_query_bytes, 1)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=names, mode=mode, states=states, type_filter=type_filter, projection=projection,
+                           query=query, words=words, limit=limit)
+
+
+def _parse_read(args, limits):
+    _closed_dict(args, {"vault", "item_id", "field", "reason"}, {"vault", "item_id", "field"})
+    _check_request_size(args, limits)
+    vault = _text(args["vault"], 1 << 20)
+    item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+    if _has_control(item_id):
+        raise _Refuse(INVALID_REQUEST)
+    field = args["field"]
+    if type(field) is not str or field not in LOGIN_SELECTORS:
+        raise _Refuse(INVALID_REQUEST)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, field=field)
+
+
+def _parse_read_note(args, limits):
+    """read.note takes no field argument: the selector is the fixed core ID ``note.body``."""
+    _closed_dict(args, {"vault", "item_id", "reason"}, {"vault", "item_id"})
+    _check_request_size(args, limits)
+    vault = _text(args["vault"], 1 << 20)
+    item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+    if _has_control(item_id):
+        raise _Refuse(INVALID_REQUEST)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, field=NOTE_SELECTOR)
+
+
+def _write_fields(value, allowed, limits, nonempty):
+    """A write's ``fields``: a mapping of the operation's own qualified selectors to text values (control characters are legal in a
+    value; strict UTF-8 is not optional). Returns a plain copy."""
+    if type(value) is not dict or (nonempty and not value) or not all(type(k) is str and k in allowed for k in value):
+        raise _Refuse(INVALID_REQUEST)
+    return {k: _text(v, limits.value_stdout_bytes) for k, v in value.items()}
+
+
+def _parse_write(operation):
+    """create.*: ``vault``, ``title``, ``fields``; update.*: ``vault``, ``item_id``, ``fields`` (non-empty). Both take an optional reason."""
+    kind, target = operation.split(".")
+    allowed = LOGIN_WRITE_SELECTORS if target == "login" else (NOTE_SELECTOR,)
+    creating = kind == "create"
+    own = "title" if creating else "item_id"
+
+    def parse(args, limits):
+        _closed_dict(args, {"vault", own, "fields", "reason"}, {"vault", own, "fields"})
+        _check_request_size(args, limits, limits.write_request_bytes)
+        vault = _text(args["vault"], 1 << 20)
+        title = item_id = None
+        if creating:
+            title = _text(args["title"], limits.write_request_bytes, 1)
+            if _has_control(title):
+                raise _Refuse(INVALID_REQUEST)
+        else:
+            item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+            if _has_control(item_id):
+                raise _Refuse(INVALID_REQUEST)
+        fields = _write_fields(args["fields"], allowed, limits, nonempty=not creating)
+        if "reason" in args:
+            _text(args["reason"], 1 << 20)
+        return SimpleNamespace(names=(vault,), vault=vault, title=title, item_id=item_id, fields=fields)
+
+    return parse
+
+
+def _parse_trash(args, limits):
+    """trash.item: one ``vault`` and one ``item_id`` (and an optional reason). No fields, title, filter or count exists to name."""
+    _closed_dict(args, {"vault", "item_id", "reason"}, {"vault", "item_id"})
+    _check_request_size(args, limits)
+    vault = _text(args["vault"], 1 << 20)
+    item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+    if _has_control(item_id):
+        raise _Refuse(INVALID_REQUEST)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=(vault,), vault=vault, title=None, item_id=item_id, fields=None)
+
+
+def _parse_trash_list(args, limits):
+    """trash.list: one ``vault`` (and an optional reason). No item, state, filter or count exists to name."""
+    _closed_dict(args, {"vault", "reason"}, {"vault"})
+    _check_request_size(args, limits)
+    vault = _text(args["vault"], 1 << 20)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=(vault,), vault=vault)
+
+
+def _parse_fill(args, limits):
+    """fill: built by the host-boundary handler, never taken from the model. ``origin`` is the page's real top-level origin in the form
+    ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` (optional) and ``item_id`` (which needs
+    a vault) are the model's choice of candidate, validated like the other tools' ids."""
+    _closed_dict(args, {"origin", "vault", "item_id", "username", "password", "otp"}, {"origin", "username", "password", "otp"})
+    _check_request_size(args, limits)
+    origin = _text(args["origin"], 2048, 1)
+    wants = [args[name] for name in ("username", "password", "otp")]
+    if url_origin(origin) != origin or not all(type(w) is bool for w in wants) or not any(wants):
+        raise _Refuse(INVALID_REQUEST)
+    vault = _text(args["vault"], 1 << 20) if "vault" in args else None
+    item_id = None
+    if "item_id" in args:
+        item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+        if vault is None or _has_control(item_id):
+            raise _Refuse(INVALID_REQUEST)
+    return SimpleNamespace(names=() if vault is None else (vault,), vault=vault, item_id=item_id, origin=origin,
+                           want_username=wants[0], want_password=wants[1], want_otp=wants[2])
+
+
+_PARSERS = {"status": _parse_status, FILL: _parse_fill, "discover": _parse_discover, "read.login": _parse_read,
+            "read.note": _parse_read_note, "trash.item": _parse_trash, "trash.restore": _parse_trash, TRASH_LIST: _parse_trash_list,
+            **{op: _parse_write(op) for op in WRITE_OPERATIONS if op not in ("trash.item", "trash.restore")}}
+
+
+# -- receipts ---------------------------------------------------------------------------------
+def _receipt(operation, triple, observed_at, **extra):
+    outcome, code, next_action = triple
+    out = {"schema": "v1", "operation": operation, "outcome": outcome, "code": code,
+           "next_action": next_action, "observed_at": observed_at}
+    out.update(extra)
+    return out
+
+
+def internal_failure_receipt(operation="unknown"):
+    """Fixed receipt for an unexpected internal failure. Never carries exception text."""
+    return _receipt(operation if operation in OPERATIONS else "unknown", DISABLED, _now())
+
+
+def _fail(triple, retain=False, limit_reached=False, reason=None):
+    return SimpleNamespace(ok=False, triple=triple, retain=retain, limit_reached=limit_reached, reason=reason)
+
+
+class Core:
+    def __init__(self, *, host_identity, config_locator, port, contracts=(), limits=Limits()):
+        self._host = host_identity
+        self._locator = config_locator
+        self._port = port
+        self._contracts = tuple(contracts)
+        self._limits = limits
+        self._permits = threading.BoundedSemaphore(limits.concurrent_calls)
+        self._slots = {}  # declared session directory -> Lock; entries are never removed or replaced
+        self._slots_mutex = threading.Lock()
+
+    # -- public -----------------------------------------------------------------------------
+    def call(self, operation, args):
+        observed_at = _now()
+        state = {"operation": "unknown", "keys": [], "t0": time.monotonic(), "cov": None}
+        try:
+            receipt = self._run(operation, args, observed_at, state)
+        except _Refuse as refusal:
+            receipt = self._decorate(_receipt(state["operation"], refusal.triple, observed_at), state, observed_at,
+                                     refusal.limit_reached, reason=refusal.reason)
+        except Exception:  # noqa: BLE001 - never leak exception text; fail closed
+            receipt = self._decorate(_receipt(state["operation"], DISABLED, observed_at), state, observed_at, False)
+        if state["operation"] in WRITE_OPERATIONS:
+            receipt.setdefault("change", "none")  # every refusal before a write process started provably changed nothing
+        self._log(state, receipt, observed_at)
+        return receipt
+
+    # -- pipeline -----------------------------------------------------------------------------
+    def _run(self, operation, args, observed_at, state):
+        if not isinstance(operation, str) or operation not in OPERATIONS:
+            raise _Refuse(UNKNOWN_OPERATION)
+        state["operation"] = operation
+        request = _PARSERS[operation](args, self._limits)  # step 2: shape
+        if operation != "status":
+            _check_reason(args, self._limits)  # step 3
+        snapshot = self._snapshot()  # step 4
+        if operation == FILL and not request.names:  # no vault named: every vault whose `fill` setting is on is a candidate source
+            request.names = tuple(key for key, vault in snapshot.vaults.items() if vault.fill)
+            if not request.names:
+                raise _Refuse(SCOPE_DENIED)
+        state["keys"] = [name for name in request.names if name in snapshot.vaults]
+        if operation == "status":
+            return _receipt(operation, OK, observed_at, scope=self._scope(snapshot))
+        self._check_scope(operation, request, snapshot)  # step 5
+        if operation == "discover":
+            state["cov"] = {"vaults": list(request.names), "states": list(request.states),
+                            "type_filter": request.type_filter, "contract_id": None}
+        contract = self._eligible(operation, request, snapshot)  # step 6
+        if operation == "discover":
+            return self._discover(request, snapshot, contract, observed_at, state)
+        if operation in WRITE_OPERATIONS:
+            return self._write(operation, request, snapshot, contract, observed_at)
+        if operation == TRASH_LIST:
+            return self._trash_list(request, snapshot, contract, observed_at, state)
+        if operation == FILL:
+            return self._fill(request, snapshot, contract, observed_at, state)
+        return self._read(operation, request, snapshot, contract, observed_at, state)
+
+    def _snapshot(self):
+        try:
+            return load_config(self._locator, self._limits.config_bytes)
+        except ConfigError:
+            raise _Refuse(DISABLED) from None
+
+    # -- scope and eligibility -----------------------------------------------------------------
+    @staticmethod
+    def _allows(operation, request, vault):
+        if operation == "discover":
+            # matching on titles reveals title content whatever the projection shows, so both title modes need the titles permission
+            needs_titles = request.projection == "id_type_title" or request.mode in ("title_exact", "title_contains")
+            return vault.search and (vault.titles or not needs_titles)
+        if operation == TRASH_LIST:  # the listing shows titles, so it needs the vault's titles setting as well as its trash setting
+            return vault.trash and vault.titles
+        if operation == FILL:  # the vault's own settings; neither search, titles nor any read selector is involved
+            return vault.fill and (vault.fill_otp or not getattr(request, "otp_granted", False))
+        if operation in WRITE_OPERATIONS:  # the vault's own independent write flag; no read, search or titles permission is involved
+            if operation in ("trash.item", "trash.restore"):
+                return vault.trash
+            return vault.create if operation.startswith("create.") else vault.update
+        return request.field in vault.read
+
+    def _check_scope(self, operation, request, snapshot):
+        for name in request.names:
+            vault = snapshot.vaults.get(name)
+            if vault is None or not self._allows(operation, request, vault):
+                raise _Refuse(SCOPE_DENIED)
+
+    def _bound_contract(self, snapshot):
+        """The one eligible contract, or None when nothing can be dispatched."""
+        if self._port is None or self._host is None:
+            return None
+        pin = (sys.platform, platform.machine())
+        eligible = [c for c in self._contracts
+                    if snapshot.session.type in c.session_types and c.host_pin == self._host and c.platform_pin == pin]
+        return eligible[0] if len(eligible) == 1 else None
+
+    def _eligible(self, operation, request, snapshot):
+        contract = self._bound_contract(snapshot)
+        if contract is None or operation not in contract.operations:
+            raise _Refuse(DISABLED)
+        if operation == "read.login" and request.field not in contract.selector_map:
+            raise _Refuse(DISABLED)
+        return contract
+
+    def _scope(self, snapshot):
+        contract = self._bound_contract(snapshot)
+        scope = {}
+        for key, vault in snapshot.vaults.items():
+            reads = contract is not None and "read.login" in contract.operations
+            notes = contract is not None and "read.note" in contract.operations
+            operations = {}
+            if vault.search:
+                operations["discover"] = {"enabled": contract is not None and "discover" in contract.operations,
+                                          "reason_required": False}
+            if any(sel in LOGIN_SELECTORS for sel in vault.read):
+                operations["read.login"] = {"enabled": reads, "reason_required": False}
+            if NOTE_SELECTOR in vault.read:
+                operations["read.note"] = {"enabled": notes, "reason_required": False}
+            for flag, names in ((vault.create, ("create.login", "create.note")), (vault.update, ("update.login", "update.note")),
+                                (vault.trash, ("trash.item", "trash.restore")), (vault.trash and vault.titles, (TRASH_LIST,)),
+                                (vault.fill, (FILL,)), (vault.fill and vault.fill_otp, ("fill.otp",))):
+                for name in names:
+                    if flag:
+                        operations[name] = {"enabled": contract is not None and name in contract.operations, "reason_required": False}
+            scope[key] = {
+                "titles": vault.titles,
+                "operations": operations,
+                "read": {sel: {"enabled": notes if sel == NOTE_SELECTOR else reads and sel in contract.selector_map}
+                         for sel in vault.read},
+            }
+        return scope
+
+    # -- concurrency (step 7) and pre-port revalidation (step 8) ---------------------------------
+    def _acquire(self, directory, deadline):
+        """Instance permit (non-blocking), then the slot for the bound directory. Returns a release callable."""
+        if not self._permits.acquire(blocking=False):
+            raise _Refuse(RESOURCE_UNAVAILABLE, True, "busy")
+        try:
+            with self._slots_mutex:  # held only for the lookup, never while waiting
+                slot = self._slots.setdefault(directory, threading.Lock())
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not slot.acquire(timeout=remaining):
+                raise _Refuse(RESOURCE_UNAVAILABLE, True, "busy")
+        except BaseException:
+            self._permits.release()
+            raise
+
+        def release():
+            slot.release()
+            self._permits.release()
+
+        return release
+
+    def _precheck(self, operation, request, key, pair, bound, contract, deadline):
+        """Re-read the configuration and refuse (never retarget) if anything bound has changed."""
+        snapshot = self._snapshot()
+        vault = snapshot.vaults.get(key)
+        if vault is None or (vault.vault_id, vault.share_id) != pair or not self._allows(operation, request, vault):
+            raise _Refuse(SCOPE_DENIED)
+        session = snapshot.session
+        if (session.directory, session.type, session.executable) != bound or self._bound_contract(snapshot) is not contract:
+            raise _Refuse(DISABLED)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _Refuse(RESOURCE_UNAVAILABLE, True, "timeout")
+        return remaining  # the exact positive allowance that goes into the PortRequest
+
+    # -- selected login read (section 8) -----------------------------------------------------------
+    def _read(self, operation, request, snapshot, contract, observed_at, state):
+        limits = self._limits
+        deadline = state["t0"] + limits.wall_clock_s
+        session = snapshot.session
+        vault = snapshot.vaults[request.vault]
+        pair = (vault.vault_id, vault.share_id)
+        note = operation == "read.note"
+        release = self._acquire(session.directory, deadline)
+        try:
+            remaining = self._precheck(operation, request, request.vault, pair,
+                                       (session.directory, session.type, session.executable), contract, deadline)
+            port_request = PortRequest(contract, "note" if note else "read", session.executable, session.directory,
+                                       vault.share_id, request.item_id, request.field,
+                                       limits.item_stdout_bytes,  # both reads are the one selected item's JSON (login-collision fix)
+                                       limits.stderr_bytes, remaining, vault.vault_id)
+            try:
+                result = self._port.execute(port_request)
+            except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+                result = None
+            late = deadline - time.monotonic() <= 0  # read before anything in the payload is trusted
+            if not self._sane(result):
+                raise _Refuse(UPSTREAM_UNAVAILABLE)
+            # selected value cap in UTF-8 bytes: a note up to 64 KiB, a login up to 64 KiB - 1 (unchanged from the field framing's LF)
+            triple = self._read_triple(result, port_request, contract, late,
+                                       limits.value_stdout_bytes if note else limits.value_stdout_bytes - 1)
+            if triple is OK:
+                return _receipt(operation, OK, observed_at, value=result.value)
+            raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+        finally:
+            release()
+
+    @staticmethod
+    def _read_triple(result, port_request, contract, late, value_cap):
+        """Map one read port result to a receipt triple (design section 8). A value exists only on OK.
+
+        Every read (a note, and since the login-collision fix a login) is the stdout of the one selected item's JSON, drawn from the
+        request's item budget; only the selected value is capped (``value_cap`` UTF-8 bytes). ``value_cap`` None (the fill steps, whose
+        result is not a str) leaves only the accounting of the process itself.
+        """
+        termination = result.termination
+        value = result.value
+        framed = None  # the value's strict UTF-8 byte length; None when absent or not representable
+        if isinstance(value, str):
+            try:
+                framed = len(value.encode("utf-8"))
+            except UnicodeEncodeError:
+                pass
+        value_over = value_cap is not None and framed is not None and framed > value_cap
+        over = (result.consumed_stdout > port_request.stdout_budget or result.consumed_stderr > port_request.stderr_budget
+                or value_over)
+        if termination == "exited" and (over or late):
+            termination = "limit" if over else "timeout"  # a payload past the deadline is not accepted
+        # qualified only if the accounting fits the framing: the value was extracted from a JSON document that spells it as a
+        # string literal, so at least its UTF-8 bytes plus the two quotes were consumed (escapes only lengthen a literal)
+        accounted = value_cap is None or (framed is not None and result.consumed_stdout >= framed + 2)
+        success = termination == "exited" and result.completion == "qualified_success" and accounted
+        if not result.contained and not success:
+            return UPSTREAM_UNAVAILABLE  # a lost process stands only for a fully validated read
+        if termination in ("limit", "timeout"):
+            return RESOURCE_UNAVAILABLE
+        if termination != "exited":
+            return UPSTREAM_UNAVAILABLE
+        if result.completion == "qualified_success":
+            return OK if success else SCHEMA_MISMATCH
+        if result.completion == "malformed":
+            return SCHEMA_MISMATCH
+        if result.completion == "unresolved":
+            return FIELD_MISSING  # a well-formed item of another type than the read's (Note for a note, Login for a login)
+        if result.completion == "scope_mismatch":
+            return SCOPE_FAILURE  # the returned item is not the requested one
+        if result.completion == "qualified_error":
+            category = next((c.category for c in contract.error_classes if c.class_id == result.error_class), "other")
+            return {"session": SESSION_UNAVAILABLE, "permission": PERMISSION_DENIED,
+                    "item_not_resolved": FIELD_MISSING}.get(category, UPSTREAM_UNAVAILABLE)
+        return UPSTREAM_UNAVAILABLE
+
+    # -- browser login fill -------------------------------------------------------------
+    def _fill(self, request, snapshot, contract, observed_at, state):
+        """Choose the login for ``request.origin`` and hand its secrets to the host-boundary handler, in this one call.
+
+        1. Candidates (metadata only): one active `items list` per vault whose `fill` is on (or the one named); a candidate is a login whose
+           URLs give exactly the page's origin (``url_origin``). None: ``no_matching_login``. Several: ``ambiguous`` with the candidates (a
+           title only for a vault with `titles`); the model then names one. A named item must be among the candidates.
+        2. The secret comes from ONE `items get` of the chosen item, used only if it still matches the listing: not trashed, the same
+           revision, the page origin still among its URLs; the share, item and type are checked by the adapter, and the configuration (vault
+           binding, session, binary, permissions) is re-read before every backend step and once more before anything is returned. Any
+           difference is a refusal with no value and no retry.
+        3. A page with a code field needs `fill_otp` (``permission_denied`` before `items get`) and an item with a seed, and every field the page
+           has needs a value in the item (``field_missing``, after `items get`): nothing is returned for a form that could not be filled in
+           full. The TOTP code is `items totp`, which reads the item itself and carries no revision, so a second `items get` follows it and
+           must match the same snapshot; the code is refused when it has fewer than MIN_OTP_VALIDITY_S left at that point. The seed is in the
+           raw `items get` answer inside this process, as the password is; it is never copied into a receipt, a log line or an argument.
+
+        The returned receipt holds ``credentials`` (secret, for the caller's process only). Each listing counts
+        as the last of its call for the uncontained-process rule (the real runner never reports containment): it is one fully validated
+        process, as for a read, and a refused earlier vault ends the call anyway."""
+        limits = self._limits
+        deadline = state["t0"] + limits.wall_clock_s
+        session = snapshot.session
+        bound = (session.directory, session.type, session.executable)
+        release = self._acquire(session.directory, deadline)
+        try:
+            matches = []
+            for key in request.names:
+                vault = snapshot.vaults[key]
+                pair = (vault.vault_id, vault.share_id)
+                remaining = self._precheck(FILL, request, key, pair, bound, contract, deadline)
+                port_request, result, late = self._fill_step("fill_list", contract, session, vault, None, limits.metadata_stdout_bytes,
+                                                             remaining, deadline)
+                verdict = self._judge(result, port_request, contract, pair, 0, True, ("active",), late)
+                if not verdict.ok:
+                    raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
+                if verdict.unknown:
+                    raise _Refuse(COVERAGE_UNKNOWN)  # a partial listing proves neither absence nor uniqueness: no selection from it
+                matches += [(key, vault, record) for record in verdict.records
+                            if record.item_type == "login" and record.state == "active" and request.origin in _origins(record.urls)
+                            and request.item_id in (None, record.id)]
+            if not matches:
+                raise _Refuse(NO_MATCHING_LOGIN)
+            if len(matches) > 1:
+                matches.sort(key=lambda match: (match[0], match[2].id))
+                candidates = [dict({"vault": key, "item_id": record.id}, **({"title": record.title} if vault.titles else {}))
+                              for key, vault, record in matches[:limits.result_limit]]
+                return _receipt(FILL, AMBIGUOUS, observed_at, candidates=candidates)
+            key, vault, record = matches[0]
+            pair = (vault.vault_id, vault.share_id)
+            use_otp = request.want_otp and vault.fill_otp and "fill.otp" in contract.operations
+            if request.want_otp and not use_otp:
+                raise _Refuse(PERMISSION_DENIED)  # a code field this vault may not type: refused before any secret is read, nothing is typed
+            request.otp_granted = use_otp  # from here every re-read of the configuration must still grant `fill_otp`
+            step = (record, request, key, pair, bound, contract, session, vault, deadline)
+            item = self._fill_item(*step)
+            credentials = {}
+            if request.want_username and (item["username"] or item["email"]):
+                credentials["username"] = item["username"] or item["email"]
+            if request.want_password and item["password"]:
+                credentials["password"] = item["password"]
+            if (request.want_username and "username" not in credentials or request.want_password and "password" not in credentials
+                    or use_otp and not item["has_totp"]):
+                raise _Refuse(FIELD_MISSING)  # the page has a field this item has no value for: nothing is typed, no form is half filled
+            if use_otp:
+                remaining = self._precheck(FILL, request, key, pair, bound, contract, deadline)
+                port_request, result, late = self._fill_step("fill_totp", contract, session, vault, record.id, limits.value_stdout_bytes,
+                                                             remaining, deadline)
+                triple = self._read_triple(result, port_request, contract, late, None)
+                if triple is not OK:
+                    raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+                fetched_at = time.monotonic()
+                code, expires = result.value if type(result.value) is tuple and len(result.value) == 2 else (None, None)
+                if type(code) is not str or type(expires) is not int:
+                    raise _Refuse(SCHEMA_MISMATCH)
+                self._fill_item(*step)  # the same snapshot again after the code was read
+                if expires - (time.monotonic() - fetched_at) < MIN_OTP_VALIDITY_S:
+                    raise _Refuse(OTP_EXPIRING)
+                credentials["otp"] = code
+            self._precheck(FILL, request, key, pair, bound, contract, deadline)  # nothing bound changed while the secrets were read
+            return _receipt(FILL, OK, observed_at, credentials=credentials, vault=key, item_id=record.id)
+        finally:
+            release()
+
+    def _fill_step(self, role, contract, session, vault, item_id, stdout_budget, remaining, deadline):
+        port_request = PortRequest(contract, role, session.executable, session.directory, vault.share_id, item_id, FILL, stdout_budget,
+                                   self._limits.stderr_bytes, remaining, vault.vault_id)
+        try:
+            result = self._port.execute(port_request)
+        except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+            result = None
+        late = deadline - time.monotonic() <= 0  # read before anything in the payload is trusted
+        if not self._sane(result):
+            raise _Refuse(UPSTREAM_UNAVAILABLE)
+        return port_request, result, late
+
+    def _fill_item(self, record, request, key, pair, bound, contract, session, vault, deadline):
+        """One `items get` of the chosen item, accepted only while it still is the listed one (see ``_fill``)."""
+        remaining = self._precheck(FILL, request, key, pair, bound, contract, deadline)
+        port_request, result, late = self._fill_step("fill_get", contract, session, vault, record.id, self._limits.item_stdout_bytes,
+                                                     remaining, deadline)
+        triple = self._read_triple(result, port_request, contract, late, None)
+        if triple is not OK:
+            raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+        item = result.value
+        if (type(item) is not dict or item.get("state") != "active" or item.get("revision") != record.revision
+                or request.origin not in _origins(item.get("urls", ()))):
+            raise _Refuse(SNAPSHOT_CHANGED)
+        return item
+
+    # -- create / update (design section 2, write outcomes) -----------------------------------------
+    def _write(self, operation, request, snapshot, contract, observed_at):
+        """One write-capable spawn per call, never retried and never read back. The content (title, field values) reaches the BACKEND
+        only through the in-memory port request; how a backend then hands it to its CLI is the backend's, not the Core's. Official
+        backend: the whole template, title included, on stdin. Community backend: the field values (password, note body, username,
+        email) on stdin as secret frames, but the TITLE as one command-line argument (``--name=``), visible to other processes of the
+        same user. The Core never logs or returns content; the receipt carries the outcome, ``change`` and, for a create, the new item
+        id when the upstream output named one inside the bound share. No update variant exists in the official adapter, so an update that reaches that
+        port ends as ``upstream_unavailable`` with nothing started. ``trash.item`` is the same one-write path for ONE named item
+        (role ``trash``): it moves the item to the recoverable trash and carries no content at all."""
+        limits = self._limits
+        deadline = time.monotonic() + limits.wall_clock_s
+        session = snapshot.session
+        vault = snapshot.vaults[request.vault]
+        pair = (vault.vault_id, vault.share_id)
+        creating = operation.startswith("create.")
+        role = "create" if creating else {"trash.item": "trash", "trash.restore": "restore"}.get(operation, "update")
+        release = self._acquire(session.directory, deadline)
+        try:
+            remaining = self._precheck(operation, request, request.vault, pair,
+                                       (session.directory, session.type, session.executable), contract, deadline)
+            port_request = PortRequest(contract, role, session.executable, session.directory,
+                                       vault.share_id, request.item_id, operation, limits.item_stdout_bytes, limits.stderr_bytes,
+                                       remaining, vault.vault_id, request.title, request.fields)
+            # From here the port has been called. Only a valid result that says dispatch == "not_started" proves nothing changed; an
+            # exception, a non-result or an unknown dispatch may follow a write that was already started, so each is unproved.
+            try:
+                result = self._port.execute(port_request)
+            except Exception:  # noqa: BLE001 - a port that raised may have started the write: unproved, never "no change"
+                return _receipt(operation, UNCERTAIN_WRITE, observed_at, change="unknown")
+            try:
+                if not self._sane(result) or result.dispatch not in ("started", "not_started"):
+                    return _receipt(operation, UNCERTAIN_WRITE, observed_at, change="unknown")  # not a write result: unproved
+                triple, change = self._write_triple(result, port_request, contract)
+                extra = {"change": change}
+                if triple is OK and creating and _opaque_id(result.item_id):
+                    # the id is what the CLI printed (syntax-checked); the vault is the one the create was REQUESTED for. The CLI proved
+                    # neither the share nor the vault of that id, so the binding is labelled as the request's, not as provider-proved.
+                    extra.update(item_id=result.item_id, vault=request.vault, binding="requested")
+                return _receipt(operation, triple, observed_at, **extra)
+            except Exception:  # noqa: BLE001 - a bug after dispatch must not claim "nothing changed"
+                return _receipt(operation, UNCERTAIN_WRITE, observed_at, change="unknown")
+        finally:
+            release()
+
+    @staticmethod
+    def _write_triple(result, port_request, contract):
+        """(triple, change). An outcome is proved only by the write process itself exiting within its limits."""
+        if result.dispatch == "not_started":
+            return UPSTREAM_UNAVAILABLE, "none"
+        over = (result.consumed_stdout > port_request.stdout_budget or result.consumed_stderr > port_request.stderr_budget)
+        if result.termination == "exited" and not over:
+            if result.completion == "qualified_success":
+                return OK, "made"
+            if result.completion == "qualified_error":
+                known = next((c for c in contract.error_classes if c.class_id == result.error_class), None)
+                if known is not None and known.proves_no_change:
+                    return {"permission": PERMISSION_DENIED, "session": SESSION_UNAVAILABLE}.get(known.category, FAILED_REJECTED), "none"
+        return UNCERTAIN_WRITE, "unknown"
+
+    # -- trash listing ----------------------------------------------------------------------------
+    def _trash_list(self, request, snapshot, contract, observed_at, state):
+        """The trash of ONE configured vault: id, type and title of each trashed item, nothing else. A read (no ``change``), one process.
+
+        Completeness is the listing's own: the adapter's flag is false for a partial answer (has_more, limited, skipped, a total that
+        differs), exactly as for the item listing; an empty answer with none of those marks is complete: an empty trash. The
+        answer is cut at the discovery result limit and then says so; every refusal discards the rows."""
+        limits = self._limits
+        deadline = state["t0"] + limits.wall_clock_s
+        session = snapshot.session
+        vault = snapshot.vaults[request.vault]
+        pair = (vault.vault_id, vault.share_id)
+        release = self._acquire(session.directory, deadline)
+        try:
+            remaining = self._precheck(TRASH_LIST, request, request.vault, pair,
+                                       (session.directory, session.type, session.executable), contract, deadline)
+            port_request = PortRequest(contract, "trash_list", session.executable, session.directory, vault.share_id, None, TRASH_LIST,
+                                       limits.metadata_stdout_bytes, limits.stderr_bytes, remaining, vault.vault_id)
+            try:
+                result = self._port.execute(port_request)
+            except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+                result = None
+            late = deadline - time.monotonic() <= 0  # read before anything in the payload is trusted
+            if not self._sane(result):
+                raise _Refuse(UPSTREAM_UNAVAILABLE)
+            verdict = self._judge(result, port_request, contract, pair, 0, True, ("trashed",), late)
+            if not verdict.ok:
+                raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
+            if any(record.state != "trashed" for record in verdict.records):
+                raise _Refuse(SCHEMA_MISMATCH)  # a row that is not in the trash is not an answer to this question
+            rows = sorted(verdict.records, key=lambda record: record.id)
+            cut = len(rows) > limits.result_limit
+            complete = bool(result.listing_complete) and not cut
+            triple = OK if complete else RESOURCE_INCOMPLETE if cut else COVERAGE_UNKNOWN
+            items = [{"id": record.id, "type": record.item_type, "title": record.title} for record in rows[:limits.result_limit]]
+            return _receipt(TRASH_LIST, triple, observed_at, vault=request.vault, items=items, complete=complete)
+        finally:
+            release()
+
+    # -- discovery (section 7) -------------------------------------------------------------------
+    def _discover(self, request, snapshot, contract, observed_at, state):
+        deadline = state["t0"] + self._limits.wall_clock_s
+        release = self._acquire(snapshot.session.directory, deadline)
+        try:
+            return self._list_vaults(request, snapshot, contract, observed_at, state, deadline)
+        finally:
+            release()
+
+    def _list_vaults(self, request, snapshot, contract, observed_at, state, deadline):
+        limits = self._limits
+        session = snapshot.session
+        bound = (session.directory, session.type, session.executable)
+        retained, unknown = [], False
+        scanned, out_left, err_left = 0, limits.metadata_stdout_bytes, limits.stderr_bytes
+        failure = None
+        for index, key in enumerate(request.names):
+            vault = snapshot.vaults[key]
+            pair = (vault.vault_id, vault.share_id)
+            remaining = self._precheck("discover", request, key, pair, bound, contract, deadline)
+            if out_left <= 0:
+                failure = _fail(RESOURCE_INCOMPLETE, retain=True, limit_reached=True, reason="output_limit")
+                break
+            port_request = PortRequest(contract, "discovery", session.executable, session.directory, vault.share_id,
+                                       None, None, out_left, err_left, remaining, vault.vault_id)  # the bound id: a backend may verify it
+            state["cov"]["contract_id"] = contract.contract_id  # a dispatch is now attempted
+            try:
+                result = self._port.execute(port_request)
+            except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+                result = None
+            late = deadline - time.monotonic() <= 0  # read before anything in the payload is trusted
+            if not self._sane(result):
+                failure = _fail(UPSTREAM_UNAVAILABLE)
+                break
+            verdict = self._judge(result, port_request, contract, pair, scanned, index == len(request.names) - 1,
+                                  request.states, late)
+            if not verdict.ok:
+                failure = verdict
+                break
+            out_left -= result.consumed_stdout
+            err_left -= result.consumed_stderr
+            scanned += verdict.scanned
+            unknown = unknown or verdict.unknown
+            retained.append((key, vault, verdict.records))
+        return self._conclude(request, retained, unknown, failure, observed_at, state)
+
+    @staticmethod
+    def _sane(result):
+        """The port contract itself: a PortResult with exact-typed, non-negative byte counts and a real bool."""
+        return (isinstance(result, PortResult) and type(result.contained) is bool
+                and all(type(n) is int and n >= 0 for n in (result.consumed_stdout, result.consumed_stderr)))
+
+    def _judge(self, result, port_request, contract, pair, scanned, is_last, states, late=False):
+        """Classify one discovery port result (design section 7, per-vault classification)."""
+        termination = result.termination
+        if termination == "exited" and (result.consumed_stdout > port_request.stdout_budget
+                                        or result.consumed_stderr > port_request.stderr_budget):
+            termination = "limit"
+        elif termination == "exited" and late:
+            termination = "timeout"  # a payload past the deadline is never accepted; earlier vaults stay retained
+        if termination in ("limit", "timeout"):
+            verdict = _fail(RESOURCE_INCOMPLETE, retain=True, limit_reached=True,
+                            reason="output_limit" if termination == "limit" else "timeout")
+        elif termination != "exited":
+            verdict = _fail(UPSTREAM_UNAVAILABLE)
+        elif result.completion == "qualified_success":
+            verdict = self._validate_batch(result, contract, pair, scanned, states)
+        elif result.completion == "malformed":
+            verdict = _fail(SCHEMA_MISMATCH)
+        elif result.completion == "qualified_error":
+            category = next((c.category for c in contract.error_classes if c.class_id == result.error_class), "other")
+            verdict = _fail({"session": SESSION_UNAVAILABLE, "permission": PERMISSION_DENIED}.get(category, UPSTREAM_UNAVAILABLE))
+        else:
+            verdict = _fail(UPSTREAM_UNAVAILABLE)
+        if not result.contained and not (verdict.ok and is_last):
+            return _fail(UPSTREAM_UNAVAILABLE)  # a lost process stands only as the last, fully validated vault
+        return verdict
+
+    def _validate_batch(self, result, contract, pair, scanned, states):
+        records = result.records
+        if not isinstance(records, tuple) or not all(isinstance(r, SummaryRecord) for r in records):
+            return _fail(SCHEMA_MISMATCH)
+        if any((r.vault_id, r.share_id) != (pair[0], pair[1]) for r in records):
+            return _fail(SCOPE_FAILURE)
+        unique = {}
+        for record in records:
+            if unique.setdefault(record.id, record) != record:
+                return _fail(SCHEMA_MISMATCH)  # conflicting duplicate
+        if scanned + len(records) > self._limits.scanned_records:
+            return _fail(RESOURCE_INCOMPLETE, retain=True, limit_reached=True, reason="records_limit")
+        unknown = (not result.listing_complete or not contract.restrictions_proved
+                   or any(s not in contract.covered_states for s in states))
+        return SimpleNamespace(ok=True, records=tuple(unique.values()), unknown=unknown, scanned=len(records))
+
+    def _conclude(self, request, retained, unknown, failure, observed_at, state):
+        if failure is not None and not failure.retain:
+            raise _Refuse(failure.triple, failure.limit_reached, failure.reason)  # discard everything
+        if request.mode in ("title_exact", "title_contains") and any(
+                not record.title and record.state in request.states
+                and (request.type_filter is None or record.item_type == request.type_filter)
+                for _, _, records in retained for record in records):
+            # A listed item with NO title (the community producer omits an empty name, and also leaves it empty when it could not read
+            # the metadata) is an item this title query cannot judge: it might be the one asked for. The answer is then never complete,
+            # so never `not_found`; what was seen is still returned. A record whose KNOWN type the request's type filter excludes cannot
+            # be the answer whatever its title is, so it does not count (the item type is always known: the adapter refuses a row without one).
+            unknown = True
+        matches = self._match(retained, request)
+        limit_reached = failure is not None or len(matches) > request.limit
+        matches = matches[:request.limit]
+        if limit_reached:
+            triple, complete = RESOURCE_INCOMPLETE, False
+        elif unknown:
+            # A validated positive exact ITEM ID in the one requested vault is observed existence, whatever is known about
+            # coverage: conflicting duplicates, foreign identity and unknown states were refused earlier. Absence, title
+            # and enumeration results stay unknown, and coverage is never reported complete here.
+            if request.mode == "item_id_exact" and len(matches) == 1:
+                triple = FOUND
+            elif request.mode == "title_exact" and len(matches) >= 2:
+                triple = AMBIGUOUS  # two observed distinct identities are ambiguity whatever else is unknown (hidden items only add)
+            elif request.mode == "title_exact" and len(matches) == 1:
+                triple = COVERAGE_ONE_TITLE  # observed and usable, but a title carries no uniqueness guarantee: still incomplete
+            else:
+                triple = COVERAGE_UNKNOWN
+            complete = False
+        else:
+            complete = True
+            # a list-valued request (enumerate, title_contains) is `found` for any number of matches; only an exact request that names
+            # one identity can be ambiguous
+            listing = request.mode in ("enumerate", "title_contains")
+            triple = NOT_FOUND if not matches else (FOUND if listing or len(matches) == 1 else AMBIGUOUS)
+        # which limit: a listing limit that cut the acquisition (it stopped the scan, whatever the matches), else too many matches
+        reason = (failure.reason if failure is not None else "matches_over_limit") if limit_reached else None
+        return self._decorate(_receipt("discover", triple, observed_at), state, observed_at, limit_reached,
+                              matches=matches, complete=complete, reason=reason)
+
+    @staticmethod
+    def _match(retained, request):
+        rows = []
+        for key, vault, records in retained:
+            for record in records:
+                if record.state not in request.states:
+                    continue
+                if request.type_filter is not None and record.item_type != request.type_filter:
+                    continue
+                if request.mode == "item_id_exact" and record.id != request.query:
+                    continue
+                if request.mode == "title_exact" and record.title != request.query:
+                    continue
+                if request.mode == "title_contains":  # the title only: never an email, url, note or any other field
+                    folded = fold_title(record.title)
+                    if not all(word in folded for word in request.words):
+                        continue
+                dto = {"vault": key, "id": record.id, "type": record.item_type}
+                if request.projection == "id_type_title":
+                    dto["title"] = record.title
+                rows.append(((vault.vault_id, vault.share_id, record.id), dto))
+        rows.sort(key=lambda row: row[0])
+        return [dto for _, dto in rows]
+
+    def _decorate(self, receipt, state, observed_at, limit_reached, matches=None, complete=False, reason=None):
+        """Discover receipts that passed shape and scope always carry matches and coverage. ``limit_reason`` (one of LIMIT_REASONS) is added
+        only when a limit was reached and its cause is known."""
+        cov = state["cov"]
+        if cov is None or "matches" in receipt:
+            return receipt
+        dispatched = cov["contract_id"] is not None
+        receipt["matches"] = [] if matches is None else matches
+        receipt["coverage"] = {
+            "vaults": cov["vaults"], "states": cov["states"], "type_filter": cov["type_filter"],
+            "visibility_contract": cov["contract_id"], "started_at": observed_at,
+            "ended_at": _now() if dispatched else observed_at, "complete": complete, "limit_reached": limit_reached,
+        }
+        if limit_reached and reason in LIMIT_REASONS:
+            receipt["coverage"]["limit_reason"] = reason
+        return receipt
+
+    # -- log ----------------------------------------------------------------------------------------
+    def _log(self, state, receipt, observed_at):
+        LOGGER.info(json.dumps({
+            "operation": state["operation"], "vault_keys": state["keys"],
+            "outcome": receipt["outcome"], "code": receipt["code"], "timestamp": observed_at,
+        }, sort_keys=True))

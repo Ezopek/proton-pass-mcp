@@ -1,0 +1,244 @@
+# Community proton-cli backend (pinned release v5.1.0-ezop.3, contract v3)
+
+The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
+**source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
+checks of the released binary (2026-11-16, "Observed checks"), and the **live observations** of the same date against the dedicated Proton
+development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
+the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
+Installing the plugin activates nothing: the live backend stays off until the user sets `live_backend` (see the [README](../README.md)).
+The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
+
+## What it drives
+
+The community `proton pass ...` CLI of the verified fork release **`v5.1.0-ezop.3`** of Ezopek/proton-cli (tag commit
+`836797df66881a4f55e7024435ac86e263aba8e4`), linux/x86_64 only. It is identified by one code constant, `live.COMMUNITY_PIN`: the SHA-256 of
+the **raw** release asset `proton-cli_linux_amd64`, `5d1ed64644b1be47bef5dfec56c63015fe79dfcffd1e90c1e42c28c331777366`. Provenance: the line
+`asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.1.0-ezop.3.md` on branch `ezop` of Ezopek/proton-cli
+(landed in commit `9ecc90093e480c54d34e326cd27fbf8ad333ba66`; record file SHA-256
+`0df3ff5b697005142dd9617d96292869fd72e5f5ee62125c438266a55a4aa1fe`; `status: verified`). The pin is NOT the digest of the
+`.tar.gz` archive (`7cb3efd4...8259`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
+(v5.1.0 `03f5c25` plus `candidate.patch`) is history; no instruction here uses it.
+
+## Enabling (off by default)
+
+Plugin setting `live_backend: community-proton-cli-v5.1.0-ezop.3`. Nothing else names the binary: there is no operator-supplied hash, the
+old setting `community_cli_sha256` is no longer read (a leftover value cannot widen or override the pin; a test shows it), and the old
+value `community-proton-cli-5.1.0` fails closed like any other unknown string (one fixed valueless warning). Every call checks the
+configured executable against `live.COMMUNITY_PIN` and refuses to run one whose SHA-256 differs; the digest is recomputed whenever the file's
+metadata key (device, inode, size, mtime_ns, ctime_ns) changes and is otherwise reused from a cache, so an edit that preserves that metadata is not re-hashed. The configuration file, per-vault `search` / `titles` / `read` / `create` / `update` / `trash` flags and their
+defaults (`trash` is off by default and independent of the others; it enables `trash.item` and `trash.restore`, and with `titles` also `trash.list`) are exactly as for the official backend; the session directory is the CLI's private config directory (mode 0700), where the
+operator has already logged in (the plugin never logs in; the CLI writes its own run log there, see limits).
+
+## What it does
+
+- Every operation first lists the vaults and requires the configured (vault id, share id) pair to exist exactly (`vaults list`).
+- discover: `items list --vault=SHARE --limit=0` of that share (the whole collection in one answer). Modes: `enumerate`, `item_id_exact`,
+  `title_exact` and **`title_contains`** (case-, accent- and width-insensitive; every whitespace-separated word of the query, 1 to 8, must
+  occur in the title; titles only, never email, URL, note or password; needs the vault's `titles` permission whatever the projection).
+  The 100-result `limit` applies to MATCHES after filtering; a vault of any size (up to the 10 000-record scan ceiling) is searched and a
+  true truncation is reported as `incomplete/resource_limit`.
+  **Coverage (contract v3, SOURCE-read of the tagged release, never observed against an account):** the listing code returns active items
+  only (trashed items are dropped before printing), so `covered_states` is `{active}` and `restrictions_proved` is true for the community
+  contract only (the official contract is unchanged). `coverage.complete` is true, and `not_found` / unique `found` are real, only when the
+  answer is NOT marked partial: no `has_more`, no `limited`, no non-zero `skipped`, and a `total` equal to the rows. **An answer with no rows and
+  none of those marks is a complete empty listing** (the earlier contract v2, for the unpinned scratch build, called every empty answer unknown; that is history). Reason
+  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, fork commit `e3d90373`, in the tag): a vault whose share keys or
+  item pages cannot be read is no longer left out silently; it is counted in `skipped` (kind vault, which hides), and `skipped` is omitted from the
+  envelope only when zero. So an unreadable vault is a non-zero `skipped`, hence `incomplete/coverage_unknown` with the rows seen still shown.
+  A malformed envelope is refused (`schema_mismatch`), and a row of another share is a scope failure (`scope_denied`), empty or not.
+  A title mode (`title_exact`, `title_contains`) is also never complete when a listed active row that the request's `type_filter` does not exclude has no name (a row whose known type the filter excludes cannot be the answer and does not count; the producer prints `name`
+  with `omitempty` and leaves it empty when metadata is missing, so such an item's title is unknown): `coverage_unknown`, matches still shown.
+  A requested `trashed` state is unknown (those items are not listed). Each configured vault is listed by its own call.
+- **Why a discovery answer is `resource_limit` (live follow-up).** `coverage.limit_reason` is present exactly when `coverage.limit_reached` is true and
+  names the limit in one fixed word: `matches_over_limit` (more matches than the request's `limit`, at most 100), `output_limit` (the listing exceeded
+  the stdout/stderr budget), `records_limit` (the 10 000-record scan ceiling), `timeout` (the wall clock), `busy` (the instance's concurrency allowance).
+  Before this word four causes produced the identical receipt. The first live run's `enumerate` (limit 100) was `incomplete/resource_limit` while a
+  `title_contains` over the same listing was complete: the output budget, record ceiling and timeout apply to the LISTING, so they would have hit the
+  search too; "more than 100 active entries" is the cause consistent with that, but the receipt kept no match count or reason, so it is probable, not
+  proven (a slow cold FIRST call cannot be excluded). Enumerating a vault larger than 100 entries is truncated by design and says so; title search is
+  unaffected.
+- read login password, username or email / read note: the selected item's `items get` JSON, share and item identity, then type, then only the requested
+  key (`password`, `username`, `email` or `note`; an omitted key is the CLI's empty string, a value that is not text is malformed). A custom field named like a builtin is never consulted. Values are returned exactly (no trimming).
+- create login / note: `items create`; ONLY the title is an argv token (`--name=`); the password, note text, **username and email** go
+  **only on stdin** as `secret-frames/1` frames (private-transport change: a username or email can itself be an API secret). A create
+  takes no other field. The pinned release carries the frame set `email`, `note`, `password`, `username` (`--secret-frames` is listed in the
+  `items create` and `items update` help of the released binary, observed below). A CLI without a frame refuses the unknown frame name, the
+  write exits non-zero and is reported `uncertain_write` - it fails closed and never falls back to a flag. The adapter has no argv shape for `--username` / `--email` any more.
+- update login / note: vault check, then an `items get` of the target (identity and type must fit), then `items update` with the frames
+  of the fields named: any non-empty subset of `login.password`, `login.username`, `login.email` for a login, or `note.body` for a
+  note. An empty value cannot be written (it would mean "unchanged" to the CLI). Everything else on the item is left to the CLI's update,
+  which edits only the named fields.
+- trash.item (the user-facing "delete"): vault check, an `items get` of the target (its identity must match and it must be ACTIVE), then
+  `items trash --output=json -- SHARE/ITEM` for that ONE item. Per the producer source `items trash` is `ui.Trashed` (cost OutOfSight: no
+  question for a hand-typed reference, so no `--yes`) and calls `ItemTrash` (POST `/item/trash`), i.e. the item moves to Proton Pass's
+  trash and stays recoverable there (`trash.restore` below brings it back). **Permanent deletion is not offered**: `items delete` is
+  `ui.Deleted` (cost Forever, always asks, needs `--yes`, which would also bypass the user's configured confirmation policy), it
+  has no argv shape in the adapter and no operation in the Core. Enabled per vault by its own standing setting `trash` (default off; it
+  implies and needs no read, search, create or update setting, and none of them implies it). Only the producer's own result object
+  (action `trashed`, count 1, not a dry run, `ids` exactly the requested pair) proves the move; anything else after the trash process
+  started is `uncertain_write`, never retried. A configured CLI confirmation policy that asks would make the unattended run exit non-zero,
+  which is reported as `uncertain_write` as well (a refusal is not distinguishable from a failure without error classes). The official
+  backend does not bind `trash.item` (answers `capability_disabled`).
+- trash.list (the `trash` AND `titles` settings of the vault, nothing else): vault check, then `trash list --vault=SHARE --output=json`
+  (`--vault` is listed in the released binary's `trash list` help, observed below; the fake CLI models the answer as the `items list`
+  envelope and row shape with rows in state Trashed - the answer itself was never observed). Parsed with the item listing's strict rules, plus: a row in a state
+  other than Trashed makes the whole answer malformed (`schema_mismatch`); a row of another share is a scope failure (`scope_denied`), as for
+  the item listing, and no rows are shown. The answer is `vault`, `items` (each exactly `id`, `type`, `title`,
+  sorted by id, at most 100) and `complete`; no secret value, url, username or email is parsed into it. `complete` is the listing's own flag and
+  follows the same rule as the item listing (contract v3): a partial envelope (`has_more`, `limited`, non-zero `skipped`, a
+  `total` that differs from the rows) is `incomplete/coverage_unknown` (the rows seen are still returned), an empty answer with none of those marks
+  is a complete empty trash (an unreadable vault is a non-zero `skipped`, source-read for `trash list` as for `items list`, unproved live), and more than 100 rows is `incomplete/resource_limit` with the first 100. A failing process, a timeout or an
+  oversized answer returns no rows. A read: no `change` field. Refused with no process started if either setting is missing.
+- trash.restore (the `trash` setting): vault check, an `items get` of the target (identity must match and it must be TRASHED), then
+  `trash restore --output=json -- SHARE/ITEM` for that ONE item (no `--all`, `--yes` or second ref can be expressed). Only the producer's own result
+  object (action `restored`, count 1, not a dry run, `ids` exactly the requested pair) proves it; anything else after the restore process started
+  is `uncertain_write`, never retried; any earlier failure (vault, wrong identity, item not in the trash) is `change: none`. Needs no read,
+  search or titles setting. The official backend binds neither operation (`capability_disabled`). `trash empty`, `items delete` and every other
+  trash verb have no argv shape in the adapter.
+- A write whose start was never reached (any earlier step failed, did not fit, or nothing was spawned) is `change: none`. A started
+  write that does not end in a proved exit 0 within its limits, or whose exit 0 left part of the frames unwritten, is `uncertain_write`.
+  No retry, ever.
+
+- fill (the `fill` setting; with `fill_otp` also the code; source reading of the tag, not observed live): three read-only steps for the browser
+  login fill, each preceded by the vault check. `fill_list` is `items list --vault=SHARE --limit=0` with the rows' `revision` and `urls`
+  kept (a row whose `urls` are not text makes the batch malformed). `fill_get` is `items get --output=json -- SHARE/ITEM` reduced to state,
+  revision, URL rules, username, email, password and a bare `has_totp` (a seed in `totp` or in a custom field of type `totp`, as the CLI itself
+  looks); the seed is never copied. `fill_totp` is `items totp --output=json -- SHARE/ITEM` (the same reference form as `get`; the CLI reads the
+  item itself, takes `totp` or the first non-empty custom field of type `totp`, and prints the object `{"code", "expires_in_seconds"}`, to which
+  the JSON encoder adds `skipped` only when non-zero); the adapter accepts exactly those keys and a code of 4 to 12 digits. `items totp`
+  carries no revision, so the Core brackets it with a second `items get` that must match the listing. The URL rules in `urls` are printed
+  with their rule word in front unless they are the default rule; the Core keeps only default-rule addresses with an explicit `http` or `https`
+  scheme (`core.url_origin`). The contract identity is unchanged (as for the trash operations); the official backend binds none of this.
+
+## Limits and exposures (do not skip)
+
+- The TITLE travels in argv (`--name=`, visible to the same user's `ps`; the producer has no frame for it and it is what search shows).
+  Password, note, username and email do not: `--secret-frames` accepts `username` and `email` frames besides `note` and `password`
+  (kit/secretframes.go of the tag), `items create/update` apply them to the item's own username/email, refuse a value that `--username` /
+  `--email` also carries, refuse them for kinds that have no such field (username: login only; email: login or identity), keep every byte
+  (no trimming) and refuse an empty frame. All of this is a source reading of the release; only the presence of the flag is observed.
+- Logging (producer source, not run): the CLI's diagnostic file records the command path, the NAMES of the flags set (never their
+  values) and error text; the runner sets `PROTON_NO_LOG` (config.go: any value; app.openLog then opens no file) and
+  `PROTON_NO_UPDATE_CHECK`. That the built binary honors them is source-read only. Stdout and stderr are bounded and never returned.
+- A write is reported as made only when the process exits 0 AND prints the producer's own result object (`action`, `count` 1,
+  `dry_run` false, `ids` = one `share/item` naming the requested share, and for an update the requested item). The producer prints
+  that object only after the service call returned. Exit 0 without it, or with a different one, is an uncertain write.
+- An explicitly empty create value is the same item as an omitted one (a new item's password, note, username and email are empty by
+  default) and is not sent; an update never sends an empty value (the Core denies it).
+- Preservation of login notes, TOTP, custom and colliding fields, URLs, passkeys, attachment references and unknown protobuf data is a
+  property of the CLI's update code, evidenced by the fork's own Go tests of the release (not rerun here). These tests use a fake CLI that models
+  it; they prove what the adapter sends and accepts, not what a real update preserves.
+- The JSON shapes of `vaults list`, `items list`, `items get` and the create/update result are a source reading of the release.
+  The binary may differ; the parsers are closed and fail closed.
+- Discovery completeness is a source reading (see above), trashed items are invisible to it, and `vault_id` is verified by `vaults list` per
+  call (an extra process). Not proved: that a built binary behaves as its source reads; a hidden-item rule outside the listing code;
+  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the plugin's way back (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
+- `contained` is always False for the real runner (as for the official backend), so refusals other than a validated success surface as
+  `upstream_unavailable`.
+- Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
+
+## Observed checks of the released binary (2026-11-16, no account)
+
+Binary: asset `proton-cli_linux_amd64` of release `v5.1.0-ezop.3`, downloaded with `gh release download` into a new empty directory;
+SHA-256 `5d1ed64644b1be47bef5dfec56c63015fe79dfcffd1e90c1e42c28c331777366` = `live.COMMUNITY_PIN` (checked before it was run). Each command ran
+under `bwrap --unshare-all --clearenv` with a tmpfs synthetic `HOME`, stdin from `/dev/null`, no network and no user runtime directory
+(so no session, keyring or D-Bus). Observed, with the binary's own words:
+
+| Command | Observed |
+|---|---|
+| `proton --version` | `proton version 5.1.0-ezop.3`, exit 0 (the string `live.COMMUNITY_HOST` carries) |
+| `proton pass --help` | lists `items`, `trash`, `vaults`, ..., exit 0 |
+| `proton pass items create --help`, `... items update --help` | list `--secret-frames string` ("reads the password, the note, the username and the email from standard input as length-prefixed frames"), exit 0 |
+| `proton pass trash list --help` | lists `--vault string` ("Match only this vault, by name or ID"), exit 0 |
+| `proton pass trash restore --help`, `... items trash --help` | print usage, exit 0 |
+| `proton pass vaults list --output=json`, `... items list --vault=S-1 --limit=0 --output=json`, `... trash list --vault=S-1 --output=json` | no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
+
+These show that the flags the adapter binds exist in the release and that a missing session ends non-zero with an empty stdout (the
+adapter treats that as `upstream_unavailable`, never as an answer). They show nothing about any JSON the binary prints for an account.
+They are recorded here, not as a test, because a test would need the binary on the machine that runs the suite.
+
+## Live observations (2026-11-16, dedicated development account)
+
+Evidence class: observed against the dedicated Proton development account, through the product, with the released binary. Not a source
+reading, not an offline test. Account address, vault/share/item ids, session files and raw CLI output are deliberately not recorded here.
+
+**Invocation.** The real entry `build_core(config_path, live_backend)` with the setting
+`live_backend: community-proton-cli-v5.1.0-ezop.3`, the downloaded release asset (SHA-256 `5d1ed646...7366` = `live.COMMUNITY_PIN`; the pin
+check ran on every call and passed), its own configuration file, and a task-private `HOME`/`XDG_CONFIG_HOME` (mode 0700) as the session
+directory. Run outside the offline guards (the live call needs the network). Nothing was installed or activated anywhere. At the end the
+session was logged out and its directory removed; the fixtures below were left in the account.
+
+**Backend-only (not through the product).** Everything in this paragraph used the released binary directly:
+- Sign-in with `account login` (password on stdin). A first sign-in of the account stopped at Proton's **human verification (CAPTCHA)**; no
+  agent can complete it, so a human solved it once and the login was repeated with the resulting token (`login: ok`). Expect this on any
+  fresh session of a fresh account; it is not a product defect. No two-factor code, second password or Pass extra password was asked.
+- Existing state before any write: **0 vaults, 0 items** (the sign-in created no default vault).
+- Preparation: two vaults, `SYNTH-QUAL-A` and `SYNTH-QUAL-B`; in A the fixtures `Seed Login` (username, email, one URL, a login note,
+  one custom field, a password) and `Seed Note`; in B `Other Vault Login`. All values synthetic. No vault was deleted.
+- Readbacks (`items get`, `items list --limit=0`, `trash list --vault`) used as the independent check of each product effect.
+
+**Through the product** (vault A permissions: search, titles, read `login.password` and `note.body`, create, update, trash; vault B: search,
+titles, read `login.password` only):
+
+| Step | Observed |
+|---|---|
+| `title_contains` (`seed log`, `seed`, a differently cased word) | `found`, the expected titles only, `coverage.complete` true, states `[active]`, `limit_reached` false |
+| selected login-password read, selected note read | `ok`; the returned value equals the seeded value (compared in the harness, not printed) |
+| create login (username, email, password), create note | `change: made`; found again by `title_exact`; password/note read back equal; backend `items get` shows the title, username, email and password |
+| update login password only | `change: made`; backend readback: password changed, title, username, email, URL, login note and the custom field unchanged; revision 1 to 2 |
+| update login username and email | `change: made`; password and title unchanged by readback |
+| update note body | `change: made`; product read returns the new body |
+| trash one login | `change: made`; backend state active to trashed; `title_exact` then `not_found` with `coverage.complete` true; absent from `enumerate`; the vault's trash listing shows exactly it |
+| vault-scoped trash listing | `ok`, `complete` true, items `[id, type, title]`; an empty trash is `complete` true with no rows (count 0, total 0) |
+| selected restore | `change: made`; backend state trashed to active; `title_exact` finds it again; trash listing empty; the earlier updated password still read back |
+
+**Completeness and `skipped`, as the binary answered.** Every `items list --limit=0` and `trash list --vault` answer carried exactly the
+keys `count`, `items` and `total`, with `total` equal to the number of rows (0, 1, 3 or 4 rows); none carried `skipped`, `has_more` or
+`limited`. So the contract-v3 rule (an answer without those marks and with a consistent total is complete, an empty one included) was
+confirmed for the zero-skipped case, and the trashed item was absent from the default item listing, as the source reading said. A non-zero
+`skipped`, `has_more` or `limited` was **never observed** (the account had no unreadable vault and the listings were tiny).
+
+**Refusals (acceptance criterion: no value returned).** Receipts carried no `value` key and no secret text.
+- Another vault's item named under a configured vault (`a` with B's item id, `a` with `share/item` of B, `b` with A's item id): all three
+  answered `unavailable` / `upstream_unavailable`. Process trace: `vaults list` exited 0, then `items get` of that share/item exited 3
+  (the CLI itself does not find the item under that share), so the refusal came from the backend and no secret was fetched.
+- Type denial (`read_note` on a login, `read_login` on a note): `unavailable` / `upstream_unavailable`; here `items get` exited 0 (the item
+  JSON reached the plugin process), and the adapter refused on the type mismatch before returning anything. Nothing reached the receipt.
+- The receipt cannot tell these refusals from an unavailable backend (`contained` is always False for the real runner, see Limits); that is
+  the documented behaviour, not a regression, and it was not changed.
+- Per-vault settings, unchanged: `read_note` in B (note.body not enabled), `read_login` of `login.username` in A (not in its read list),
+  `create`, `update`, `trash` and `trash.list` in B (settings off) were all `denied` / `scope_denied`, writes with `change: none`; B's items
+  and password were unchanged by backend readback.
+- The secret-bearing values of every create and update travelled only on stdin frames (the adapter has no other shape); the title was the
+  only value in argv.
+
+**Not exercised, or not established by this run.**
+- A failed or uncertain write did not occur, so the report-and-reconcile path was not exercised live.
+- A non-zero `skipped`, `has_more`, `limited` or `total` mismatch, a vault above the 100-match or 10 000-record limits, non-ASCII ids or
+  titles, session renewal or expiry, update of a trashed item (deliberately not probed), a paid-plan
+  account, and `PROTON_NO_LOG` being honoured by the built binary (the run did not inspect the CLI's diagnostic files).
+- One account, one session, one day. This is qualification of the adopted journey on synthetic data, not production readiness or
+  activation.
+
+## Upgrading the binary
+
+A new binary is never accepted by an operator-supplied hash. A new release needs a new immutable verified record in Ezopek/proton-cli
+(`fork/verification/<tag>.md`, `status: verified`); then a reviewed pull request here replaces `live.COMMUNITY_PIN`, the backend value, the host
+identity and the contract id, reviews the contract (listing completeness, flags, JSON shapes) against that release and updates these
+documents. Until that merges, the plugin refuses any other file.
+
+## Offline and live boundary
+
+Established offline: the fake-CLI tests (the adapter's argv, stdin frames, parsers, completeness rule, permissions, no retries), the process
+tests against a synthetic stand-in, and the account-free checks of the released binary above. Established live on 2026-11-16 (section "Live
+observations"): that the binary prints the JSON the parsers expect for vault and item listings, `items get`, trash listing and the write
+results; real create, update, trash, restore; vault-scoped trash listing; a trashed item absent from the default listing while the listing
+stays complete; refusal of a selected read that names another vault's item and of a type mismatch; per-vault permission refusals. Still open:
+what the section lists under "Not exercised, or not established". CI stays synthetic and offline; a live run is a separate local invocation
+on a dedicated test account.
+
+## Tests
+
+`tests/test_community.py` (Core + adapter + fake CLI), `tests/support/fake_community_cli.py`, `tests/support/secret-frames-vectors.json`
+(the 48 shared frame vectors of the producer), `process_tests/test_community.py` with the synthetic executable
+`process_tests/fixtures/community_stub.py` (real runner, real pipes, bwrap). The commands are in the [README](../README.md).
