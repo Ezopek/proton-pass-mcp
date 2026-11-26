@@ -40,6 +40,7 @@ class Connection(Case):
         self.browser.add_tab(FakePage(ORIGIN))
         handle = self.open_page()
         self.assertEqual(handle.page_session_id, "SESSION-1")
+        self.assertEqual([sock.address[2] for sock in self.browser.sockets], [cdp.CONNECT_TIMEOUT_S] * 2, "both connections have a timeout")
         self.assertEqual([path for path, _ in self.browser.requests], ["/json/version", BROWSER_PATH])
         upgrade = self.browser.requests[1][1]
         self.assertEqual((upgrade["host"], upgrade["upgrade"], upgrade["sec-websocket-version"]), ("127.0.0.1:9222", "websocket", "13"))
