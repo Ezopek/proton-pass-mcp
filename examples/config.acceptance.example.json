@@ -1,0 +1,19 @@
+{
+  "schema": "protonpass-tools.config/v1",
+  "session": {
+    "directory": "/opt/example/acceptance-session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton-cli"
+  },
+  "vaults": {
+    "acceptance-vault": {
+      "vault_id": "example-vault-id",
+      "share_id": "example-share-id",
+      "search": false,
+      "titles": true,
+      "read": [],
+      "fill": true,
+      "fill_otp": true
+    }
+  }
+}
