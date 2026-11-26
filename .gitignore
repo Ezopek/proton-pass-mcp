@@ -1,0 +1,32 @@
+# Python/tooling artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Local credentials and runtime outputs; not a security boundary
+.env
+.env.*
+!.env.example
+/runtime/
+/exports/
+/logs/
+/sessions/
+/cache/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor and OS artifacts
+.DS_Store
+Thumbs.db
+*.swp
