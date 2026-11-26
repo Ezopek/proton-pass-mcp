@@ -5,13 +5,15 @@ Each scenario is the one a step of docs/ACCEPTANCE.md stages on the synthetic si
 HARNESS ONLY: no browser, no JavaScript, no network, no process; the real scripts' behaviour in a browser is not shown here.
 """
 
+import contextlib
+import io
 import json
 import os
 import threading
 import unittest
 
 import server
-from acceptance import parallel
+from acceptance import PORT, cli, parallel
 from acceptance.expect import EXPECT
 from protonpass_tools import cdp
 from tests import test_fill as fill_base
@@ -84,6 +86,10 @@ class Scenario(base.LoginCase):
         self.expect("T11", self.call_login())
         self.nothing_typed()
         self.assertEqual(self.cli.calls, [])
+
+
+def stat_mode(path):
+    return os.stat(path).st_mode & 0o777
 
 
 class InProcessSession:
@@ -163,6 +169,50 @@ class ParallelLogins(base.LoginCase):
         self.assertFalse(result["pass"])
         self.assertEqual([r["code"] for r in result["round1"]], ["none", "ConnectionError"])
         self.assertEqual([r["code"] for r in result["round2"]], ["none", "ConnectionError"])
+
+    def run_command(self, attempts, *extra):
+        """``acceptance parallel`` with relative paths, in-process sessions, a stub page and a stub site; returns (exit status, verdict, calls)."""
+        calls = {"sessions": [], "site": []}
+        sessions = iter(self.sessions())
+        outer = self
+
+        class Page(BackToForms.Page):
+            def call(self, method, params, session_id=None):
+                if method == "Page.navigate":
+                    outer.round = 2  # the tabs are back on their forms: nothing waits in the backend any more
+                return super().call(method, params, session_id)
+
+        def session_factory(*args):
+            calls["sessions"].append(args)
+            return next(sessions)
+
+        hooks = {"session_factory": session_factory, "open_page_factory": lambda endpoint: (lambda origin: Page(["complete"])),
+                 "site_get": lambda path, port: attempts, "site_reset": lambda port: calls["site"].append(port)}
+        here = os.getcwd()
+        os.chdir(self.tmp)
+        self.addCleanup(os.chdir, here)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = cli.main(["parallel", "--config", "rel/test-config.json", "--work-dir", "rel/work", "--cdp-endpoint", "127.0.0.1:9",
+                               "--origin", ORIGIN, "--origin", TWO, *extra], hooks=hooks)
+        return status, json.loads(out.getvalue()), calls
+
+    def test_the_command_hands_each_server_absolute_paths_resets_the_site_and_exits_0_on_a_pass(self):
+        ok = {"step": "login", "authenticated": True}
+        status, verdict, calls = self.run_command([ok] * 4)
+        self.assertEqual(status, 0, verdict)
+        self.assertEqual(calls["site"], [PORT])
+        self.assertEqual(calls["sessions"], [(os.path.join(self.tmp, "rel", "test-config.json"), os.path.join(self.tmp, "rel", "work", "audit-%d.jsonl" % i),
+                                              "127.0.0.1:9", os.path.join(self.tmp, "rel", "work")) for i in range(2)])
+        self.assertTrue(verdict["passed"] and verdict["site_authenticated_all"])
+        self.assertEqual(verdict["round1"], [{"outcome": "ok", "code": "none", "item_id": "L-1"}] * 2)
+        self.assertNotIn(PW, json.dumps(verdict))
+        self.assertEqual(stat_mode(os.path.join(self.tmp, "rel", "work")), 0o700)
+
+    def test_the_command_exits_1_when_the_site_did_not_accept_every_login(self):
+        status, verdict, _ = self.run_command([{"step": "login", "authenticated": True}] * 3)
+        self.assertEqual(status, 1)
+        self.assertEqual((verdict["passed"], verdict["site_authenticated_all"]), (False, False))
 
     def test_the_site_record_must_hold_every_login_accepted_and_none_failed(self):
         ok = {"step": "login", "authenticated": True}
