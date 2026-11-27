@@ -10,14 +10,17 @@ from tests.support import (DISABLED, INVALID, OBSERVED_AT, OK, UNKNOWN_OP, Harne
 LOG_KEYS = {"operation", "vault_keys", "outcome", "code", "timestamp"}
 RECEIPT_KEYS = {"schema", "operation", "outcome", "code", "next_action", "observed_at"}
 # CHANGED (create): `failed`/`upstream_rejected` and `uncertain_write`/`commit_unknown` are the write outcomes of the design vocabulary
-VOCAB_OUTCOMES = {"ok", "denied", "unavailable", "not_found", "found", "ambiguous", "incomplete", "failed", "uncertain_write"}
+# CHANGED (run_with_secret): `unknown` / `timeout` is a command that was started and not seen to finish, `failed` / `spawn_failed` one that was never started
+VOCAB_OUTCOMES = {"ok", "denied", "unavailable", "not_found", "found", "ambiguous", "incomplete", "failed", "uncertain_write", "unknown"}
 VOCAB_CODES = {"none", "unknown_operation", "invalid_request", "invalid_reason", "scope_denied",
                "capability_disabled", "permission_denied", "session_unavailable", "upstream_unavailable",
                "schema_mismatch", "field_missing", "resource_limit", "coverage_unknown", "upstream_rejected", "commit_unknown",
                # CHANGED (browser login fill): the fill tool's own refusals
                "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
                # CHANGED (login item title): the title check's refusals
-               "title_mismatch", "title_not_unique"}
+               "title_mismatch", "title_not_unique",
+               # CHANGED (run_with_secret): how a command ends
+               "spawn_failed", "timeout"}
 VOCAB_NEXT = {"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"}
 
 
