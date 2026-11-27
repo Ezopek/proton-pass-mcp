@@ -114,6 +114,12 @@ class Procedure(unittest.TestCase):
         for name in re.findall(r"(?:ps|a[2-4])-[a-z0-9-]+\.(?:json|txt)", self.text):  # every file a scan names is one a step wrote
             self.assertIn("/path/to/test-state/" + name, self.text)
 
+    def test_a_seen_that_proves_this_session_did_something_is_checked_on_this_sessions_own_transcript(self):
+        for step, word in (("A3", "run_with_secret"), ("A6", "/collect"), ("R1", "read_login")):
+            self.assertIn("--seen %s SESSION_TRANSCRIPT" % word, self.sections[step], step)
+            self.assertNotRegex(self.sections[step], r"--seen \S+ TRANSCRIPT_DIR", step)  # the directory holds the earlier steps' transcripts
+        self.assertIn("SESSION_TRANSCRIPT", self.text[self.text.index("### 5.1"):self.text.index("### A2")])
+
     def test_a5_needs_the_script_to_have_succeeded_and_a6_does_not_count_a_prompt_answered_no_as_a_refusal(self):
         self.assertIn('--seen "used key [masked]"', self.sections["A5"])
         self.assertIn("ERROR 401", self.sections["A5"])
