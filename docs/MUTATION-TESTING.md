@@ -8,17 +8,19 @@ where an assertion is too weak in the code that decides what a login may be fill
 
 ## Scope
 
-Only the decision code where a wrong result releases a secret: the browser login (a secret typed into the wrong place) and the permission lookup
-that every read, search and fill goes through (a value or a title returned for a vault that did not allow it):
+Only the decision code where a wrong result releases a secret: the browser login (a secret typed into the wrong place), the permission lookup
+that every read, search and fill goes through (a value or a title returned for a vault that did not allow it) and the masking of `run_with_secret`
+(a value left in the output of a command):
 
 | module | functions |
 |---|---|
 | `protonpass_tools/core.py` | `url_origin`, `_origins`, `Core._fill`, `Core._fill_item` (the choice of the login by the page's origin and the checks that it is still the one listed); `Core._allows` (the permission lookup per vault and operation, including the `read` selector check `request.field in vault.read`), `Core._check_scope` (it refuses before the backend is asked for anything) and `Core._precheck` (the same lookup again before each backend step) |
 | `protonpass_tools/cdp.py` | `_open` (the choice of the one tab with the origin: `ambiguous_tab` and "no tab") |
 | `protonpass_tools/browser_fill.py` | `_result`, `_parse`, `_gate`, `_inspect` (including `origin_changed` for a form whose `action` is on another origin), `_write`, `_clean`, `fill_login`, `_fill_login`, `_fill_page` (the mapping to result codes) |
+| `protonpass_tools/secret_run.py` | `parse_request` with `_plain`, `_timeout` and `_size_ok` (the arguments of `run_with_secret`: a non-empty argv, the variable name, the directory and the time limit, all checked before any secret is read), `Capture` (`__init__`, `feed`, `finish`, `_keep`, `text`: every exact occurrence of the value becomes `[masked]` first and the output is cut to the limit after that, across the reads of the pipe), `conclude` (how the command ended -> `ok`, `spawn_failed` or `unknown` / `timeout`), `run_with_secret` and `_read_operation` (the order: arguments, then the core's read with its `read` selector check, then the command) |
 
-Not in scope: the MCP transport and the tool table (`server.py`; the tests of `search`, `read_login` and `read_note` in `tests/test_server_tools.py` are in the run as tests, not as mutated code), the rest of the CDP client, the page scripts (they are strings, not Python), the process
-runner, the backend adapters. The list is `SCOPE` in `scripts/test_mutation.py`; a later stage adds the functions it writes or changes.
+Not in scope: the MCP transport and the tool table (`server.py`; the tests of `search`, `read_login`, `read_note` and `run_with_secret` in `tests/test_server_tools.py` and `tests/test_run_with_secret.py` are in the run as tests, not as mutated code), the rest of the CDP client, the page scripts (they are strings, not Python), the process
+runner and the process boundary of `run_with_secret` (`protonpass_tools/child.py`: process groups, pipes and time limits give mostly mutants that end by timeout; `process_tests/test_run_with_secret.py` checks them on real processes), the backend adapters. The list is `SCOPE` in `scripts/test_mutation.py`; a later stage adds the functions it writes or changes.
 
 ## Run it
 
