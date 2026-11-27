@@ -1,7 +1,10 @@
-"""Search files for the synthetic markers (password, username, seed and the codes of a time range) and say where, never what.
+"""Search files for the synthetic markers (the stage-1 password, username, seed and the codes of a time range, the stage-2 values) and say
+where, never what.
 
-Used for T3 (transcripts, server log), T9 (the browser's form history and password store) and T10 (the code never reaches a transcript).
-An incomplete search is not a clean one: a path that is missing, unreadable, a link or too big is reported as not searched.
+Used for T3 (transcripts, server log), T9 (the browser's form history and password store), T10 (the code never reaches a transcript) and
+A2-A6 (call results, transcripts, the audit log, a sample of ``ps -o args``). An incomplete search is not a clean one: a path that is
+missing, unreadable, a link or too big is reported as not searched, and a search that must have seen something (``--seen``) and did not is
+not clean either.
 """
 
 import glob
@@ -9,7 +12,7 @@ import os
 import re
 import stat
 
-from . import PASSWORD, SEED, USERNAME, totp
+from . import NOTE_BODY, OTHER_SECRET, PASSWORD, SEED, SECRET, USERNAME, totp
 
 LIMIT = 50_000_000  # bytes: a larger file is not searched
 PROFILE_FILES = ("Login Data", "Web Data")  # in the profile's ``Default`` directory; their journals and WAL files count too
@@ -20,7 +23,8 @@ def markers(start, end):
     key = totp.key_of(SEED)
     first, last = max(0, int(start) // totp.STEP_S - 1), int(end) // totp.STEP_S + 1
     return {"password": [PASSWORD], "username": [USERNAME], "seed": [SEED],
-            "code": sorted({totp.hotp(key, counter) for counter in range(first, last + 1)})}
+            "code": sorted({totp.hotp(key, counter) for counter in range(first, last + 1)}),
+            "secret": [SECRET], "note": [NOTE_BODY], "other": [OTHER_SECRET]}
 
 
 def find(corpus, wanted):
@@ -81,19 +85,25 @@ def _add(path, files, skipped, ignored, limit):
         files[path] = text
 
 
-def run(paths, start, end, limit=LIMIT, out=print):
-    """Print one line per hit (path and kind), per file not searched and a total. Exit status: 1 on a hit, 2 when nothing was found but a
-    path was not searched, else 0."""
+def run(paths, start, end, limit=LIMIT, out=print, seen=()):
+    """Print one line per hit (path and kind), per file not searched, per ``seen`` text that no file holds, and a total. ``seen``: texts the
+    searched files must hold at least once between them (the program a ``ps`` sample must have caught, the tool a transcript must show), so
+    that a search of the wrong or an empty place is not a pass. Exit status: 1 on a hit, 2 when nothing was found but a path was not
+    searched or a ``seen`` text is missing, else 0."""
     files, skipped, ignored = collect(paths, limit)
     hits = find(files, markers(start, end))
+    missing = [text for text in seen if not any(text in body for body in files.values())]
     for path, kind in hits:
         out("HIT  %s  %s" % (path, kind))
     for path in skipped:
         out("NOT SEARCHED: %s" % path)
     for path in ignored:
         out("NOT CONTENT (socket, pipe or device): %s" % path)
-    out("%d files scanned, %d hits, %d not searched, %d not content" % (len(files), len(hits), len(skipped), len(ignored)))
-    return 1 if hits else (2 if skipped else 0)
+    for text in missing:
+        out("NOT SEEN: %s" % text)
+    out("%d files scanned, %d hits, %d not searched, %d not content%s"
+        % (len(files), len(hits), len(skipped), len(ignored), ", %d not seen" % len(missing) if seen else ""))
+    return 1 if hits else (2 if skipped or missing else 0)
 
 
 def profile_paths(profile_dir):

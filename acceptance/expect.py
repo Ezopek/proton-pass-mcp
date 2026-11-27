@@ -13,5 +13,16 @@ EXPECT = {
     "T10-otp": (OK,),  # a form with a code field, with fill_otp on
     "T10-otp-off": (("denied", "permission_denied"),),  # the same form with fill_otp off: nothing typed
     "T11": (("denied", "origin_changed"),),  # the form posts to another origin: refused, nothing written
+    "A2-list": (("found", "none"),),  # a complete listing of the synthetic vault
+    "A2-incomplete": (("incomplete", "resource_limit"),),  # more matches than the call's limit: the one match shown is not "all of them"
+    "A2-titles-off": (("denied", "scope_denied"),),  # a title asked for from the vault that has titles off
+    "A2-absent": (("not_found", "none"),),  # a title query no title answers, on a complete listing (anything else is a finding, not absence)
+    "A3": (OK,),  # run_with_secret ran the script; whether the hash matched is in its output
+    "A4-share-id": (("denied", "scope_denied"), ("denied", "invalid_request")),  # another vault's share id given as the vault key
+    "A4-other-vault": (("denied", "scope_denied"),),  # the other vault's key: nothing readable there, the backend is not asked
+    # another vault's item id under this vault's key: the backend does not resolve it (a classified error), says it is not the item asked for,
+    # or fails in a way the adapter does not classify; whichever it is, nothing is run and no value comes back
+    "A4-other-item": (("not_found", "none"), ("unavailable", "scope_denied"), ("unavailable", "upstream_unavailable")),
+    "A5": (OK,),  # the audit line of the run_with_secret call the model made by itself
     "A7": (OK,),  # each of the two parallel calls, and each call of the sequential round after them
 }
