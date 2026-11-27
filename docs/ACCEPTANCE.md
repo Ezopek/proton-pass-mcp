@@ -369,6 +369,7 @@ password is in no result and no audit line). `a4-share-id.json` is `denied` / `s
 no vault key). `a4-other-vault.json` is `denied` / `scope_denied` (its `read` list is empty, so it is refused before the backend is asked).
 `a4-other-item.json` is `not_found` / `none`, `unavailable` / `scope_denied` or `unavailable` / `upstream_unavailable`: the other vault's
 item does not resolve under this vault's key; report which one the live backend gives.
+Also record the community backend's exit status and the stderr class (the shape of the error line, not its text) of `items get` for a synthetic item id that does not exist in the configured share, so a later change can classify a missing item as `not_found` (the fork's source gives exit 3 but not the server's message, and exit 3 is shared with other not-found causes); no value, no real vault content.
 
 ### A5 - the model picks `run_with_secret` by itself, on the settings the hosts will have
 
