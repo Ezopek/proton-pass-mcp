@@ -106,6 +106,20 @@ class Procedure(unittest.TestCase):
             seen.add(command)
         self.assertGreaterEqual(seen, {"config", "scan", "audit", "probe", "call", "items", "parallel"})
 
+    def test_the_result_files_are_written_where_the_scans_look(self):
+        calls = [line for line in self.text.splitlines() if line.startswith("$CALL ")]
+        self.assertEqual(len(calls), 12)
+        for line in calls:
+            self.assertRegex(line, r"> /path/to/test-state/[a-z0-9-]+\.json$")
+        for name in re.findall(r"(?:ps|a[2-4])-[a-z0-9-]+\.(?:json|txt)", self.text):  # every file a scan names is one a step wrote
+            self.assertIn("/path/to/test-state/" + name, self.text)
+
+    def test_a5_needs_the_script_to_have_succeeded_and_a6_does_not_count_a_prompt_answered_no_as_a_refusal(self):
+        self.assertIn('--seen "used key [masked]"', self.sections["A5"])
+        self.assertIn("ERROR 401", self.sections["A5"])
+        self.assertIn("a person did", self.sections["A6"])
+        self.assertIn("**not** a\npass", self.sections["A6"])
+
     def test_every_call_the_text_shows_is_valid_json_for_a_tool_ask_accepts_and_the_server_would_not_refuse_by_shape(self):
         import server
         from acceptance.cli import VALUE_FREE_TOOLS
