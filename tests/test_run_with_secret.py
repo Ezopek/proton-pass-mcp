@@ -13,7 +13,7 @@ import unittest
 
 import server
 from protonpass_tools.contracts import Limits
-from protonpass_tools.secret_run import Capture, parse_request
+from protonpass_tools.secret_run import Capture, parse_request, run_with_secret
 from tests.support import triple
 from tests.test_server_tools import NOTE, PW, ToolsCase, read_bytes
 
@@ -165,6 +165,12 @@ class Refusals(RunCase):
         room = LIMITS.request_bytes - len(json.dumps(base, ensure_ascii=False, separators=(",", ":")).encode())
         self.assertEqual(self.run_tool(command=["x" * (room + 1)])[0]["outcome"], "ok")
         self.refused(command=["x" * (room + 2)])
+
+    def test_text_that_cannot_be_written_as_utf8_is_refused(self):
+        for command in (["x\ud800"], ["x", "\udfff"]):  # a lone surrogate arrives from a JSON escape
+            self.assertIsNone(parse_request(dict(GOOD, command=command)))
+        self.assertEqual(self.tool("run_with_secret", dict(GOOD, command=["x\ud800"]))[0]["code"], "invalid_request")
+        self.assertEqual(self.child.starts, [])
 
     def test_the_decision_function_takes_only_a_dict(self):
         for arguments in (None, [], "x", 5, [("vault", "work")]):
@@ -370,14 +376,27 @@ class Results(RunCase):
         self.assertNotIn(PW, json.dumps(receipt))
         self.assertEqual(len(self.audit()), 1)
 
-    def test_a_core_that_returns_no_text_value_is_an_upstream_failure_and_starts_nothing(self):
+    def test_a_core_that_returns_no_usable_text_value_is_an_upstream_failure_and_starts_nothing(self):
         class Odd:
+            def __init__(self, value):
+                self.value = value
+
             def call(self, operation, arguments):
-                return {"outcome": "ok", "code": "none", "next_action": "none", "value": 5}
-        from protonpass_tools.secret_run import run_with_secret
-        receipt = run_with_secret(Odd(), GOOD, self.child)
-        self.assertEqual(triple(receipt), ("unavailable", "upstream_unavailable", "contact_operator"))
+                return {"outcome": "ok", "code": "none", "next_action": "none", "value": self.value}
+        for value in (5, None, b"bytes", "\ud800"):
+            with self.subTest(value=value):
+                receipt = run_with_secret(Odd(value), GOOD, self.child)
+                self.assertEqual(triple(receipt), ("unavailable", "upstream_unavailable", "contact_operator"))
         self.assertEqual(self.child.starts, [])
+
+    def test_the_limits_it_is_given_are_the_ones_applied(self):
+        tight = Limits(command_output_bytes=10, command_max_timeout_s=5.0, command_timeout_s=2.0, request_bytes=200)
+        self.child.out = (b"0123456789ABC",)
+        receipt = run_with_secret(self.core, GOOD, self.child, tight)
+        self.assertEqual((receipt["stdout"], receipt["truncated"], self.child.starts[-1]["timeout_s"]), ("0123456789", True, 2.0))
+        for arguments in (dict(GOOD, timeout_s=5.5), dict(GOOD, command=["x" * 300])):
+            self.assertEqual(run_with_secret(self.core, arguments, self.child, tight)["code"], "invalid_request")
+        self.assertEqual(len(self.child.starts), 1)
 
 
 class Audit(RunCase):
@@ -474,6 +493,13 @@ class Masking(unittest.TestCase):
         cap = self.capture(b"abcdef", [b"xxabcde"])
         self.assertEqual((cap.text(), cap.count), ("xxabcde", 0))
         self.assertEqual(self.capture(b"abcdef", [b"xxab", b"cd"]).text(), "xxabcd")
+
+    def test_ending_a_stream_twice_gives_the_held_bytes_once(self):
+        cap = Capture(b"abcdef", 100)
+        cap.feed(b"xxabc")
+        cap.finish()
+        cap.finish()
+        self.assertEqual(cap.text(), "xxabc")
 
     def test_a_one_byte_value_is_replaced_everywhere(self):
         self.assertEqual(self.capture(b"a", [b"banana"]).text(), "b[masked]n[masked]n[masked]")
