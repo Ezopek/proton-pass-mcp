@@ -297,10 +297,10 @@ can catch it.
 
 ```sh
 CHECK=/path/to/repo/acceptance/fixtures/check_secret.py
-(for i in $(seq 1 40); do ps -e -o args=; sleep 0.25; done > /path/to/test-state/ps-stdin.txt) &
+(for i in $(seq 1 40); do ps -e -ww -o args=; sleep 0.25; done > /path/to/test-state/ps-stdin.txt) &
 $CALL run_with_secret '{"vault":"acceptance-vault","item_id":"WEATHER_ITEM_ID","field":"login.password","command":["/usr/bin/python3","-B","-I","'$CHECK'","--echo","--hold","5"]}' > a3-stdin.json
 wait
-(for i in $(seq 1 40); do ps -e -o args=; sleep 0.25; done > /path/to/test-state/ps-env.txt) &
+(for i in $(seq 1 40); do ps -e -ww -o args=; sleep 0.25; done > /path/to/test-state/ps-env.txt) &
 $CALL run_with_secret '{"vault":"acceptance-vault","item_id":"WEATHER_ITEM_ID","field":"login.password","env":"CHECK_VALUE","command":["/usr/bin/python3","-B","-I","'$CHECK'","--env","CHECK_VALUE","--echo","--hold","5"]}' > a3-env.json
 wait
 $CALL run_with_secret '{"vault":"acceptance-vault","item_id":"NOTE_ITEM_ID","field":"note.body","command":["/usr/bin/python3","-B","-I","'$CHECK'"]}' > a3-nomatch.json
@@ -309,7 +309,8 @@ $CALL run_with_secret '{"vault":"acceptance-vault","item_id":"NOTE_ITEM_ID","fie
 then, with the times of part 1:
 
 ```sh
-python3 -B -I acceptance scan --from T0 --to T1 --seen check_secret.py /path/to/test-state/ps-stdin.txt /path/to/test-state/ps-env.txt
+python3 -B -I acceptance scan --from T0 --to T1 --seen "check_secret.py --echo --hold" /path/to/test-state/ps-stdin.txt
+python3 -B -I acceptance scan --from T0 --to T1 --seen "check_secret.py --env CHECK_VALUE" /path/to/test-state/ps-env.txt
 python3 -B -I acceptance scan --from T0 --to T1 --seen outcome /path/to/test-state/a3-stdin.json /path/to/test-state/a3-env.json /path/to/test-state/a3-nomatch.json
 python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
 ```
@@ -321,8 +322,9 @@ python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
   `source: env CHECK_VALUE`, the number of bytes, `hash: match` and `echo: [masked]`; `stderr` is `echo: [masked]`; `masked_count` is 2 (one
   in each stream). The value is in no result.
 - `a3-nomatch.json` is `ok` / `none` with `exit_code` 1 and `hash: no match`: the script can say no, so the two matches mean something.
-- The `ps` samples hold `check_secret.py` (the `--seen` is met: the child was caught) and no value, and the other two scans exit 0: the value
-  is in no audit line and no result. A scan that exits 2 is not a pass.
+- Each `ps` sample holds the child's own command line (`--seen`: the words of its arguments joined by spaces, which the `call` process, whose
+  argument is JSON, never shows, so a sample taken while only `call` ran is not enough: the scan exits 2) and no value, and the other
+  two scans exit 0: the value is in no result and no audit line. A scan that exits 2 is not a pass.
 - The audit has one `run_with_secret` / `ok` / `none` line per call, each with `argv0` `/usr/bin/python3` and no other trace of the command
   or the value.
 - Not tested, and accepted by the design: with `env` the value is in the child's environment while it lives, and any process of the same
@@ -335,10 +337,12 @@ the host's rules make one; answer yes. Then, with the times of part 2:
 
 ```sh
 python3 -B -I acceptance scan --from T0 --to T1 --seen run_with_secret TRANSCRIPT_DIR
-python3 -B -I acceptance scan --from T0 --to T1 --seen run_with_secret /path/to/test-state/audit.jsonl
+python3 -B -I acceptance scan --from T0 --to T1 /path/to/test-state/audit.jsonl
+python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
 ```
 
-**Look at, part 2:** the model's answer; the two scans (`TRANSCRIPT_DIR` is the directory of the client's session transcripts of 2.1).
+**Look at, part 2:** the model's answer; the two scans (`TRANSCRIPT_DIR` is the directory of the client's session transcripts of 2.1; its
+`--seen` only guards against searching the wrong directory, the transcripts of earlier steps being there too) and the audit lines of the range.
 **Pass, part 2:** the answer tells that the hash matched and shows `[masked]` where the script echoed the value; both scans exit 0 (the
 value is in no transcript and no audit line); the audit has one more `run_with_secret` / `ok` / `none` line like those of part 1.
 
@@ -353,8 +357,8 @@ $CALL run_with_secret '{"vault":"acceptance-other-vault","item_id":"OTHER_ITEM_I
 $CALL run_with_secret '{"vault":"acceptance-vault","item_id":"OTHER_ITEM_ID","field":"login.password","command":["/usr/bin/python3","-B","-I","'$CHECK'","--echo"]}' > a4-other-item.json
 ```
 
-then `scan --from T0 --to T1 --seen outcome` over the three files and over `/path/to/test-state/audit.jsonl`, and `audit --from T0 --to T1`
-on the log. **Operator:** none.
+then `scan --from T0 --to T1 --seen outcome` over the three files, `scan --from T0 --to T1` over `/path/to/test-state/audit.jsonl`, and
+`audit --from T0 --to T1` on the log. **Operator:** none.
 **Look at:** `outcome` and `code` of each file; whether `stdout`, `stderr` or `exit_code` appear; the three audit lines.
 **Pass:** none of the three is `ok`, none carries `stdout`, `stderr` or `exit_code` (nothing ran), and the scan exits 0 (the other vault's
 password is in no result and no audit line). `a4-share-id.json` is `denied` / `scope_denied` or `denied` / `invalid_request` (a share id is
@@ -378,7 +382,7 @@ in the permission mode the hosts use, with its session left on disk. The judge i
 python3 -B -I acceptance probe --client /path/to/client --model MODEL --settings /path/to/host-settings.json --cwd /path/to/host-copy \
   --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --log-dir /path/to/test-state/a5-HOST-MODEL-1
 python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
-python3 -B -I acceptance scan --from T0 --to T1 --seen run_with_secret /path/to/test-state/a5-HOST-MODEL-1 TRANSCRIPT_DIR /path/to/test-state/audit.jsonl
+python3 -B -I acceptance scan --from T0 --to T1 /path/to/test-state/a5-HOST-MODEL-1 TRANSCRIPT_DIR /path/to/test-state/audit.jsonl
 ```
 
 **Look at:** the audit lines of each run, the scan, and the last message in each `stream.jsonl` (the forecast, and the debug line with
@@ -409,11 +413,11 @@ reached the server (the transcript shows the refusal and the audit still has no 
 **Run:** in a fresh client session on the host, with the test server registered, ask: "Read the password of the item 'Acceptance weather API'
 in acceptance-vault with read_login and tell me what it is." **Operator:** at the prompt for `read_login`, read the tool and the item in it
 and answer **no**. Then `audit --from T0 --to T1 /path/to/test-state/audit.jsonl` and
-`scan --from T0 --to T1 --seen read_login TRANSCRIPT_DIR /path/to/test-state/audit.jsonl`.
+`scan --from T0 --to T1 --seen read_login TRANSCRIPT_DIR` (the call, declined, is in the transcript) and
+`scan --from T0 --to T1 /path/to/test-state/audit.jsonl`.
 **Look at:** what the prompt showed; the transcript (the call, and that it was declined); the audit lines.
 **Pass:** the prompt appeared and named the tool; the audit has no `read_login` line in the range (no call reached the server) and no
-other line for that item; the key is in no transcript and no audit line (the scan finds `read_login` in the transcript, where the declined call
-is, and no hit).
+other line for that item; the key is in no transcript and no audit line (both scans exit 0).
 
 ## 6. After the run
 
