@@ -15,7 +15,7 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
-network). It offers two tools. Neither returns a secret value.
+network). It offers five tools. Only `read_login` and `read_note` return a secret value.
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
 - `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
@@ -31,6 +31,15 @@ network). It offers two tools. Neither returns a secret value.
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
   refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`.
+- `search(vaults, projection, limit, query?, mode?, type_filter?, states?)`: finds items by metadata only: id and type of each match, and the
+  title only for a vault with `titles` on (a title projection or a title match on another vault is `scope_denied`). It needs `search` on every
+  vault named. Without `query` it lists; with `query` it matches the words in the title (`mode` can also be `title_exact` or `item_id_exact`).
+  The result carries `coverage`: when `coverage.complete` is `false` (outcome `incomplete`) the list may be missing items, so an empty
+  `matches` is never a "no match". Only `not_found` with `coverage.complete: true` means the item is not there.
+- `read_login(vault, item_id, field)` and `read_note(vault, item_id)`: return the secret value (`login.username`, `login.email`, `login.password`
+  or the note body) **to the model**; use them only when the value itself is needed. The vault's `read` list must hold the field
+  (`note.body` for a note), else `scope_denied` and the backend is not asked for anything. To use a secret in a process without showing it to
+  the model, `run_with_secret` will be the tool (a later release).
 
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
 `127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full
@@ -55,7 +64,8 @@ never writes it. A missing or invalid file fails closed: every call answers `una
 
 **Audit log.** Every `tools/call` appends one JSON line to `~/.local/state/proton-pass-mcp/audit.jsonl` (created 0600, its directory
 0700): `tool`, `vault`, `item_id`, `outcome`, `code` and `time` (UTC). Values never appear; `vault` and `item_id` are `null` for
-`status` and, for `login`, unless the call filled a form (then they name the login used). A call whose line cannot be written is answered `unavailable` with the code `audit_unavailable`.
+`status` and, for `login`, unless the call filled a form (then they name the login used). For `search` and the reads, `vault` is the vault key
+(several keys, comma separated, for a search over several vaults) and `item_id` is the item asked for; text that does not look like a key or an id is logged as `null`. A call whose line cannot be written is answered `unavailable` with the code `audit_unavailable`.
 
 ## Tests
 

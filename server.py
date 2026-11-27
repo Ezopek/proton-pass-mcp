@@ -14,6 +14,7 @@ words and opaque ids, never a value. A call whose audit line cannot be written i
 import argparse
 import json
 import os
+import re
 import stat
 import sys
 import time
@@ -23,12 +24,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # isolated mode 
 from protonpass_tools import COMMUNITY_BACKEND_VALUE, build_core  # noqa: E402
 from protonpass_tools.browser_fill import fill_login  # noqa: E402
 from protonpass_tools.cdp import DEFAULT_ENDPOINT, make_open_page, parse_endpoint  # noqa: E402
-from protonpass_tools.core import internal_failure_receipt  # noqa: E402
+from protonpass_tools.contracts import ITEM_TYPES, LOGIN_SELECTORS, STATES  # noqa: E402
+from protonpass_tools.core import DISCOVER_MODES, PROJECTIONS, internal_failure_receipt  # noqa: E402
 
 SERVER_NAME = "proton-pass-mcp"
 SERVER_VERSION = "0.1.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")  # newest first; an unknown client version gets the newest
-INSTRUCTIONS = "Proton Pass access scope. Results carry fixed codes and opaque ids, never secret values."
+INSTRUCTIONS = ("Proton Pass access scope. Results carry fixed codes and opaque ids, never secret values, except read_login and "
+                "read_note, which return the value you ask for.")
 DEFAULT_CONFIG = "~/.config/proton-pass-mcp/config.json"
 DEFAULT_AUDIT_LOG = "~/.local/state/proton-pass-mcp/audit.jsonl"
 MAX_LINE = 1024 * 1024  # bytes of one incoming message
@@ -54,7 +57,45 @@ def _login(server, arguments):
     return result, result.get("vault"), result.get("item_id")
 
 
-# name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id). Later tools are added here.
+_VAULT_KEY = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")  # the shape the configuration gives a vault key
+_OPAQUE_ID = re.compile(r"[A-Za-z0-9_=+/.~-]{1,512}")  # what a Proton item id looks like; anything else is not written to the audit log
+_ANSWERS = frozenset({"ok", "found", "not_found", "ambiguous"})  # search outcomes that answer the question (the rest is a refusal or a failure)
+
+
+def _logged_vaults(value):
+    """The client-chosen vault key(s) of a call, for the audit line: only text shaped like a key, never anything else."""
+    keys = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    keys = [key for key in keys if isinstance(key, str) and _VAULT_KEY.fullmatch(key)]
+    return ",".join(keys) or None
+
+
+def _logged_item_id(value):
+    return value if isinstance(value, str) and _OPAQUE_ID.fullmatch(value) else None
+
+
+def _through_core(operation):
+    """A tool that is one core operation: the core checks the configuration (re-read on every call), the shape and the permissions."""
+    def run(server, arguments):
+        receipt = server.core.call(operation, arguments)
+        return receipt, _logged_vaults(arguments.get("vault", arguments.get("vaults"))), _logged_item_id(arguments.get("item_id"))
+    return run
+
+
+def _search(server, arguments):
+    """``mode`` is optional: no ``query`` lists, a ``query`` is a words-in-the-title match."""
+    if "mode" not in arguments:
+        arguments = dict(arguments, mode="title_contains" if "query" in arguments else "enumerate")
+    return _through_core("discover")(server, arguments)
+
+
+_VALUE_WARNING = ("This returns the secret value to you, into the conversation. Use it only when the value itself is needed (for "
+                  "example to show it to the user, who asked for it); to use a secret in a process, use run_with_secret instead, which "
+                  "keeps the value out of the conversation. ")
+_READ_PROPERTIES = {"vault": {"type": "string", "description": "the vault key from status, not an id"},
+                    "item_id": {"type": "string", "description": "the item id from search"}}
+
+# name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id), optional ``answers``: the outcomes that are
+# no error (default: ok only). Later tools are added here.
 TOOLS = {
     "status": {
         "description": "Show which vaults this server can use and which permissions are on for each, and whether the backend is "
@@ -82,6 +123,45 @@ TOOLS = {
                         "required": ["origin"], "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
         "run": _login,
+    },
+    "search": {
+        "description": "Find items in the vaults this server can use. Returns only metadata: id and type of each match, and the title "
+                       "only for a vault whose titles permission is on; never a secret value. Say where to look with vaults (keys from "
+                       "status). Without query it lists; with query it matches the words in the title (mode title_contains), or set "
+                       "mode to item_id_exact or title_exact. The result carries coverage: when coverage.complete is false the list "
+                       "may be missing items, so an empty matches list does not mean there is no such item. Use the id with "
+                       "read_login, read_note or run_with_secret.",
+        "inputSchema": {"type": "object",
+                        "properties": {"vaults": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                                                  "description": "vault keys, as status shows them"},
+                                       "query": {"type": "string", "description": "title words, an exact title or an item id, by mode"},
+                                       "mode": {"type": "string", "enum": list(DISCOVER_MODES),
+                                                "description": "default: enumerate without query, title_contains with query"},
+                                       "type_filter": {"type": "string", "enum": list(ITEM_TYPES)},
+                                       "states": {"type": "array", "items": {"type": "string", "enum": list(STATES)}, "minItems": 1,
+                                                  "description": "default: active only"},
+                                       "projection": {"type": "string", "enum": list(PROJECTIONS),
+                                                      "description": "id_type_title needs the vault's titles permission"},
+                                       "limit": {"type": "integer", "minimum": 1}},
+                        "required": ["vaults", "projection", "limit"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _search,
+        "answers": _ANSWERS,
+    },
+    "read_login": {
+        "description": _VALUE_WARNING + "Reads one field of a saved login: username, email or password. Needs the matching read permission "
+                       "on the vault (see status).",
+        "inputSchema": {"type": "object",
+                        "properties": dict(_READ_PROPERTIES, field={"type": "string", "enum": sorted(LOGIN_SELECTORS)}),
+                        "required": ["vault", "item_id", "field"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _through_core("read.login"),
+    },
+    "read_note": {
+        "description": _VALUE_WARNING + "Reads the body of a saved note. Needs the note.body read permission on the vault (see status).",
+        "inputSchema": {"type": "object", "properties": _READ_PROPERTIES, "required": ["vault", "item_id"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _through_core("read.note"),
     },
 }
 
@@ -150,7 +230,7 @@ class Server:
             receipt, vault, item_id = internal_failure_receipt(name), None, None
         if not self._audit(name, vault, item_id, receipt["outcome"], receipt["code"]):
             receipt = _audit_failure_receipt(name)
-        return {"content": [{"type": "text", "text": json.dumps(receipt, sort_keys=True)}], "isError": receipt["outcome"] != "ok"}
+        return {"content": [{"type": "text", "text": json.dumps(receipt, sort_keys=True)}], "isError": receipt["outcome"] not in tool.get("answers", ("ok",))}
 
     def handle(self, line):
         """One incoming message (bytes) -> the reply as a dict, or None when none is due."""
