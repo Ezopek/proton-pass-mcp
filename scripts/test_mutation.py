@@ -37,8 +37,9 @@ REQUIREMENTS = os.path.join(REPO, "scripts", "mutation-requirements.txt")
 # the mapping of how the command ended to the result code. The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
 SCOPE = (
     ("protonpass_tools.browser_fill", None, ("_result", "_parse", "_gate", "_inspect", "_write", "_clean", "fill_login", "_fill_login", "_fill_page")),
-    ("protonpass_tools.core", None, ("url_origin", "_origins")),
-    ("protonpass_tools.core", "Core", ("_fill", "_fill_item", "_allows", "_check_scope", "_precheck")),
+    ("protonpass_tools.core", None, ("url_origin", "_origins", "_read_title", "_parse_read", "_parse_read_note")),
+    ("protonpass_tools.core", "Core", ("call", "_run", "_fill", "_fill_item", "_allows", "_check_scope", "_precheck", "_read", "_check_title",
+                                       "_require_title")),
     ("protonpass_tools.cdp", None, ("_open",)),
     ("protonpass_tools.secret_run", None, ("_plain", "_timeout", "_size_ok", "parse_request", "conclude", "run_with_secret", "_read_operation")),
     ("protonpass_tools.secret_run", "Capture", ("__init__", "feed", "finish", "_keep", "text")),
