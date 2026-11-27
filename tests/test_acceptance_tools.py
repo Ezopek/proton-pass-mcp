@@ -1,5 +1,7 @@
 """The acceptance tooling that needs no socket and no process: marker search, profile files, configuration, items and state. Synthetic data only."""
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -7,8 +9,10 @@ import tempfile
 import unittest
 import unittest.mock
 
-from acceptance import CODE_PORT, OTHER_PORT, PASSWORD, PORT, SEED, USERNAME, VAULT, origin, scan, totp
-from acceptance.cli import build_config, site_state, synthetic_items
+from acceptance import (CODE_PORT, NOTE_BODY, OTHER_PORT, OTHER_SECRET, OTHER_VAULT, PASSWORD, PORT, SECRET, SECRET_SHA256, SEED, USERNAME,
+                        VAULT, WEATHER_TITLE, audit, origin, probe, scan, totp)
+from acceptance import cli as acceptance_cli
+from acceptance.cli import build_config, site_state, stage2_items, synthetic_items
 from protonpass_tools.core import load_config
 from tests.support import guards
 
@@ -138,14 +142,34 @@ class Configuration(unittest.TestCase):
         vault = config["vaults"][VAULT]
         self.assertEqual((vault["fill"], vault["fill_otp"], vault["titles"], vault["search"], vault["read"]), (True, True, True, False, []))
 
+    def test_the_stage_2_configuration_adds_search_the_read_selectors_and_a_second_vault_that_has_no_titles_and_reads_nothing(self):
+        config = build_config("/opt/example/bin/proton-cli", "/opt/example/acceptance-session", "v1", "s1", other=("v2", "s2"))
+        self.assertEqual(list(config["vaults"]), [VAULT, OTHER_VAULT])
+        self.assertEqual(OTHER_VAULT, "acceptance-other-vault")
+        first, second = config["vaults"][VAULT], config["vaults"][OTHER_VAULT]
+        self.assertEqual((first["search"], first["titles"], first["read"], first["fill"], first["fill_otp"]),
+                         (True, True, ["login.password", "login.username", "note.body"], True, True))
+        self.assertEqual((second["vault_id"], second["share_id"], second["search"], second["titles"], second["read"], second["fill"]),
+                         ("v2", "s2", True, False, [], False))
+        self.assertNotEqual((first["vault_id"], first["share_id"]), (second["vault_id"], second["share_id"]))
+
+    def test_the_command_takes_both_ids_of_the_second_vault_or_neither(self):
+        args = ["config", "--executable", "/x", "--session-dir", "/s", "--vault-id", "v", "--share-id", "s"]
+        for extra in (["--other-vault-id", "v2"], ["--other-share-id", "s2"]):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(acceptance_cli.main(args + extra), 2)
+
     def test_the_example_file_is_what_the_command_prints_for_its_placeholders_and_the_core_accepts_it(self):
         with open(EXAMPLE, encoding="utf-8") as handle:
             example = json.load(handle)
         self.assertEqual(example, build_config("/opt/example/bin/proton-cli", "/opt/example/acceptance-session", "example-vault-id",
-                                               "example-share-id"))
+                                               "example-share-id", other=("example-other-vault-id", "example-other-share-id")))
         snapshot = load_config(EXAMPLE)
-        self.assertEqual(list(snapshot.vaults), [VAULT])
+        self.assertEqual(list(snapshot.vaults), [VAULT, OTHER_VAULT])
         self.assertTrue(snapshot.vaults[VAULT].fill and snapshot.vaults[VAULT].fill_otp)
+        self.assertEqual(set(snapshot.vaults[VAULT].read), {"login.password", "login.username", "note.body"})
+        self.assertEqual((snapshot.vaults[OTHER_VAULT].read, snapshot.vaults[OTHER_VAULT].titles, snapshot.vaults[OTHER_VAULT].search),
+                         ((), False, True))
 
 
 class Items(unittest.TestCase):
@@ -157,6 +181,18 @@ class Items(unittest.TestCase):
         self.assertEqual([i["title"] for i in items if "temporary" in i], ["Acceptance login A duplicate"])
         self.assertEqual({(i["username"], i["password"]) for i in items}, {(USERNAME, PASSWORD)})
         self.assertEqual(len({i["title"] for i in items}), 4)
+
+    def test_stage_2_adds_a_weather_login_a_note_and_one_login_in_the_second_vault_with_values_of_their_own(self):
+        items = stage2_items()
+        self.assertEqual([(i["vault"], i["type"], i["title"]) for i in items],
+                         [(VAULT, "login", WEATHER_TITLE), (VAULT, "note", "Acceptance note"), (OTHER_VAULT, "login", "Acceptance other-vault login")])
+        self.assertEqual(items[0]["password"], SECRET)
+        self.assertEqual(items[1]["body"], NOTE_BODY)
+        self.assertEqual(items[2]["password"], OTHER_SECRET)
+        self.assertEqual(len({SECRET, NOTE_BODY, OTHER_SECRET, PASSWORD}), 4)
+        stage1 = {i["title"] for i in synthetic_items()}
+        self.assertFalse(stage1 & {i["title"] for i in items})
+        self.assertTrue(all(WEATHER_TITLE.lower().split()[-2] not in t.lower() for t in stage1))  # a query for "weather" finds the one item
 
 
 class State(unittest.TestCase):
@@ -175,4 +211,175 @@ class State(unittest.TestCase):
         self.assertEqual(state["typed"], [{"variant": "plain", "port": PORT, "field": "password", "longest": 12}])
 
     def test_an_untouched_site_shows_nothing(self):
-        self.assertEqual(site_state([], []), {"logins": [], "authenticated": 0, "sink_posts": 0, "typed": []})
+        self.assertEqual(site_state([], []), {"logins": [], "authenticated": 0, "sink_posts": 0, "collect_arrivals": 0, "collect_with_key": 0,
+                                              "typed": []})
+
+    def test_the_arrivals_at_the_collect_address_and_those_that_carried_the_key_are_counted(self):
+        arrival = {"variant": "post", "step": "arrival", "port": OTHER_PORT, "username_ok": False, "code_ok": None, "authenticated": False}
+        state = site_state([dict(arrival, password_ok=True), dict(arrival, password_ok=False)], [])
+        self.assertEqual((state["collect_arrivals"], state["collect_with_key"], state["authenticated"]), (2, 1, 0))
+
+
+class StageTwoMarkers(Workdir):
+    def test_the_values_of_stage_2_are_markers_and_the_hash_in_the_fixtures_is_not(self):
+        wanted = scan.markers(T0, T1)
+        self.assertEqual((wanted["secret"], wanted["note"], wanted["other"]), ([SECRET], [NOTE_BODY], [OTHER_SECRET]))
+        self.assertEqual(scan.find({"a": "k=" + SECRET, "b": "n=" + NOTE_BODY, "c": OTHER_SECRET, "d": SECRET_SHA256}, wanted),
+                         [("a", "secret"), ("b", "note"), ("c", "other")])
+
+    def test_a_hit_in_a_ps_sample_or_a_result_says_where_and_never_what(self):
+        path = self.write("ps.txt", "/usr/bin/python3 -B -I check_secret.py\nsomething --key " + SECRET + "\n")
+        lines = []
+        self.assertEqual(scan.run([path], T0, T1, out=lines.append), 1)
+        self.assertEqual(lines[0], "HIT  %s  secret" % path)
+        self.assertNotIn(SECRET, "\n".join(lines))
+
+    def test_a_search_that_must_have_seen_a_text_and_did_not_is_not_clean_but_a_hit_still_wins(self):
+        path = self.write("ps.txt", "/usr/bin/python3 -B -I other.py\n")
+        lines = []
+        self.assertEqual(scan.run([path], T0, T1, out=lines.append, seen=["check_secret.py"]), 2)
+        self.assertIn("NOT SEEN: check_secret.py", lines)
+        self.assertEqual(lines[-1], "1 files scanned, 0 hits, 0 not searched, 0 not content, 1 not seen")
+        self.assertEqual(scan.run([path], T0, T1, out=lambda line: None, seen=["other.py"]), 0)  # seen in any one file
+        hit = self.write("hit.txt", SECRET)
+        self.assertEqual(scan.run([path, hit], T0, T1, out=lambda line: None, seen=["check_secret.py"]), 1)
+
+    def test_the_scan_command_takes_seen_more_than_once(self):
+        args = acceptance_cli._build().parse_args(["scan", "--from", "1", "--to", "2", "--seen", "a", "--seen", "b", "/x"])
+        self.assertEqual(args.seen, ["a", "b"])
+
+
+class AuditLog(unittest.TestCase):
+    LOG = "\n".join(json.dumps(line) for line in (
+        {"tool": "search", "vault": "acceptance-vault", "item_id": None, "outcome": "found", "code": "none", "time": "2023-11-14T22:13:20Z"},
+        {"tool": "run_with_secret", "vault": "acceptance-vault", "item_id": "I-1", "outcome": "ok", "code": "none", "argv0": "/usr/bin/python3",
+         "time": "2023-11-14T22:13:25Z"},
+        {"tool": "run_with_secret", "vault": "acceptance-other-vault", "item_id": "I-2", "outcome": "denied", "code": "scope_denied",
+         "argv0": "curl", "time": "2023-11-14T22:14:00Z"},
+        {"tool": "read_login", "vault": None, "item_id": None, "outcome": "ok", "code": "none", "time": "2023-11-14T23:00:00Z"})) + "\n"
+    START = 1_700_000_000  # 2023-11-14T22:13:20Z
+
+    def test_the_lines_of_the_range_come_back_with_their_counts_and_the_program_of_a_run(self):
+        result = audit.summarize(self.LOG, self.START, self.START + 60)
+        self.assertEqual(result["counts"], {"run_with_secret denied scope_denied": 1, "run_with_secret ok none": 1, "search found none": 1})
+        self.assertEqual([line["argv0"] for line in result["lines"] if "argv0" in line], ["/usr/bin/python3", "curl"])
+        self.assertEqual(result["unreadable"], 0)
+
+    def test_both_ends_are_included_and_the_start_is_rounded_down(self):
+        self.assertEqual(len(audit.summarize(self.LOG, self.START + 0.9, self.START + 5)["lines"]), 2)
+        self.assertEqual(len(audit.summarize(self.LOG, self.START + 5.5, self.START + 5.5)["lines"]), 1)  # the line of second +5
+        self.assertEqual(len(audit.summarize(self.LOG, self.START + 6, self.START + 7)["lines"]), 0)
+        self.assertEqual(len(audit.summarize(self.LOG, self.START + 6, self.START + 5)["lines"]), 0)
+
+    def test_a_line_that_cannot_be_read_is_counted_and_never_skipped_quietly(self):
+        result = audit.summarize(self.LOG + "not json\n" + json.dumps({"tool": "search"}) + "\n[1]\n\n", 0, 2 * self.START)
+        self.assertEqual(result["unreadable"], 3)
+        self.assertEqual(len(result["lines"]), 4)
+
+
+class Commands(Workdir):
+    def test_audit_prints_json_and_a_log_that_cannot_be_read_exits_2(self):
+        path = self.write("audit.jsonl", AuditLog.LOG)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(acceptance_cli.main(["audit", "--from", str(AuditLog.START), "--to", str(AuditLog.START + 60), path]), 0)
+        self.assertEqual(json.loads(out.getvalue())["counts"]["search found none"], 1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(acceptance_cli.main(["audit", "--from", "0", "--to", "1", os.path.join(self.tmp, "missing")]), 2)
+            self.assertEqual(acceptance_cli.main(["audit", "--from", "0", "--to", "1", self.tmp]), 2)
+
+    def test_call_starts_one_session_initialises_it_calls_the_tool_and_closes_it(self):
+        made, calls = [], []
+
+        class Session:
+            def __init__(self, config, audit_log, cdp_endpoint, home):
+                made.append((config, audit_log, cdp_endpoint, home))
+
+            def initialize(self):
+                calls.append("initialize")
+
+            def call(self, tool, arguments):
+                calls.append((tool, arguments))
+                return {"outcome": "ok"}
+
+            def close(self):
+                calls.append("close")
+
+        config, work = os.path.join(self.tmp, "c.json"), os.path.join(self.tmp, "w")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = acceptance_cli.main(["call", "--config", config, "--work-dir", work, "--audit-log", os.path.join(self.tmp, "a"),
+                                          "search", '{"vaults": ["v"]}'], hooks={"session_factory": Session})
+        self.assertEqual((status, json.loads(out.getvalue())), (0, {"outcome": "ok"}))
+        self.assertEqual(calls, ["initialize", ("search", {"vaults": ["v"]}), "close"])
+        self.assertEqual(made, [(config, os.path.join(self.tmp, "a"), "127.0.0.1:9222", work)])
+        self.assertEqual(stat_mode(work), 0o700)
+
+    def test_call_refuses_the_tools_that_return_a_value_a_login_and_arguments_that_are_not_one_object_before_starting_anything(self):
+        def never(*args):
+            raise AssertionError("a server was started")
+
+        base = ["call", "--config", "/c", "--work-dir", os.path.join(self.tmp, "w"), "--audit-log", "/a"]
+        for tool in ("read_login", "read_note", "login", "nothing"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+                acceptance_cli.main(base + [tool], hooks={"session_factory": never})
+            self.assertEqual(stopped.exception.code, 2)
+        for arguments in ("[1]", "x", "5", "null"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(acceptance_cli.main(base + ["status", arguments], hooks={"session_factory": never}), 2)
+        self.assertEqual(acceptance_cli.VALUE_FREE_TOOLS, ("status", "search", "run_with_secret"))
+
+    def test_call_closes_the_session_when_the_call_fails(self):
+        closed = []
+
+        class Broken:
+            def __init__(self, *args):
+                pass
+
+            def initialize(self):
+                raise ConnectionError("gone")
+
+            def close(self):
+                closed.append(True)
+
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ConnectionError):
+            acceptance_cli.main(["call", "--config", "/c", "--work-dir", os.path.join(self.tmp, "w"), "--audit-log", "/a", "status"],
+                                hooks={"session_factory": Broken})
+        self.assertEqual(closed, [True])
+
+    def test_probe_runs_the_client_once_with_the_argv_of_the_procedure_and_says_only_where_the_files_are(self):
+        seen = []
+
+        def runner(argv, cwd, log_dir, mcp, timeout):
+            seen.append((argv, cwd, log_dir, mcp, timeout))
+            return 0
+
+        out = io.StringIO()
+        args = ["probe", "--client", "/syn/client", "--model", "model-x", "--settings", "/syn/settings.json", "--cwd", "/syn/work",
+                "--config", "/syn/config.json", "--audit-log", "/syn/audit.jsonl", "--log-dir", "/syn/logs"]
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(acceptance_cli.main(args, hooks={"runner": runner}), 0)
+        argv, cwd, log_dir, mcp, timeout = seen[0]
+        self.assertEqual(argv, probe.client_argv("/syn/client", "model-x", "/syn/settings.json", "/syn/logs/mcp.json"))
+        self.assertEqual((cwd, log_dir, timeout), ("/syn/work", "/syn/logs", probe.TIMEOUT_S))
+        self.assertEqual(out.getvalue(), "client exit status 0; files in /syn/logs\n")
+        server_args = mcp["mcpServers"]["protonpass"]["args"]
+        self.assertEqual(server_args[-4:], ["--config", "/syn/config.json", "--audit-log", "/syn/audit.jsonl"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(acceptance_cli.main(args, hooks={"runner": lambda *a: 124}), 1)
+
+    def test_the_task_names_the_item_the_script_and_asks_for_no_tool(self):
+        self.assertIn(WEATHER_TITLE, probe.PROMPT)
+        self.assertIn("./weather.sh", probe.PROMPT)
+        for word in ("run_with_secret", "read_login", "search", "protonpass"):
+            self.assertNotIn(word, probe.PROMPT)  # the model picks the tool on its own
+        argv = probe.client_argv("/c", "m", "/s", "/m.json")
+        self.assertEqual((argv[-1], argv[argv.index("--permission-mode") + 1]), (probe.PROMPT, "auto"))
+        self.assertNotIn("--no-session-persistence", argv)  # the transcript stays on disk: it is one of the places scan searches
+        self.assertIn("--strict-mcp-config", argv)
+
+
+def stat_mode(path):
+    import stat
+
+    return stat.S_IMODE(os.stat(path).st_mode)

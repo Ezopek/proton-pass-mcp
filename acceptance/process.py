@@ -68,3 +68,19 @@ def site_reset(port):
     request = urllib.request.Request("http://%s:%d/__reset" % (HOST, port), data=b"", method="POST")
     with urllib.request.urlopen(request, timeout=10):  # noqa: S310
         pass
+
+
+def run_probe(argv, cwd, log_dir, mcp, timeout=None):
+    """A5: run the client once in ``cwd``; its stream, errors, exit status and the MCP configuration go to the new directory ``log_dir``.
+    Returns the exit status (124 when the time was up). The client's environment is this process's own: it needs its own sign-in."""
+    os.makedirs(log_dir, mode=0o700)
+    with open(os.path.join(log_dir, "mcp.json"), "w", encoding="utf-8") as handle:
+        json.dump(mcp, handle)
+    with open(os.path.join(log_dir, "stream.jsonl"), "wb") as out, open(os.path.join(log_dir, "stderr.txt"), "wb") as err:
+        try:
+            status = subprocess.run(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=timeout, check=False).returncode
+        except subprocess.TimeoutExpired:
+            status = 124
+    with open(os.path.join(log_dir, "exit.txt"), "w", encoding="utf-8") as handle:
+        handle.write("exit=%d\n" % status)
+    return status

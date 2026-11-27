@@ -9,8 +9,9 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
   library and itself.
 - `server.py` - the stdio MCP server over the core (see Server below); `examples/` - the example configuration.
 - `tests/` and `process_tests/` - offline suites over fake CLIs and synthetic data. `docs/COMMUNITY-BACKEND.md` records the adopted backend.
-- `acceptance/` - the synthetic login site on loopback and the scripted parts of the acceptance procedure in `docs/ACCEPTANCE.md`, which is run
-  by hand against a dedicated test account (`examples/config.acceptance.example.json` is its configuration). The offline suites test the tooling only.
+- `acceptance/` - the synthetic login site on loopback, the synthetic fixtures (`acceptance/fixtures/`) and the scripted parts of the acceptance
+  procedure in `docs/ACCEPTANCE.md` (stage 1: `login`; stage 2: `search`, `run_with_secret` and the reads), which is run by hand against a
+  dedicated test account (`examples/config.acceptance.example.json` is its configuration). The offline suites test the tooling only.
 
 ## Server
 

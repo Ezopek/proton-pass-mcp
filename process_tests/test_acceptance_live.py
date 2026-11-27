@@ -11,6 +11,7 @@ import signal
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -133,10 +134,25 @@ class Commands(unittest.TestCase):
         self.assertEqual(cli("--help", home=self.tmp).returncode, 0)
         items = json.loads(cli("items", home=self.tmp).stdout)
         self.assertEqual(len(items), 4)
+        self.assertEqual(len(json.loads(cli("items", "--stage", "2", home=self.tmp).stdout)), 3)
         printed = cli("config", "--executable", "/opt/example/bin/proton-cli", "--session-dir", "/opt/example/acceptance-session",
-                      "--vault-id", "example-vault-id", "--share-id", "example-share-id", home=self.tmp)
+                      "--vault-id", "example-vault-id", "--share-id", "example-share-id", "--other-vault-id", "example-other-vault-id",
+                      "--other-share-id", "example-other-share-id", home=self.tmp)
         with open(EXAMPLE, encoding="utf-8") as handle:
             self.assertEqual(json.loads(printed.stdout), json.load(handle))
+
+    def test_call_runs_a_value_free_tool_in_a_fresh_server_process_and_refuses_a_tool_that_returns_a_value(self):
+        work, audit = os.path.join(self.tmp, "work"), os.path.join(self.tmp, "state", "audit.jsonl")
+        answer = cli("call", "--config", EXAMPLE, "--work-dir", work, "--audit-log", audit, "status", home=self.tmp)
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        self.assertEqual(json.loads(answer.stdout)["outcome"], "ok")
+        refused = cli("call", "--config", EXAMPLE, "--work-dir", work, "--audit-log", audit, "read_login", "{}", home=self.tmp)
+        self.assertEqual(refused.returncode, 2)
+        bad = cli("call", "--config", EXAMPLE, "--work-dir", work, "--audit-log", audit, "status", "[1]", home=self.tmp)
+        self.assertEqual(bad.returncode, 2)
+        stamp = str(int(time.time()))
+        listed = json.loads(cli("audit", "--from", "0", "--to", str(int(stamp) + 60), audit, home=self.tmp).stdout)
+        self.assertEqual(listed["counts"], {"status ok none": 1})
 
     def test_scan_exits_1_on_a_hit_and_0_on_a_clean_tree(self):
         clean = os.path.join(self.tmp, "clean")
@@ -158,7 +174,7 @@ class SpawnedSessions(unittest.TestCase):
         self.addCleanup(session.close)
         session.initialize()
         receipt = session.call("status", {})
-        self.assertEqual((receipt["outcome"], list(receipt["scope"])), ("ok", ["acceptance-vault"]))
+        self.assertEqual((receipt["outcome"], sorted(receipt["scope"])), ("ok", ["acceptance-other-vault", "acceptance-vault"]))
         self.assertTrue(receipt["scope"]["acceptance-vault"]["operations"])
 
     def test_the_login_of_a_spawned_server_with_no_browser_is_browser_required_and_the_session_survives_it(self):

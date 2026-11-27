@@ -9,11 +9,24 @@
     "acceptance-vault": {
       "vault_id": "example-vault-id",
       "share_id": "example-share-id",
-      "search": false,
+      "search": true,
       "titles": true,
-      "read": [],
+      "read": [
+        "login.password",
+        "login.username",
+        "note.body"
+      ],
       "fill": true,
       "fill_otp": true
+    },
+    "acceptance-other-vault": {
+      "vault_id": "example-other-vault-id",
+      "share_id": "example-other-share-id",
+      "search": true,
+      "titles": false,
+      "read": [],
+      "fill": false,
+      "fill_otp": false
     }
   }
 }
