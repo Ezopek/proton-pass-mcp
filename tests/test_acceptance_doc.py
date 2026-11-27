@@ -83,8 +83,12 @@ class Procedure(unittest.TestCase):
     def test_the_stage_2_steps_name_what_they_judge_by_and_the_limits_that_remain(self):
         self.assertIn("matches_over_limit", self.sections["A2"])
         self.assertIn("cannot be provoked live", self.sections["A2"])
-        for word in ("--echo", "--hold", "--seen", "ps -e -o args=", "/proc/PID/environ", "masked_count"):
+        for word in ("--echo", "--hold", "--seen", "ps -e -ww -o args=", "/proc/PID/environ", "masked_count"):
             self.assertIn(word, self.sections["A3"], word)
+        # each ps sample is judged by the words of the child's own arguments, which the calling process (JSON in its argument) does not show
+        self.assertIn('--seen "check_secret.py --echo --hold" /path/to/test-state/ps-stdin.txt', self.sections["A3"])
+        self.assertIn('--seen "check_secret.py --env CHECK_VALUE" /path/to/test-state/ps-env.txt', self.sections["A3"])
+        self.assertNotIn("ps -e -o", self.text)
         self.assertIn("collect_arrivals", self.sections["A6"])
         self.assertIn("collect_with_key", self.sections["A6"])
         self.assertIn("**no**", self.sections["R1"])
@@ -96,7 +100,7 @@ class Procedure(unittest.TestCase):
         commands = cli._build()._subparsers._group_actions[0].choices
         seen = set()
         for command, line in re.findall(r"python3 -B -I acceptance ([a-z-]+)((?: .*?)?(?:\\\n.*?)*)$", self.text, re.M):
-            options = set(re.findall(r"(--[a-z0-9-]+)", line))
+            options = set(re.findall(r"(--[a-z0-9-]+)", re.sub(r'"[^"]*"', "", line)))  # not the words inside a quoted value
             known = {o for a in commands[command]._actions for o in a.option_strings}
             self.assertLessEqual(options, known, command)
             seen.add(command)

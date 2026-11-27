@@ -244,6 +244,16 @@ class StageTwoMarkers(Workdir):
         hit = self.write("hit.txt", SECRET)
         self.assertEqual(scan.run([path, hit], T0, T1, out=lambda line: None, seen=["check_secret.py"]), 1)
 
+    def test_a_sample_that_holds_only_the_parent_of_the_child_is_not_a_sample_of_the_child(self):
+        # the process that makes the call carries the child's command in its own JSON argument, with no space between the words
+        parent = '/usr/bin/python3 -B -I acceptance call run_with_secret {"command":["/usr/bin/python3","-B","-I","/r/check_secret.py","--echo","--hold","5"]}\n'
+        child = "/usr/bin/python3 -B -I /r/check_secret.py --echo --hold 5\n"
+        for token in ("check_secret.py --echo --hold", "check_secret.py --env CHECK_VALUE"):
+            path = self.write("only-parent.txt", parent)
+            self.assertEqual(scan.run([path], T0, T1, out=lambda line: None, seen=[token]), 2, token)
+        self.assertEqual(scan.run([self.write("child.txt", parent + child)], T0, T1, out=lambda line: None,
+                                  seen=["check_secret.py --echo --hold"]), 0)
+
     def test_the_scan_command_takes_seen_more_than_once(self):
         args = acceptance_cli._build().parse_args(["scan", "--from", "1", "--to", "2", "--seen", "a", "--seen", "b", "/x"])
         self.assertEqual(args.seen, ["a", "b"])
