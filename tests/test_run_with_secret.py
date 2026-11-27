@@ -122,12 +122,16 @@ class Refusals(RunCase):
                 self.assertEqual((receipt["outcome"], error), ("ok", False))
                 self.assertEqual(self.child.starts[-1]["env"], {env: PW})
 
-    def test_the_directory_must_be_an_absolute_path(self):
-        for cwd in ("", "relative/dir", ".", "~", 5, ["/"], "\x00/x", None):
+    def test_the_directory_is_a_non_empty_path_without_nul_absolute_or_not(self):
+        for cwd in ("", 5, ["/"], "\x00/x", "a\x00", None):
             with self.subTest(cwd=cwd):
                 self.refused(cwd=cwd)
-        self.assertEqual(self.run_tool(cwd="/")[0]["outcome"], "ok")
-        self.assertEqual(self.child.starts[-1]["cwd"], "/")
+        for cwd in ("/", ".", "relative/dir", "~"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(self.run_tool(cwd=cwd)[0]["outcome"], "ok")
+                self.assertEqual(self.child.starts[-1]["cwd"], cwd)
+        self.run_tool()
+        self.assertIsNone(self.child.starts[-1]["cwd"])  # none given: the server's own directory
 
     def test_the_time_limit_is_a_number_above_zero_up_to_the_maximum(self):
         for timeout_s in (0, -1, -0.001, "5", None, True, False, [5], LIMITS.command_max_timeout_s + 0.001, 10 ** 9, 10 ** 400):
@@ -200,11 +204,11 @@ class Refusals(RunCase):
         self.assertEqual(set(receipt), {"schema", "operation", "outcome", "code", "next_action", "observed_at"})
         self.assertEqual((receipt["operation"], receipt["schema"]), ("run_with_secret", "v1"))
 
-    def test_an_item_of_another_type_or_a_missing_one_ends_with_the_cores_answer_and_starts_nothing(self):
+    def test_an_item_that_cannot_be_resolved_is_not_found_and_starts_nothing(self):
         for overrides in ({"field": "note.body"}, {"item_id": "N-1"}):
             with self.subTest(overrides=overrides):
                 receipt, error = self.run_tool(**overrides)
-                self.assertEqual((receipt["outcome"], receipt["code"], error), ("unavailable", "field_missing", True))
+                self.assertEqual((triple(receipt), error), (("not_found", "none", "correct_request"), True))
                 self.assertEqual((set(receipt), self.child.starts), ({"schema", "operation", "outcome", "code", "next_action",
                                                                       "observed_at"}, []))
 

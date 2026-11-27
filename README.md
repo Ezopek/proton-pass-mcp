@@ -53,8 +53,9 @@ network). It offers six tools. Only `read_login` and `read_note` return a secret
   straddles the limit or two reads cannot get past the mask. **Masking hides only the exact value**: a command that prints it transformed
   (encoded, reversed, split) or stores it (a log, a file) defeats it, so a command must never print, transform or store a secret. A command
   that ran is `ok` whatever its exit code; one that could not be started is `failed` / `spawn_failed`. Refusals are the core's: `scope_denied`,
-  `invalid_request` (the arguments are checked, and the empty argv and a bad variable name refused, before any secret is read), and what a read
-  of a missing item gives. The audit line holds the tool, vault, item id, `argv[0]`, outcome and code, never a value. The process boundary is
+  `invalid_request` (the arguments are checked, and the empty argv and a bad variable name refused, before any secret is read) and
+  `not_found` (the item does not resolve under that vault, or has no such field); any other failure of the read keeps the core's own outcome
+  and code (for example `unavailable` / `upstream_unavailable`). The audit line holds the tool, vault, item id, `argv[0]`, outcome and code, never a value. The process boundary is
   `protonpass_tools/child.py`; the decision code (arguments, masking, result codes) is `protonpass_tools/secret_run.py`.
 
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
