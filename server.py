@@ -171,7 +171,7 @@ TOOLS = {
                        "if you need one). The value goes to the command's stdin by default, exactly its bytes with no newline added, "
                        "followed by end of input; a program that wants a file can read /dev/stdin. With env set to a variable name "
                        "(capital letters, digits, underscore) the value is in that one environment variable instead and stdin is empty. "
-                       "The rest of the environment is inherited; cwd (an absolute path) and timeout_s are optional (default "
+                       "The rest of the environment is inherited; cwd (a directory) and timeout_s are optional (default "
                        "%d s, at most %d s). field is login.username, login.email, login.password or note.body, and the vault's read "
                        "list must hold it. The result has outcome, code, exit_code, stdout, stderr, masked_count and truncated: every "
                        "exact occurrence of the value in the output is replaced by [masked] (masked_count counts them) and then "
@@ -186,7 +186,7 @@ TOOLS = {
                                                     "description": "program and arguments; the value is never part of it"},
                                            env={"type": "string", "pattern": ENV_NAME.pattern,
                                                 "description": "deliver the value in this variable instead of on stdin"},
-                                           cwd={"type": "string", "description": "absolute directory to run in"},
+                                           cwd={"type": "string", "description": "directory to run in (default: the server's own)"},
                                            timeout_s={"type": "number", "exclusiveMinimum": 0,
                                                       "maximum": _LIMITS.command_max_timeout_s}),
                         "required": ["vault", "item_id", "field", "command"], "additionalProperties": False},

@@ -22,7 +22,7 @@ import re
 import time
 
 from .contracts import SELECTORS, Limits
-from .core import INVALID_REQUEST, OK, UPSTREAM_UNAVAILABLE
+from .core import FIELD_MISSING, INVALID_REQUEST, OK, UPSTREAM_UNAVAILABLE
 
 OPERATION = "run_with_secret"
 MASK = b"[masked]"
@@ -31,6 +31,7 @@ _KEYS = frozenset({"vault", "item_id", "field", "command", "env", "cwd", "timeou
 _REQUIRED = frozenset({"vault", "item_id", "field", "command"})
 NOTE_FIELD = "note.body"
 TIMEOUT = ("unknown", "timeout", "contact_operator")  # the command was started and not seen to finish: its effect is unknown, never retried
+NOT_FOUND = ("not_found", "none", "correct_request")  # the core could not resolve the item (or it has no such field): nothing to deliver
 SPAWN_FAILED = ("failed", "spawn_failed", "correct_request")  # nothing was started (no such program, unusable directory)
 
 
@@ -66,7 +67,7 @@ def parse_request(arguments, limits=Limits()):
     if "env" in arguments and not (_plain(env) and ENV_NAME.fullmatch(env)):
         return None
     cwd = arguments.get("cwd")
-    if "cwd" in arguments and not (_plain(cwd) and cwd.startswith("/")):
+    if "cwd" in arguments and not (_plain(cwd) and cwd):
         return None
     timeout_s = arguments.get("timeout_s", limits.command_timeout_s)
     if not _timeout(timeout_s, limits):
@@ -156,7 +157,8 @@ def run_with_secret(core, arguments, spawn, limits=Limits()):
     read = core.call(operation, dict({"vault": request["vault"], "item_id": request["item_id"]}, **extra))
     value = read.get("value")
     if read.get("outcome") != "ok":
-        return _receipt((read["outcome"], read["code"], read["next_action"]))  # the core's own refusal, without anything else it carries
+        refusal = (read["outcome"], read["code"], read["next_action"])  # the core's own refusal, without anything else it carries
+        return _receipt(NOT_FOUND if refusal == FIELD_MISSING else refusal)
     if type(value) is not str:
         return _receipt(UPSTREAM_UNAVAILABLE)
     try:
