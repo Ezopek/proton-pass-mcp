@@ -1,5 +1,5 @@
 # proton-pass-mcp
-Stdio MCP server for Proton Pass over proton-cli: search, use secrets in processes without exposing them, browser login fill
+Stdio MCP server for Proton Pass over proton-cli: search, use secrets in processes without exposing them, browser login fill, create, update and trash
 
 ## Layout
 
@@ -16,7 +16,7 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
-network). It offers six tools. Only `read_login` and `read_note` return a secret value.
+network). It offers thirteen tools. Only `read_login` and `read_note` return a secret value; the seven management tools (below) change the vault and return receipts only.
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
 - `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
@@ -65,6 +65,32 @@ network). It offers six tools. Only `read_login` and `read_note` return a secret
   `not_found` (the item does not resolve under that vault, or has no such field); any other failure of the read keeps the core's own outcome
   and code (for example `unavailable` / `upstream_unavailable`). The audit line holds the tool, vault, item id, `argv[0]`, outcome and code, never a value. The process boundary is
   `protonpass_tools/child.py`; the decision code (arguments, masking, result codes) is `protonpass_tools/secret_run.py`.
+
+- Management tools: `create_login(vault, title, fields)`, `create_note(vault, title, fields)`, `update_login(vault, item_id, fields)`,
+  `update_note(vault, item_id, fields)`, `trash_item(vault, item_id)`, `trash_list(vault)` and `trash_restore(vault, item_id)`. Each is one core
+  operation (`create.login`, `create.note`, `update.login`, `update.note`, `trash.item`, `trash.list`, `trash.restore`) and takes an optional
+  `reason`. `fields` maps `login.username`, `login.email`, `login.password` (a login) or `note.body` (a note) to text; a create may have empty `fields` (a title
+  alone), an update must name at least one field.
+  - **Permissions** (per vault, in the configuration file, read on every call, **off by default**): `create` for the two creates, `update` for the
+    two updates, `trash` for `trash_item` and `trash_restore`. `trash_list` needs `trash` and `titles` (it shows titles). Each flag is independent: none
+    needs `search`, `read` or another flag. A vault without the permission is refused with `scope_denied` before the backend is started.
+  - **The values you give are seen by the model.** The values in `fields` are tool arguments, so the model sees them: there is no way to give a
+    value the model cannot see (use the Proton Pass app for that). They go to the backend only on its standard input, as `secret-frames` (never in
+    its arguments, its environment or a file), and appear in no result and no audit line. The **title** of a create is the entry's name, not a secret;
+    with the community backend it is the `--name=` argument of the backend process, so other processes of the same user can see it. The title is not
+    written to the audit log.
+  - **An update changes only the fields it names.** One frame per named field is sent and nothing for the others, so they keep their values. The
+    title cannot be changed. (That the real backend then keeps the other fields is not shown offline; it is a live check of its own.)
+  - **The trash is recoverable.** `trash_item` moves one item to the vault's trash and `trash_restore` brings it back; `trash_list` returns `id`,
+    `type` and `title` of each trashed item and `complete` (false: the list may be missing items). Both act on exactly one `SHARE/ITEM`
+    reference: the backend is never given a vault filter, a bare item id with a vault, `--all` or a limit (the backend would trash every
+    item of a vault for a bare id with a vault filter). There is no tool to delete for good, to empty the trash or to create a vault.
+  - **Result.** A receipt: `outcome`, `code`, `next_action` and, for a write, `change` (`made`, `none` or `unknown`), and for a create the new `item_id` and
+    `vault` when the backend named it. Codes: `none` (done), `scope_denied`, `invalid_request` (bad arguments, an empty `fields` of an update),
+    `permission_denied`, `session_unavailable`, `upstream_unavailable` (nothing was started or the backend could not run),
+    `upstream_rejected` (outcome `failed`: the backend refused and nothing changed), `invalid_reason` (a `reason` that is not text), `unknown_operation`, `commit_unknown` (outcome `uncertain_write`: the write may or may not have
+    happened; look with `search` before trying again, nothing is retried), `capability_disabled`, `resource_limit`, `audit_unavailable`.
+    The audit line holds tool, vault, item id (for a create, the new id), outcome and code: never a value or a title.
 
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
 `127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full

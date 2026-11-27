@@ -11,7 +11,10 @@
       "share_id": "example-share-id",
       "search": true,
       "titles": true,
-      "read": ["login.username"]
+      "read": ["login.username"],
+      "create": false,
+      "update": false,
+      "trash": false
     }
   }
 }
