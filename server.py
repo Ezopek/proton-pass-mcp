@@ -110,6 +110,12 @@ _VALUE_WARNING = ("This returns the secret value to you, into the conversation. 
 _LIMITS = Limits()
 _READ_PROPERTIES = {"vault": {"type": "string", "description": "the vault key from status, not an id"},
                     "item_id": {"type": "string", "description": "the item id from search"}}
+_TITLED_READ_PROPERTIES = dict(_READ_PROPERTIES, item_title={
+    "type": "string", "description": "the item's title, copied exactly from a search result for this item_id (a search with "
+                                     "projection id_type_title, which needs the vault's titles permission)"})
+_TITLE_RULE = (" item_title must be the item's exact title (every character, copied from a search result, not retyped); it is compared "
+               "with the real title before the value is read, and a different title is refused with title_mismatch, a title another "
+               "item of the vault also has with title_not_unique. The vault must have the titles permission.")
 
 # name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id[, more audit fields]), optional ``answers``: the
 # outcomes that are no error (default: ok only). Later tools are added here.
@@ -195,16 +201,17 @@ TOOLS = {
     },
     "read_login": {
         "description": _VALUE_WARNING + "Reads one field of a saved login: username, email or password. Needs the matching read permission "
-                       "on the vault (see status).",
+                       "on the vault (see status)." + _TITLE_RULE,
         "inputSchema": {"type": "object",
-                        "properties": dict(_READ_PROPERTIES, field={"type": "string", "enum": sorted(LOGIN_SELECTORS)}),
-                        "required": ["vault", "item_id", "field"], "additionalProperties": False},
+                        "properties": dict(_TITLED_READ_PROPERTIES, field={"type": "string", "enum": sorted(LOGIN_SELECTORS)}),
+                        "required": ["vault", "item_id", "item_title", "field"], "additionalProperties": False},
         "annotations": {"readOnlyHint": True},
         "run": _through_core("read.login"),
     },
     "read_note": {
-        "description": _VALUE_WARNING + "Reads the body of a saved note. Needs the note.body read permission on the vault (see status).",
-        "inputSchema": {"type": "object", "properties": _READ_PROPERTIES, "required": ["vault", "item_id"], "additionalProperties": False},
+        "description": _VALUE_WARNING + "Reads the body of a saved note. Needs the note.body read permission on the vault (see status)." + _TITLE_RULE,
+        "inputSchema": {"type": "object", "properties": _TITLED_READ_PROPERTIES, "required": ["vault", "item_id", "item_title"],
+                        "additionalProperties": False},
         "annotations": {"readOnlyHint": True},
         "run": _through_core("read.note"),
     },

@@ -115,9 +115,9 @@ class A4(Stage2):
 
 class Reads(Stage2):
     def test_the_read_selectors_of_the_test_vault_allow_the_reads_and_the_other_vault_refuses_them(self):
-        receipt, _ = self.tool("read_login", {"vault": VAULT, "item_id": "L-1", "field": "login.password"})
+        receipt, _ = self.tool("read_login", {"vault": VAULT, "item_id": "L-1", "item_title": "Synthetic login", "field": "login.password"})
         self.assertEqual((receipt["outcome"], receipt["code"]), ("ok", "none"))
-        receipt, _ = self.tool("read_login", {"vault": OTHER_VAULT, "item_id": "X-1", "field": "login.password"})
+        receipt, _ = self.tool("read_login", {"vault": OTHER_VAULT, "item_id": "X-1", "item_title": "Synthetic login", "field": "login.password"})
         self.assertEqual((receipt["outcome"], receipt["code"]), ("denied", "scope_denied"))
 
 

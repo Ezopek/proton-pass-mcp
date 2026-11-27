@@ -121,8 +121,12 @@ class CommunityThroughTheRealRunner(CommunityProcessCase):
         created = core.call("create.note", {"vault": "work", "title": "A title", "fields": {"note.body": NOTE}})
         self.assertEqual((created["change"], created["item_id"]), ("made", "N-9"))
         self.assertEqual(bytes.fromhex(self.records()[1]["stdin_hex"]), cc.encode_frames({"note": NOTE}))
-        read = core.call("read.note", {"vault": "work", "item_id": "N-9"})
+        read = core.call("read.note", {"vault": "work", "item_id": "N-9"}, title_check=False)
         self.assertEqual((read["outcome"], read["value"]), ("ok", NOTE))
+        titled = core.call("read.note", {"vault": "work", "item_id": "N-9", "item_title": "A title"})  # the model's call: one listing first
+        self.assertEqual((titled["outcome"], titled["value"]), ("ok", NOTE))
+        wrong = core.call("read.note", {"vault": "work", "item_id": "N-9", "item_title": "a title"})
+        self.assertEqual((wrong["code"], "value" in wrong), ("title_mismatch", False))
         found = core.call("discover", {"mode": "item_id_exact", "vaults": ["work"], "projection": "id_type", "query": "N-9", "limit": 2})
         self.assertEqual((found["outcome"], found["matches"][0]["id"]), ("found", "N-9"))
 

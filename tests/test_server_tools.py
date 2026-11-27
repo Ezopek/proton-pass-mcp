@@ -18,6 +18,8 @@ from tests.support.fake_community_cli import seed_login, seed_note
 SESSION = {"directory": "/syn/d1", "type": "user", "executable": EXE}
 PW = base.PW
 NOTE = base.NOTE
+LOGIN_TITLE, NOTE_TITLE = "Synthetic login", "Synthetic note"  # the titles seed_login and seed_note give
+TITLED_READS = {"read": ["login.password", "note.body"], "titles": True}  # the reads need the titles permission as well
 
 
 def read_bytes(path):
@@ -87,10 +89,17 @@ class Listing(ToolsCase):
         self.assertEqual(tools["search"]["inputSchema"]["required"], ["vaults", "projection", "limit"])
         self.assertEqual(tools["read_login"]["inputSchema"]["properties"]["field"]["enum"],
                          ["login.email", "login.password", "login.username"])
-        self.assertEqual(tools["read_login"]["inputSchema"]["required"], ["vault", "item_id", "field"])
-        self.assertEqual(tools["read_note"]["inputSchema"]["required"], ["vault", "item_id"])
+        self.assertEqual(tools["read_login"]["inputSchema"]["required"], ["vault", "item_id", "item_title", "field"])
+        self.assertEqual(tools["read_note"]["inputSchema"]["required"], ["vault", "item_id", "item_title"])
         for name in ("search", "read_login", "read_note"):
             self.assertFalse(tools[name]["inputSchema"]["additionalProperties"])
+
+    def test_the_read_tools_name_item_title_as_a_required_property_copied_from_search(self):
+        tools = {t["name"]: t for t in self.server._tools_list()["tools"]}
+        for name in ("read_login", "read_note"):
+            self.assertEqual(tools[name]["inputSchema"]["properties"]["item_title"]["type"], "string")
+            self.assertIn("copied exactly from a search result", tools[name]["inputSchema"]["properties"]["item_title"]["description"])
+        self.assertNotIn("item_title", tools["run_with_secret"]["inputSchema"]["properties"])
 
     def test_the_read_tools_say_they_return_the_value_and_name_run_with_secret(self):
         tools = {t["name"]: t["description"] for t in self.server._tools_list()["tools"]}
@@ -98,6 +107,10 @@ class Listing(ToolsCase):
             self.assertIn("returns the secret value to you", tools[name])
             self.assertIn("only when the value itself is needed", tools[name])
             self.assertIn("run_with_secret", tools[name])
+            self.assertIn("item_title", tools[name])
+            self.assertIn("exact title", tools[name])
+            self.assertIn("title_mismatch", tools[name])
+            self.assertIn("copied from a search result", tools[name])
         self.assertNotIn("secret value to you", tools["search"])
         self.assertIn("coverage.complete", tools["search"])
 
@@ -178,13 +191,18 @@ class Search(ToolsCase):
 class OutOfTime(ToolsCase):
     """The wall clock runs out between taking the session and the re-read of the configuration: nothing is started, and the answer says it was time."""
 
+    def setUp(self):
+        super().setUp()
+        self.configure(work=TITLED_READS)
+
     def run_out_of_time(self, name, arguments):
         ticks = itertools.chain([0.0, 0.0], itertools.repeat(10.0 ** 9))  # the call's start and the slot, then far past the deadline
         with mock.patch("time.monotonic", side_effect=lambda: next(ticks)):
             return self.tool(name, arguments)
 
     def test_a_read_that_is_out_of_time_is_a_resource_limit_and_starts_nothing(self):
-        receipt, error = self.run_out_of_time("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"})
+        receipt, error = self.run_out_of_time("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE,
+                                                                    "field": "login.password"})
         self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"], error),
                          ("unavailable", "resource_limit", "narrow_scope", True))
         self.assertNotIn("value", receipt)
@@ -200,59 +218,73 @@ class OutOfTime(ToolsCase):
 
 
 class Reads(ToolsCase):
+    def setUp(self):
+        super().setUp()
+        self.configure(work=TITLED_READS)
+
     def test_a_login_field_and_a_note_body_are_returned_as_the_value(self):
-        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"})
+        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE, "field": "login.password"})
         self.assertEqual((receipt["outcome"], receipt["value"], error), ("ok", PW, False))
-        receipt, error = self.tool("read_note", {"vault": "work", "item_id": "N-1"})
+        receipt, error = self.tool("read_note", {"vault": "work", "item_id": "N-1", "item_title": NOTE_TITLE})
         self.assertEqual((receipt["outcome"], receipt["value"], error), ("ok", NOTE, False))
 
     def test_a_missing_read_selector_refuses_before_the_backend_is_asked_for_anything(self):
-        refusals = (("read_login", {"vault": "work", "item_id": "L-1", "field": "login.username"}),  # work reads the password only
-                    ("read_login", {"vault": "home", "item_id": "X-1", "field": "login.password"}),  # home reads nothing
-                    ("read_note", {"vault": "home", "item_id": "N-1"}))
+        refusals = (("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE, "field": "login.username"}),  # password only
+                    ("read_login", {"vault": "home", "item_id": "X-1", "item_title": LOGIN_TITLE, "field": "login.password"}),  # reads nothing
+                    ("read_note", {"vault": "home", "item_id": "N-1", "item_title": NOTE_TITLE}))
         for name, arguments in refusals:
             with self.subTest(tool=name, arguments=arguments):
                 receipt, error = self.tool(name, arguments)
                 self.assertEqual((receipt["outcome"], receipt["code"], error), ("denied", "scope_denied", True))
                 self.assertNotIn("value", receipt)
                 self.assertEqual(self.cli.calls, [], "the backend was started for a refused read")
-        self.configure(work={"read": ["login.password"]})
-        receipt, _ = self.tool("read_note", {"vault": "work", "item_id": "N-1"})  # the note body is its own selector
+        self.configure(work={"read": ["login.password"], "titles": True})
+        receipt, _ = self.tool("read_note", {"vault": "work", "item_id": "N-1", "item_title": NOTE_TITLE})  # the note body is its own selector
         self.assertEqual((receipt["code"], self.cli.calls), ("scope_denied", []))
 
     def test_the_selectors_are_read_from_the_file_on_every_call(self):
-        arguments = {"vault": "work", "item_id": "L-1", "field": "login.password"}
+        arguments = {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE, "field": "login.password"}
         self.assertEqual(self.tool("read_login", arguments)[0]["outcome"], "ok")
-        self.configure(work={"read": []})
+        self.configure(work={"read": [], "titles": True})
         self.assertEqual(self.tool("read_login", arguments)[0]["code"], "scope_denied")
-        self.configure(work={"read": ["login.password"]})
+        self.configure(work={"read": ["login.password"], "titles": True})
         self.assertEqual(self.tool("read_login", arguments)[0]["outcome"], "ok")
+        self.configure(work={"read": ["login.password"]})  # the titles permission is switched off: the same call is now refused
+        self.assertEqual(self.tool("read_login", arguments)[0]["code"], "permission_denied")
 
     def test_bad_arguments_and_wrong_items_are_refused_with_the_core_codes(self):
-        for name, arguments in (("read_login", {"vault": "work", "item_id": "L-1"}),
-                                ("read_login", {"vault": "work", "item_id": "L-1", "field": "note.body"}),
-                                ("read_login", {"vault": "work", "item_id": 1, "field": "login.password"}),
-                                ("read_note", {"vault": "work"}), ("read_note", {"vault": "work", "item_id": "N-1", "field": "x"})):
+        for name, arguments in (("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE}),
+                                ("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE, "field": "note.body"}),
+                                ("read_login", {"vault": "work", "item_id": 1, "item_title": LOGIN_TITLE, "field": "login.password"}),
+                                ("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"}),  # no title
+                                ("read_note", {"vault": "work", "item_id": "N-1"}),  # no title
+                                ("read_note", {"vault": "work", "item_title": NOTE_TITLE}),
+                                ("read_note", {"vault": "work", "item_id": "N-1", "item_title": NOTE_TITLE, "field": "x"})):
             with self.subTest(tool=name, arguments=arguments):
                 receipt, error = self.tool(name, arguments)
                 self.assertEqual((receipt["code"], error), ("invalid_request", True))
         self.assertEqual(self.cli.calls, [])
-        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "NO-SUCH", "field": "login.password"})
+        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "NO-SUCH", "item_title": LOGIN_TITLE, "field": "login.password"})
         self.assertTrue(error)
         self.assertNotIn("value", receipt)
-        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "N-1", "field": "login.password"})  # a note is no login
+        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "N-1", "item_title": NOTE_TITLE,
+                                                  "field": "login.password"})  # a note is no login
         self.assertTrue(error)
         self.assertNotIn("value", receipt)
 
 
 class ConfigAndAudit(ToolsCase):
+    def setUp(self):
+        super().setUp()
+        self.configure(work=TITLED_READS)
+
     def calls(self):
         yield self.search()
         yield self.search(vaults=["home"], projection="id_type_title")
         yield self.search(projection="id_type_title")
-        yield self.tool("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"})
-        yield self.tool("read_login", {"vault": "home", "item_id": "X-1", "field": "login.password"})
-        yield self.tool("read_note", {"vault": "work", "item_id": "N-1"})
+        yield self.tool("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE, "field": "login.password"})
+        yield self.tool("read_login", {"vault": "home", "item_id": "X-1", "item_title": LOGIN_TITLE, "field": "login.password"})
+        yield self.tool("read_note", {"vault": "work", "item_id": "N-1", "item_title": NOTE_TITLE})
         yield self.tool("read_note", {"vault": "work"})
 
     def test_the_server_never_writes_its_configuration_file(self):
@@ -271,7 +303,7 @@ class ConfigAndAudit(ToolsCase):
         self.assertEqual([(l["tool"], l["vault"], l["item_id"], l["outcome"], l["code"]) for l in lines], [
             ("search", "work", None, "found", "none"),
             ("search", "home", None, "found", "none"),
-            ("search", "work", None, "denied", "scope_denied"),
+            ("search", "work", None, "found", "none"),
             ("read_login", "work", "L-1", "ok", "none"),
             ("read_login", "home", "X-1", "denied", "scope_denied"),
             ("read_note", "work", "N-1", "ok", "none"),
@@ -285,9 +317,9 @@ class ConfigAndAudit(ToolsCase):
 
     def test_only_text_shaped_like_a_key_or_an_id_reaches_the_log(self):
         sentinel = "pass word with spaces\n and a line"
-        self.tool("read_login", {"vault": sentinel, "item_id": sentinel, "field": "login.password"})
-        self.tool("read_note", {"vault": 5, "item_id": ["N-1"]})
-        self.tool("read_note", {"vault": "X" * 100, "item_id": "a" * 600})
+        self.tool("read_login", {"vault": sentinel, "item_id": sentinel, "item_title": sentinel, "field": "login.password"})
+        self.tool("read_note", {"vault": 5, "item_id": ["N-1"], "item_title": NOTE_TITLE})
+        self.tool("read_note", {"vault": "X" * 100, "item_id": "a" * 600, "item_title": NOTE_TITLE})
         self.search(vaults=[sentinel, 3])
         for line in self.audit():
             self.assertEqual((line["vault"], line["item_id"]), (None, None))
@@ -299,7 +331,7 @@ class ConfigAndAudit(ToolsCase):
         with open(blocker, "w"):
             pass
         self.server._audit_path = os.path.join(blocker, "audit.jsonl")
-        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"})
+        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "item_title": LOGIN_TITLE, "field": "login.password"})
         self.assertEqual((receipt["code"], error, "value" in receipt), ("audit_unavailable", True, False))
 
 

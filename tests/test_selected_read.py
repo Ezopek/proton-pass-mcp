@@ -145,7 +145,7 @@ class NoLeaks(SelectedReadCase):
 
     def test_a_core_that_raises_gives_a_fixed_error(self):
         class Raising:
-            def call(self, operation, args):
+            def call(self, operation, args, **kwargs):
                 raise RuntimeError("boom " + SENT.PASSWORD)
 
         with self.assertRaises(SelectedReadError) as caught:
@@ -155,7 +155,7 @@ class NoLeaks(SelectedReadCase):
 
     def test_a_core_that_answers_ok_without_a_string_value_is_an_error(self):
         class Odd:
-            def call(self, operation, args):
+            def call(self, operation, args, **kwargs):
                 return {"outcome": "ok", "code": "none", "value": b"bytes"}
 
         with self.assertRaises(SelectedReadError):

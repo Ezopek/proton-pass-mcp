@@ -205,8 +205,8 @@ class AdapterCase(HarnessCase):
 
         return make_contract(**dict(self.CONTRACT_OVERRIDES, **overrides))
 
-    def call(self, operation, args, core=None):
-        receipt = (core or self.core).call(operation, args)
+    def call(self, operation, args, core=None, **kwargs):
+        receipt = (core or self.core).call(operation, args, **kwargs)
         self.exchanges.append((operation, args, receipt))
         return receipt
 
@@ -220,13 +220,13 @@ class AdapterCase(HarnessCase):
         args = {"vault": "work", "item_id": "I-1", "field": "login.password"}
         args.update(overrides)
         args = {k: v for k, v in args.items() if v is not DEL}
-        return self.call("read.login", args, core)
+        return self.call("read.login", args, core, title_check=False)  # the value read run_with_secret uses; the titled read is in test_read_title
 
     def read_note(self, core=None, **overrides):
         args = {"vault": "work", "item_id": "I-2"}
         args.update(overrides)
         args = {k: v for k, v in args.items() if v is not DEL}
-        return self.call("read.note", args, core)
+        return self.call("read.note", args, core, title_check=False)
 
     def write(self, operation, core=None, **overrides):
         """A create/update call. Defaults target the work vault; callers pass the operation's own arguments."""
