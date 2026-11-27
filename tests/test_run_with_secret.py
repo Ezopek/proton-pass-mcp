@@ -88,10 +88,11 @@ class Listing(RunCase):
 
     def test_the_tools_of_before_are_unchanged(self):
         tools = {t["name"]: t for t in self.server._tools_list()["tools"]}
-        self.assertEqual(tools["read_note"]["inputSchema"]["required"], ["vault", "item_id"])
-        self.assertEqual(tools["read_login"]["inputSchema"]["required"], ["vault", "item_id", "field"])
+        self.assertEqual(tools["read_note"]["inputSchema"]["required"], ["vault", "item_id", "item_title"])  # the title rule of the two reads
+        self.assertEqual(tools["read_login"]["inputSchema"]["required"], ["vault", "item_id", "item_title", "field"])
         self.assertEqual(self.tool("status", {})[0]["outcome"], "ok")
-        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"})
+        self.configure(work={"read": ["login.password", "note.body"], "titles": True})
+        receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "item_title": "Synthetic login", "field": "login.password"})
         self.assertEqual((receipt["value"], error), (PW, False))
         self.assertEqual(self.audit()[-1].keys(), {"tool", "vault", "item_id", "outcome", "code", "time"})  # no argv0 on another tool
 
@@ -385,7 +386,7 @@ class Results(RunCase):
             def __init__(self, value):
                 self.value = value
 
-            def call(self, operation, arguments):
+            def call(self, operation, arguments, **kwargs):
                 return {"outcome": "ok", "code": "none", "next_action": "none", "value": self.value}
         for value in (5, None, b"bytes", "\ud800"):
             with self.subTest(value=value):

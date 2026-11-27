@@ -1143,7 +1143,7 @@ class CoreEndToEndTests(RunnerCase):
                     contracts=(contract,))
 
         self.ws.scenario(stdout=login_doc(fixtures, "pa ss\r\n"))  # CHANGED: the selected item's JSON
-        receipt = core.call("read.login", {"vault": "work", "item_id": "I-1", "field": "login.password"})
+        receipt = core.call("read.login", {"vault": "work", "item_id": "I-1", "field": "login.password"}, title_check=False)
         self.assertEqual((receipt["outcome"], receipt["code"], receipt["value"]), ("ok", "none", "pa ss\r\n"))
 
         self.ws.scenario(stdout=json.dumps({"items": [LISTING_ROW]}).encode("utf-8"))
@@ -1153,11 +1153,11 @@ class CoreEndToEndTests(RunnerCase):
         self.assertTrue(receipt["coverage"]["complete"])
 
         self.ws.scenario(stdout=fixtures.render(fixtures.item_details(note_item(note="the note"), "S-1", "V-1")))
-        receipt = core.call("read.note", {"vault": "work", "item_id": "I-1"})
+        receipt = core.call("read.note", {"vault": "work", "item_id": "I-1"}, title_check=False)
         self.assertEqual((receipt["outcome"], receipt["value"]), ("ok", "the note"))
 
         self.ws.scenario(exit=1, stderr=b"UNKNOWN\n")
-        receipt = core.call("read.login", {"vault": "work", "item_id": "I-1", "field": "login.password"})
+        receipt = core.call("read.login", {"vault": "work", "item_id": "I-1", "field": "login.password"}, title_check=False)
         self.assertEqual((receipt["outcome"], receipt["code"]), ("unavailable", "upstream_unavailable"))
         self.assertNotIn("UNKNOWN", json.dumps(receipt))
 

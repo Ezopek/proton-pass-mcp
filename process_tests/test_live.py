@@ -105,12 +105,12 @@ class LiveThroughTheRealRunner(LiveProcessCase):
         fixtures = load_note_fixtures()
         self.ws.scenario(stdout=fixtures.render(fixtures.item_details(  # CHANGED: a login read is the selected item's JSON
             note_item(id="I-000", item_type="login", values={"password": "pa ss"}), "S-1", "V-1")))
-        login = core.call("read.login", {"vault": "work", "item_id": "I-000", "field": "login.password"})
+        login = core.call("read.login", {"vault": "work", "item_id": "I-000", "field": "login.password"}, title_check=False)
         self.assertEqual((parts(login), login["value"]), (("ok", "none"), "pa ss"))
         self.ws.scenario(stdout=fixtures.render(fixtures.item_details(note_item(note="the note"), "S-1", "V-1")))
-        note = core.call("read.note", {"vault": "work", "item_id": "I-1"})
+        note = core.call("read.note", {"vault": "work", "item_id": "I-1"}, title_check=False)
         self.assertEqual((parts(note), note["value"]), (("ok", "none"), "the note"))
-        username = core.call("read.login", {"vault": "work", "item_id": "I-000", "field": "login.username"})
+        username = core.call("read.login", {"vault": "work", "item_id": "I-000", "field": "login.username"}, title_check=False)
         self.assertEqual(parts(username), ("denied", "scope_denied"))  # not listed in this vault's read list
 
     def test_unknown_state_failures_and_two_vaults_end_as_the_fixed_upstream_receipt(self):

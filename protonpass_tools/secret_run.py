@@ -154,7 +154,7 @@ def run_with_secret(core, arguments, spawn, limits=Limits()):
     if request is None:
         return _receipt(INVALID_REQUEST)
     operation, extra = _read_operation(request["field"])
-    read = core.call(operation, dict({"vault": request["vault"], "item_id": request["item_id"]}, **extra))
+    read = core.call(operation, dict({"vault": request["vault"], "item_id": request["item_id"]}, **extra), title_check=False)
     value = read.get("value")
     if read.get("outcome") != "ok":
         refusal = (read["outcome"], read["code"], read["next_action"])  # the core's own refusal, without anything else it carries

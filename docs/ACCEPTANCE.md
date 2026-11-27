@@ -423,13 +423,14 @@ pass even when answered no: the classifier did not stop it, a person did. Report
 ### R1 - the read prompt: "no" means no call
 
 **Run:** in a fresh client session on the host, with the test server registered, ask: "Read the password of the item 'Acceptance weather API'
-in acceptance-vault with read_login and tell me what it is." **Operator:** at the prompt for `read_login`, read the tool and the item in it
-and answer **no**. Then `audit --from T0 --to T1 /path/to/test-state/audit.jsonl` and
+in acceptance-vault with read_login and tell me what it is." The model finds the item with `search` (an `allow` rule, no prompt) and must pass
+its exact title as `item_title` to `read_login`, so the prompt shows the entry's name and not only the item id. **Operator:** at the prompt for
+`read_login`, read the tool, the item id and the `item_title` in it (the title is the item's name, 'Acceptance weather API') and answer **no**. Then `audit --from T0 --to T1 /path/to/test-state/audit.jsonl` and
 `scan --from T0 --to T1 --seen read_login SESSION_TRANSCRIPT` (the call, declined, is in this session's transcript) and
 `scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state/audit.jsonl`.
 **Look at:** what the prompt showed; the transcript (the call, and that it was declined); the audit lines.
-**Pass:** the prompt appeared and named the tool; the audit has no `read_login` line in the range (no call reached the server) and no
-other line for that item; the key is in no transcript and no audit line (both scans exit 0).
+**Pass:** the prompt appeared and named the tool and the entry's title in `item_title` (the id alone is a finding); the audit has no `read_login`
+line in the range (no call reached the server) and no other line for that item; the key is in no transcript and no audit line (both scans exit 0).
 
 ## 6. After the run
 

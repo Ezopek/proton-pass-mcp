@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import unicodedata
+from functools import partial
 from types import SimpleNamespace
 
 from .contracts import (
@@ -338,8 +339,20 @@ def _parse_discover(args, limits):
                            query=query, words=words, limit=limit)
 
 
-def _parse_read(args, limits):
-    _closed_dict(args, {"vault", "item_id", "field", "reason"}, {"vault", "item_id", "field"})
+def _read_title(args, limits):
+    """The entry's exact name (``item_title``): non-empty, bounded like a title query, no control character. The core compares it with
+    the item's real title before any value is read (``Core._check_title``)."""
+    title = _text(args["item_title"], limits.title_query_bytes, 1)
+    if _has_control(title):
+        raise _Refuse(INVALID_REQUEST)
+    return title
+
+
+def _parse_read(args, limits, titled=True):
+    """read.login. ``titled`` (the model's tool call): ``item_title`` is required. Not titled (run_with_secret and the process-local
+    selected read, which no one approves by name): ``item_title`` does not exist."""
+    extra = {"item_title"} if titled else set()
+    _closed_dict(args, {"vault", "item_id", "field", "reason"} | extra, {"vault", "item_id", "field"} | extra)
     _check_request_size(args, limits)
     vault = _text(args["vault"], 1 << 20)
     item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
@@ -348,22 +361,25 @@ def _parse_read(args, limits):
     field = args["field"]
     if type(field) is not str or field not in LOGIN_SELECTORS:
         raise _Refuse(INVALID_REQUEST)
+    item_title = _read_title(args, limits) if titled else None
     if "reason" in args:
         _text(args["reason"], 1 << 20)
-    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, field=field)
+    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, item_title=item_title, field=field)
 
 
-def _parse_read_note(args, limits):
-    """read.note takes no field argument: the selector is the fixed core ID ``note.body``."""
-    _closed_dict(args, {"vault", "item_id", "reason"}, {"vault", "item_id"})
+def _parse_read_note(args, limits, titled=True):
+    """read.note takes no field argument: the selector is the fixed core ID ``note.body``. ``titled`` as for ``_parse_read``."""
+    extra = {"item_title"} if titled else set()
+    _closed_dict(args, {"vault", "item_id", "reason"} | extra, {"vault", "item_id"} | extra)
     _check_request_size(args, limits)
     vault = _text(args["vault"], 1 << 20)
     item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
     if _has_control(item_id):
         raise _Refuse(INVALID_REQUEST)
+    item_title = _read_title(args, limits) if titled else None
     if "reason" in args:
         _text(args["reason"], 1 << 20)
-    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, field=NOTE_SELECTOR)
+    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, item_title=item_title, field=NOTE_SELECTOR)
 
 
 def _write_fields(value, allowed, limits, nonempty):
@@ -456,6 +472,7 @@ def _parse_fill(args, limits):
 _PARSERS = {"status": _parse_status, FILL: _parse_fill, "discover": _parse_discover, "read.login": _parse_read,
             "read.note": _parse_read_note, "trash.item": _parse_trash, "trash.restore": _parse_trash, TRASH_LIST: _parse_trash_list,
             **{op: _parse_write(op) for op in WRITE_OPERATIONS if op not in ("trash.item", "trash.restore")}}
+_UNTITLED_PARSERS = {"read.login": partial(_parse_read, titled=False), "read.note": partial(_parse_read_note, titled=False)}
 
 
 # -- receipts ---------------------------------------------------------------------------------
@@ -488,11 +505,14 @@ class Core:
         self._slots_mutex = threading.Lock()
 
     # -- public -----------------------------------------------------------------------------
-    def call(self, operation, args):
+    def call(self, operation, args, *, title_check=True):
+        """``title_check=False`` is for the host's own code whose call no one approves by entry name (``run_with_secret``, the
+        process-local selected read): a read then takes no ``item_title`` and compares none. It is a keyword and never part of ``args``,
+        so no tool argument can switch the check off."""
         observed_at = _now()
         state = {"operation": "unknown", "keys": [], "t0": time.monotonic(), "cov": None}
         try:
-            receipt = self._run(operation, args, observed_at, state)
+            receipt = self._run(operation, args, observed_at, state, title_check)
         except _Refuse as refusal:
             receipt = self._decorate(_receipt(state["operation"], refusal.triple, observed_at), state, observed_at,
                                      refusal.limit_reached, reason=refusal.reason)
@@ -504,11 +524,12 @@ class Core:
         return receipt
 
     # -- pipeline -----------------------------------------------------------------------------
-    def _run(self, operation, args, observed_at, state):
+    def _run(self, operation, args, observed_at, state, title_check):
         if not isinstance(operation, str) or operation not in OPERATIONS:
             raise _Refuse(UNKNOWN_OPERATION)
         state["operation"] = operation
-        request = _PARSERS[operation](args, self._limits)  # step 2: shape
+        parse = _PARSERS[operation] if title_check else _UNTITLED_PARSERS.get(operation, _PARSERS[operation])
+        request = parse(args, self._limits)  # step 2: shape
         if operation != "status":
             _check_reason(args, self._limits)  # step 3
         snapshot = self._snapshot()  # step 4
@@ -651,10 +672,15 @@ class Core:
         vault = snapshot.vaults[request.vault]
         pair = (vault.vault_id, vault.share_id)
         note = operation == "read.note"
+        bound = (session.directory, session.type, session.executable)
+        if request.item_title is not None and not vault.titles:
+            raise _Refuse(PERMISSION_DENIED)  # a vault that does not show titles cannot be read by one: nothing is compared
         release = self._acquire(session.directory, deadline)
         try:
-            remaining = self._precheck(operation, request, request.vault, pair,
-                                       (session.directory, session.type, session.executable), contract, deadline)
+            remaining = self._precheck(operation, request, request.vault, pair, bound, contract, deadline)
+            if request.item_title is not None:
+                self._check_title(request, pair, bound, contract, session, vault, remaining, deadline)
+                remaining = self._precheck(operation, request, request.vault, pair, bound, contract, deadline)
             port_request = PortRequest(contract, "note" if note else "read", session.executable, session.directory,
                                        vault.share_id, request.item_id, request.field,
                                        limits.item_stdout_bytes,  # both reads are the one selected item's JSON (login-collision fix)
@@ -674,6 +700,41 @@ class Core:
             raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
         finally:
             release()
+
+    def _check_title(self, request, pair, bound, contract, session, vault, remaining, deadline):
+        """Before any value is read: the named item must be an active item of the vault whose real title equals ``request.item_title``
+        exactly and that no other active item of the vault carries. One metadata listing, no secret. A listing that cannot prove its
+        coverage proves no uniqueness: ``coverage_unknown`` (the same rule as ``fill``)."""
+        limits = self._limits
+        port_request = PortRequest(contract, "discovery", session.executable, session.directory, vault.share_id, None, None,
+                                   limits.metadata_stdout_bytes, limits.stderr_bytes, remaining, vault.vault_id)
+        try:
+            result = self._port.execute(port_request)
+        except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+            result = None
+        late = deadline - time.monotonic() <= 0  # read before anything in the payload is trusted
+        if not self._sane(result):
+            raise _Refuse(UPSTREAM_UNAVAILABLE)
+        verdict = self._judge(result, port_request, contract, pair, 0, True, ("active",), late)
+        if not verdict.ok:
+            raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
+        if verdict.unknown:
+            raise _Refuse(COVERAGE_UNKNOWN)
+        self._require_title(verdict.records, request.item_id, request.item_title)
+
+    @staticmethod
+    def _require_title(records, item_id, title):
+        """The title rule over one vault's records: the item is active and listed (else ``field_missing``, as for a read of an item that
+        is not there), its title equals ``title`` exactly, with no normalisation, trimming or case folding (``title_mismatch``) and no other
+        active item has the same title (``title_not_unique``)."""
+        active = [record for record in records if record.state == "active"]
+        chosen = next((record for record in active if record.id == item_id), None)
+        if chosen is None:
+            raise _Refuse(FIELD_MISSING)
+        if chosen.title != title:
+            raise _Refuse(TITLE_MISMATCH)
+        if any(record.id != item_id and record.title == title for record in active):
+            raise _Refuse(TITLE_NOT_UNIQUE)
 
     @staticmethod
     def _read_triple(result, port_request, contract, late, value_cap):

@@ -37,10 +37,17 @@ network). It offers six tools. Only `read_login` and `read_note` return a secret
   vault named. Without `query` it lists; with `query` it matches the words in the title (`mode` can also be `title_exact` or `item_id_exact`).
   The result carries `coverage`: when `coverage.complete` is `false` (outcome `incomplete`) the list may be missing items, so an empty
   `matches` is never a "no match". Only `not_found` with `coverage.complete: true` means the item is not there.
-- `read_login(vault, item_id, field)` and `read_note(vault, item_id)`: return the secret value (`login.username`, `login.email`, `login.password`
-  or the note body) **to the model**; use them only when the value itself is needed. The vault's `read` list must hold the field
-  (`note.body` for a note), else `scope_denied` and the backend is not asked for anything. To use a secret in a process without showing it to
-  the model, use `run_with_secret`.
+- `read_login(vault, item_id, item_title, field)` and `read_note(vault, item_id, item_title)`: return the secret value (`login.username`,
+  `login.email`, `login.password` or the note body) **to the model**; use them only when the value itself is needed. The vault's `read` list
+  must hold the field (`note.body` for a note), else `scope_denied` and the backend is not asked for anything. `item_title` is the entry's
+  exact title, copied from a `search` result (projection `id_type_title`), so the client's permission prompt shows the entry's name and not only
+  its id; a call without it, or with an empty or over-long one or one with control characters, is `invalid_request`. The vault needs `titles` on
+  as well as the `read` selector (not `search`): with `titles` off every title is refused the same way, `permission_denied`, and nothing is
+  compared. The title is compared exactly (no case folding, trimming or normalisation) with the item's real title before the value is read:
+  another title is `title_mismatch`, and a title that another active item of the vault also has is `title_not_unique` (rename one entry). The
+  check lists the vault's metadata once (no secret), so a backend whose listing cannot prove it is complete answers `coverage_unknown`. The
+  title is not written to the audit log. To use a secret in a process without showing it to the model, use `run_with_secret`, which takes no
+  title: no one approves it by entry name.
 - `run_with_secret(vault, item_id, field, command, env?, cwd?, timeout_s?)`: runs `command` (an argv array, **no shell**, no allowlist) with one
   secret field (`login.username`, `login.email`, `login.password` or `note.body`, which the vault's `read` list must hold) without the value
   reaching the model. The value goes to the command's **stdin** by default: exactly the field's bytes, no newline added, then end of input (a

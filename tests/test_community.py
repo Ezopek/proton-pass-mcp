@@ -54,7 +54,7 @@ class CommunityCase(HarnessCase):
     def call(self, operation, **args):
         if operation != "discover":  # discovery names its vaults in a list
             args.setdefault("vault", "work")
-        return self.core.call(operation, args)
+        return self.core.call(operation, args, title_check=False)  # a read here is the value read; the titled read is in test_read_title
 
     def snapshot(self, doc):
         return json.loads(json.dumps(doc, sort_keys=True))

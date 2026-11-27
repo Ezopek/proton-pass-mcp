@@ -179,8 +179,8 @@ class Logging(HarnessCase):
         core.call("status", {})
         core.call("nope", {})
         core.call("discover", {"mode": "enumerate", "vaults": ["home", "ghost", "work"], "projection": "id_type", "limit": 5})
-        core.call("read.login", {"vault": "work", "item_id": "I", "field": "login.password"})
-        core.call("read.login", {"vault": "ghost", "item_id": "I", "field": "login.password"})
+        core.call("read.login", {"vault": "work", "item_id": "I", "item_title": "T", "field": "login.password"})
+        core.call("read.login", {"vault": "ghost", "item_id": "I", "item_title": "T", "field": "login.password"})
         core.call("discover", {"mode": "bogus", "vaults": ["work"], "projection": "id_type", "limit": 5})
         got = [(r["operation"], r["vault_keys"]) for r in self.log_dicts()]
         self.assertEqual(got, [

@@ -70,7 +70,7 @@ def read_selected(core, vault, item_id, field):
     else:
         operation, args = "read.login", {"vault": vault, "item_id": item_id, "field": field}
     try:
-        receipt = core.call(operation, args)
+        receipt = core.call(operation, args, title_check=False)
         outcome, code, value = receipt["outcome"], receipt["code"], receipt.get("value")
     except Exception:  # noqa: BLE001 - never carry exception text
         raise SelectedReadError("unavailable", "internal_failure") from None

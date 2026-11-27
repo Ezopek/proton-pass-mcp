@@ -24,9 +24,12 @@ OPERATIONS = {
 
 
 def _handler(core, operation):
+    # The harness consumer reads a value for a process, as run_with_secret does: no entry title (the titled tool is tested in test_server_tools)
+    options = {"title_check": False} if operation.startswith("read.") else {}
+
     def handler(args, **kwargs):
         try:
-            return json.dumps(core.call(operation, args), sort_keys=True)
+            return json.dumps(core.call(operation, args, **options), sort_keys=True)
         except Exception:  # noqa: BLE001 - never carry exception text
             return json.dumps(internal_failure_receipt(operation), sort_keys=True)
 
