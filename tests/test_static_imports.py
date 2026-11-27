@@ -8,10 +8,11 @@ import unittest
 from tests.support import guards
 
 PRODUCT = os.path.join(guards.REPO_ROOT, "protonpass_tools")
-PRODUCT_FILES = ("__init__.py", "contracts.py", "core.py", "pass_cli.py", "community_cli.py")  # community_cli: the pure community adapter
+PRODUCT_FILES = ("__init__.py", "contracts.py", "core.py", "pass_cli.py", "community_cli.py", "secret_run.py")  # community_cli: the pure community adapter; secret_run: the decision code of run_with_secret
 # live.py: Story 3.2, the only runner importer reachable from build_core. browser_fill.py (browser login fill): the browser login fill's handler; it reaches
 # the browser only through the open_page callable its caller passes in. cdp.py: the CDP client behind that callable, the only module with a socket.
-HOST_BOUNDARY_FILES = ("live.py", "qualification.py", "runner.py", "browser_fill.py", "cdp.py")
+# child.py: the process boundary of run_with_secret, the only module that starts the model's command.
+HOST_BOUNDARY_FILES = ("live.py", "qualification.py", "runner.py", "browser_fill.py", "cdp.py", "child.py")
 FORBIDDEN_ROOTS = {
     "subprocess", "socket", "_socket", "ssl", "urllib", "http", "ctypes", "asyncio", "multiprocessing",
     "selectors", "select", "ftplib", "smtplib", "telnetlib", "xmlrpc", "webbrowser", "pty", "shutil",

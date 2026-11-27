@@ -24,14 +24,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # isolated mode 
 from protonpass_tools import COMMUNITY_BACKEND_VALUE, build_core  # noqa: E402
 from protonpass_tools.browser_fill import fill_login  # noqa: E402
 from protonpass_tools.cdp import DEFAULT_ENDPOINT, make_open_page, parse_endpoint  # noqa: E402
-from protonpass_tools.contracts import ITEM_TYPES, LOGIN_SELECTORS, STATES  # noqa: E402
+from protonpass_tools.child import run_child  # noqa: E402
+from protonpass_tools.contracts import ITEM_TYPES, LOGIN_SELECTORS, SELECTORS, STATES, Limits  # noqa: E402
 from protonpass_tools.core import DISCOVER_MODES, PROJECTIONS, internal_failure_receipt  # noqa: E402
+from protonpass_tools.secret_run import ENV_NAME, run_with_secret  # noqa: E402
 
 SERVER_NAME = "proton-pass-mcp"
 SERVER_VERSION = "0.1.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")  # newest first; an unknown client version gets the newest
 INSTRUCTIONS = ("Proton Pass access scope. Results carry fixed codes and opaque ids, never secret values, except read_login and "
-                "read_note, which return the value you ask for.")
+                "read_note, which return the value you ask for. run_with_secret returns the output of your command with the exact "
+                "value masked.")
 DEFAULT_CONFIG = "~/.config/proton-pass-mcp/config.json"
 DEFAULT_AUDIT_LOG = "~/.local/state/proton-pass-mcp/audit.jsonl"
 MAX_LINE = 1024 * 1024  # bytes of one incoming message
@@ -60,6 +63,7 @@ def _login(server, arguments):
 _VAULT_KEY = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")  # the shape the configuration gives a vault key
 _OPAQUE_ID = re.compile(r"[A-Za-z0-9_=+/.~-]{1,512}")  # what a Proton item id looks like; anything else is not written to the audit log
 _ANSWERS = frozenset({"ok", "found", "not_found", "ambiguous"})  # search outcomes that answer the question (the rest is a refusal or a failure)
+_ARGV0 = re.compile(r"[^\x00-\x1f\x7f]{1,256}")  # the program the model asked for, as the audit line shows it
 
 
 def _logged_vaults(value):
@@ -88,14 +92,27 @@ def _search(server, arguments):
     return _through_core("discover")(server, arguments)
 
 
+def _logged_argv0(command):
+    first = command[0] if isinstance(command, list) and command else None
+    return first if isinstance(first, str) and _ARGV0.fullmatch(first) else None
+
+
+def _run_with_secret(server, arguments):
+    """The model's command with one secret field on its stdin (or in one variable). The audit line adds argv[0], never a value."""
+    receipt = run_with_secret(server.core, arguments, server.spawn)
+    return (receipt, _logged_vaults(arguments.get("vault")), _logged_item_id(arguments.get("item_id")),
+            {"argv0": _logged_argv0(arguments.get("command"))})
+
+
 _VALUE_WARNING = ("This returns the secret value to you, into the conversation. Use it only when the value itself is needed (for "
                   "example to show it to the user, who asked for it); to use a secret in a process, use run_with_secret instead, which "
                   "keeps the value out of the conversation. ")
+_LIMITS = Limits()
 _READ_PROPERTIES = {"vault": {"type": "string", "description": "the vault key from status, not an id"},
                     "item_id": {"type": "string", "description": "the item id from search"}}
 
-# name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id), optional ``answers``: the outcomes that are
-# no error (default: ok only). Later tools are added here.
+# name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id[, more audit fields]), optional ``answers``: the
+# outcomes that are no error (default: ok only). Later tools are added here.
 TOOLS = {
     "status": {
         "description": "Show which vaults this server can use and which permissions are on for each, and whether the backend is "
@@ -148,6 +165,34 @@ TOOLS = {
         "run": _search,
         "answers": _ANSWERS,
     },
+    "run_with_secret": {
+        "description": "Run a command with one secret field of a saved item, without the value ever reaching you. command is the argv "
+                       "array (no shell: the first element is the program, the rest its arguments; use [\"sh\", \"-c\", ...] yourself "
+                       "if you need one). The value goes to the command's stdin by default, exactly its bytes with no newline added, "
+                       "followed by end of input; a program that wants a file can read /dev/stdin. With env set to a variable name "
+                       "(capital letters, digits, underscore) the value is in that one environment variable instead and stdin is empty. "
+                       "The rest of the environment is inherited; cwd (an absolute path) and timeout_s are optional (default "
+                       "%d s, at most %d s). field is login.username, login.email, login.password or note.body, and the vault's read "
+                       "list must hold it. The result has outcome, code, exit_code, stdout, stderr, masked_count and truncated: every "
+                       "exact occurrence of the value in the output is replaced by [masked] (masked_count counts them) and then "
+                       "each stream is cut to %d bytes (truncated). Masking hides only the exact value: a command must never print, "
+                       "transform or store a secret (no echo, no base64, no log, no file), or the value reaches you or stays on disk. "
+                       "On timeout the whole process group is killed and the result is outcome unknown, code timeout: what the "
+                       "command did is not known and it is not run again. Nothing is retried." %
+                       (_LIMITS.command_timeout_s, _LIMITS.command_max_timeout_s, _LIMITS.command_output_bytes),
+        "inputSchema": {"type": "object",
+                        "properties": dict(_READ_PROPERTIES, field={"type": "string", "enum": sorted(SELECTORS)},
+                                           command={"type": "array", "items": {"type": "string"}, "minItems": 1,
+                                                    "description": "program and arguments; the value is never part of it"},
+                                           env={"type": "string", "pattern": ENV_NAME.pattern,
+                                                "description": "deliver the value in this variable instead of on stdin"},
+                                           cwd={"type": "string", "description": "absolute directory to run in"},
+                                           timeout_s={"type": "number", "exclusiveMinimum": 0,
+                                                      "maximum": _LIMITS.command_max_timeout_s}),
+                        "required": ["vault", "item_id", "field", "command"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
+        "run": _run_with_secret,
+    },
     "read_login": {
         "description": _VALUE_WARNING + "Reads one field of a saved login: username, email or password. Needs the matching read permission "
                        "on the vault (see status).",
@@ -192,15 +237,16 @@ def _reject_constant(_name):
 
 
 class Server:
-    def __init__(self, core, audit_path, open_page=None):
+    def __init__(self, core, audit_path, open_page=None, spawn=None):
         self.core = core
         self.open_page = make_open_page() if open_page is None else open_page
+        self.spawn = run_child if spawn is None else spawn  # the process boundary of run_with_secret
         self._audit_path = audit_path
 
-    def _audit(self, tool, vault, item_id, outcome, code):
+    def _audit(self, tool, vault, item_id, outcome, code, more=None):
         try:
-            append_audit(self._audit_path, {"tool": tool, "vault": vault, "item_id": item_id, "outcome": outcome, "code": code,
-                                            "time": _now()})
+            append_audit(self._audit_path, dict(more or {}, tool=tool, vault=vault, item_id=item_id, outcome=outcome, code=code,
+                                                time=_now()))
         except Exception:  # noqa: BLE001 - the caller fails closed; no error text is carried
             return False
         return True
@@ -225,10 +271,10 @@ class Server:
             self._audit("unknown" if tool is None else name, None, None, "denied", "unknown_operation" if tool is None else "invalid_request")
             raise RpcError(INVALID_PARAMS, "unknown tool" if tool is None else "invalid arguments")
         try:
-            receipt, vault, item_id = tool["run"](self, {} if arguments is None else arguments)
+            receipt, vault, item_id, *more = tool["run"](self, {} if arguments is None else arguments)
         except Exception:  # noqa: BLE001 - never carry exception text
-            receipt, vault, item_id = internal_failure_receipt(name), None, None
-        if not self._audit(name, vault, item_id, receipt["outcome"], receipt["code"]):
+            receipt, vault, item_id, more = internal_failure_receipt(name), None, None, []
+        if not self._audit(name, vault, item_id, receipt["outcome"], receipt["code"], *more):
             receipt = _audit_failure_receipt(name)
         return {"content": [{"type": "text", "text": json.dumps(receipt, sort_keys=True)}], "isError": receipt["outcome"] not in tool.get("answers", ("ok",))}
 

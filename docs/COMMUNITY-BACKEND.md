@@ -6,7 +6,7 @@ checks of the released binary (2026-11-16, "Observed checks"), and the **live ob
 development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
 The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
-The server's tools are `status`, `login`, `search`, `read_login` and `read_note` (the Core's discover and read operations); the other operations below (create, update, trash, ...) are operations of the Core that the backend implements, not server tools.
+The server's tools are `status`, `login`, `search`, `run_with_secret`, `read_login` and `read_note` (the Core's discover and read operations; `run_with_secret` is a read followed by a command); the other operations below (create, update, trash, ...) are operations of the Core that the backend implements, not server tools.
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives

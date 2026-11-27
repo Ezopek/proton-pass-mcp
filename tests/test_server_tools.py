@@ -81,7 +81,7 @@ class ToolsCase(base.CommunityCase):
 class Listing(ToolsCase):
     def test_the_tools_are_listed_with_their_schemas(self):
         tools = {t["name"]: t for t in self.server._tools_list()["tools"]}
-        self.assertEqual(list(tools), ["status", "login", "search", "read_login", "read_note"])
+        self.assertEqual(list(tools), ["status", "login", "search", "run_with_secret", "read_login", "read_note"])
         self.assertEqual(set(tools["search"]["inputSchema"]["properties"]),
                          {"vaults", "query", "mode", "type_filter", "states", "projection", "limit"})
         self.assertEqual(tools["search"]["inputSchema"]["required"], ["vaults", "projection", "limit"])
