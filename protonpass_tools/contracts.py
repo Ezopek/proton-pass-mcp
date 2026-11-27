@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 # -- fixed receipt vocabulary (only the subset this slice emits) -------------
-OUTCOMES = frozenset({"ok", "denied", "unavailable", "not_found", "found", "ambiguous", "incomplete", "failed", "uncertain_write"})
+OUTCOMES = frozenset({"ok", "denied", "unavailable", "not_found", "found", "ambiguous", "incomplete", "failed", "uncertain_write", "unknown"})
 CODES = frozenset({
     "none", "unknown_operation", "invalid_request", "invalid_reason", "scope_denied", "capability_disabled",
     "permission_denied", "session_unavailable", "upstream_unavailable", "schema_mismatch", "field_missing",
@@ -18,6 +18,8 @@ CODES = frozenset({
     # browser login fill: refusals of the fill tool, fixed words only
     "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
     "title_mismatch", "title_not_unique",
+    # run_with_secret: the command ran (code none), could not be started, or ran out of time (its effect is unknown)
+    "spawn_failed", "timeout",
 })
 NEXT_ACTIONS = frozenset({"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"})
 
@@ -86,6 +88,9 @@ class Limits:
     wall_clock_s: float = 60.0
     concurrent_calls: int = 4
     config_bytes: int = 1024 * 1024  # slice choice, not in companion section 7
+    command_timeout_s: float = 30.0  # run_with_secret: the default wall clock of the command it starts ...
+    command_max_timeout_s: float = 300.0  # ... and the most a call may ask for with timeout_s
+    command_output_bytes: int = 64 * 1024  # run_with_secret: what is kept of each of stdout and stderr, after masking
 
 
 # -- configuration snapshot ---------------------------------------------------

@@ -15,7 +15,7 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
-network). It offers five tools. Only `read_login` and `read_note` return a secret value.
+network). It offers six tools. Only `read_login` and `read_note` return a secret value.
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
 - `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
@@ -39,7 +39,23 @@ network). It offers five tools. Only `read_login` and `read_note` return a secre
 - `read_login(vault, item_id, field)` and `read_note(vault, item_id)`: return the secret value (`login.username`, `login.email`, `login.password`
   or the note body) **to the model**; use them only when the value itself is needed. The vault's `read` list must hold the field
   (`note.body` for a note), else `scope_denied` and the backend is not asked for anything. To use a secret in a process without showing it to
-  the model, `run_with_secret` will be the tool (a later release).
+  the model, use `run_with_secret`.
+- `run_with_secret(vault, item_id, field, command, env?, cwd?, timeout_s?)`: runs `command` (an argv array, **no shell**, no allowlist) with one
+  secret field (`login.username`, `login.email`, `login.password` or `note.body`, which the vault's `read` list must hold) without the value
+  reaching the model. The value goes to the command's **stdin** by default: exactly the field's bytes, no newline added, then end of input (a
+  program that wants a file can read `/dev/stdin`; there are no temporary files). With `env` (a name matching `[A-Z_][A-Z0-9_]*`) the value is
+  in that one variable instead, the rest of the environment is inherited, and stdin is empty; a value with a NUL byte cannot be put in a
+  variable (`invalid_request`). The command runs in a session and process group of its own, with a time limit (`timeout_s`, default 30 s, at
+  most 300 s) and an output limit (64 KiB of each of stdout and stderr). When the command has exited, and when the time is up, the whole group
+  is killed (a background process does not keep the value); a timeout is `outcome: unknown`, `code: timeout`, and the command is never run
+  again. The result is `outcome`, `code`, `exit_code` (a negative number is a signal), `stdout`, `stderr`, `masked_count` and `truncated`: every
+  exact occurrence of the value in stdout and stderr is replaced by `[masked]` **before** the output is cut to the limit, so a value that
+  straddles the limit or two reads cannot get past the mask. **Masking hides only the exact value**: a command that prints it transformed
+  (encoded, reversed, split) or stores it (a log, a file) defeats it, so a command must never print, transform or store a secret. A command
+  that ran is `ok` whatever its exit code; one that could not be started is `failed` / `spawn_failed`. Refusals are the core's: `scope_denied`,
+  `invalid_request` (the arguments are checked, and the empty argv and a bad variable name refused, before any secret is read), and what a read
+  of a missing item gives. The audit line holds the tool, vault, item id, `argv[0]`, outcome and code, never a value. The process boundary is
+  `protonpass_tools/child.py`; the decision code (arguments, masking, result codes) is `protonpass_tools/secret_run.py`.
 
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
 `127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full
