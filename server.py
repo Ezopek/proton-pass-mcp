@@ -26,7 +26,9 @@ from protonpass_tools.browser_fill import fill_login  # noqa: E402
 from protonpass_tools.cdp import DEFAULT_ENDPOINT, make_open_page, parse_endpoint  # noqa: E402
 from protonpass_tools.child import run_child  # noqa: E402
 from protonpass_tools.contracts import ITEM_TYPES, LOGIN_SELECTORS, SELECTORS, STATES, Limits  # noqa: E402
-from protonpass_tools.core import DISCOVER_MODES, PROJECTIONS, internal_failure_receipt  # noqa: E402
+from protonpass_tools.core import (  # noqa: E402
+    DISCOVER_MODES, LOGIN_WRITE_SELECTORS, NOTE_SELECTOR, PROJECTIONS, TRASH_LIST, internal_failure_receipt,
+)
 from protonpass_tools.secret_run import ENV_NAME, run_with_secret  # noqa: E402
 
 SERVER_NAME = "proton-pass-mcp"
@@ -34,7 +36,8 @@ SERVER_VERSION = "0.1.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")  # newest first; an unknown client version gets the newest
 INSTRUCTIONS = ("Proton Pass access scope. Results carry fixed codes and opaque ids, never secret values, except read_login and "
                 "read_note, which return the value you ask for. run_with_secret returns the output of your command with the exact "
-                "value masked.")
+                "value masked. The create, update and trash tools change the vault; the values you give them are tool arguments "
+                "that you can see, and the result never repeats them.")
 DEFAULT_CONFIG = "~/.config/proton-pass-mcp/config.json"
 DEFAULT_AUDIT_LOG = "~/.local/state/proton-pass-mcp/audit.jsonl"
 MAX_LINE = 1024 * 1024  # bytes of one incoming message
@@ -85,6 +88,14 @@ def _through_core(operation):
     return run
 
 
+def _create(operation):
+    """A create: the audit line names the new item's id (from the receipt, when the core could name it), never the title or a value."""
+    def run(server, arguments):
+        receipt = server.core.call(operation, arguments)
+        return receipt, _logged_vaults(arguments.get("vault")), _logged_item_id(receipt.get("item_id"))
+    return run
+
+
 def _search(server, arguments):
     """``mode`` is optional: no ``query`` lists, a ``query`` is a words-in-the-title match."""
     if "mode" not in arguments:
@@ -116,9 +127,25 @@ _TITLED_READ_PROPERTIES = dict(_READ_PROPERTIES, item_title={
 _TITLE_RULE = (" item_title must be the item's exact title (every character, copied from a search result, not retyped); it is compared "
                "with the real title before the value is read, and a different title is refused with title_mismatch, a title another "
                "item of the vault also has with title_not_unique. The vault must have the titles permission.")
+_REASON = {"type": "string", "description": "optional: why you are doing this"}
+_WRITE_NOTE = ("The values in fields are tool arguments, which you see; they go to the backend on its standard input and are never "
+               "repeated in the result or the audit log. ")
+_TITLE_NOTE = ("The title is the name of the entry, not a secret: with the community backend it is passed to it as a command-line "
+               "argument, which other processes of the same user can see. ")
+_RECEIPT_NOTE = ("The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when "
+                 "known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have "
+                 "changed: look at it with search before you try again. Nothing is retried. ")
+
+
+def _fields(selectors, minimum):
+    properties = {name: {"type": "string"} for name in sorted(selectors)}
+    return {"type": "object", "properties": properties, "minProperties": minimum, "additionalProperties": False}
+
+
+_TRASH_PROPERTIES = dict(_READ_PROPERTIES, reason=_REASON)
 
 # name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id[, more audit fields]), optional ``answers``: the
-# outcomes that are no error (default: ok only). Later tools are added here.
+# outcomes that are no error (default: ok only).
 TOOLS = {
     "status": {
         "description": "Show which vaults this server can use and which permissions are on for each, and whether the backend is "
@@ -214,6 +241,77 @@ TOOLS = {
                         "additionalProperties": False},
         "annotations": {"readOnlyHint": True},
         "run": _through_core("read.note"),
+    },
+    "create_login": {
+        "description": "Create a new login in a vault. title is the entry's name; fields holds any of login.username, login.email and "
+                       "login.password (a title alone is allowed). " + _TITLE_NOTE + _WRITE_NOTE + _RECEIPT_NOTE +
+                       "Needs the vault's create permission (see status). It does not search for an existing entry, so it can make a "
+                       "duplicate. Never replaces or deletes anything.",
+        "inputSchema": {"type": "object",
+                        "properties": {"vault": _READ_PROPERTIES["vault"], "title": {"type": "string", "minLength": 1},
+                                       "fields": _fields(LOGIN_WRITE_SELECTORS, 0), "reason": _REASON},
+                        "required": ["vault", "title", "fields"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False},
+        "run": _create("create.login"),
+    },
+    "create_note": {
+        "description": "Create a new note in a vault. title is the entry's name; fields may hold note.body, the text of the note. " +
+                       _TITLE_NOTE + _WRITE_NOTE + _RECEIPT_NOTE + "Needs the vault's create permission (see status). It does not search "
+                       "for an existing entry, so it can make a duplicate. Never replaces or deletes anything.",
+        "inputSchema": {"type": "object",
+                        "properties": {"vault": _READ_PROPERTIES["vault"], "title": {"type": "string", "minLength": 1},
+                                       "fields": _fields((NOTE_SELECTOR,), 0), "reason": _REASON},
+                        "required": ["vault", "title", "fields"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False},
+        "run": _create("create.note"),
+    },
+    "update_login": {
+        "description": "Change fields of a saved login. fields names the ones to set (login.username, login.email, login.password) and "
+                       "must not be empty: the backend is asked to change only those, and every other field keeps its value. The title "
+                       "cannot be changed. " + _WRITE_NOTE + _RECEIPT_NOTE + "Needs the vault's update permission (see status). The old "
+                       "value of a field you set is overwritten and not kept.",
+        "inputSchema": {"type": "object",
+                        "properties": dict(_TRASH_PROPERTIES, fields=_fields(LOGIN_WRITE_SELECTORS, 1)),
+                        "required": ["vault", "item_id", "fields"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True},
+        "run": _through_core("update.login"),
+    },
+    "update_note": {
+        "description": "Change the body of a saved note: fields must hold note.body, the new text, which replaces the old one. The "
+                       "title cannot be changed. " + _WRITE_NOTE + _RECEIPT_NOTE + "Needs the vault's update permission (see status). "
+                       "The old text is overwritten and not kept.",
+        "inputSchema": {"type": "object",
+                        "properties": dict(_TRASH_PROPERTIES, fields=_fields((NOTE_SELECTOR,), 1)),
+                        "required": ["vault", "item_id", "fields"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True},
+        "run": _through_core("update.note"),
+    },
+    "trash_item": {
+        "description": "Move one saved item to the vault's trash. The trash is recoverable: trash_restore brings the item back with "
+                       "everything in it, and trash_list shows what is in it. Nothing is deleted for good and this server cannot empty "
+                       "the trash. Acts on exactly the one item you name. " + _RECEIPT_NOTE + "Needs the vault's trash permission (see "
+                       "status).",
+        "inputSchema": {"type": "object", "properties": _TRASH_PROPERTIES, "required": ["vault", "item_id"],
+                        "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False},
+        "run": _through_core("trash.item"),
+    },
+    "trash_list": {
+        "description": "List the items in one vault's trash: id, type and title of each, never a field value. Use an id with "
+                       "trash_restore. When complete is false the list may be missing items. Needs the vault's trash and titles "
+                       "permissions (see status).",
+        "inputSchema": {"type": "object", "properties": {"vault": _READ_PROPERTIES["vault"], "reason": _REASON},
+                        "required": ["vault"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _through_core(TRASH_LIST),
+    },
+    "trash_restore": {
+        "description": "Bring one item back out of the vault's trash, with everything in it. Take the id from trash_list. Acts on "
+                       "exactly the one item you name. " + _RECEIPT_NOTE + "Needs the vault's trash permission (see status).",
+        "inputSchema": {"type": "object", "properties": _TRASH_PROPERTIES, "required": ["vault", "item_id"],
+                        "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False},
+        "run": _through_core("trash.restore"),
     },
 }
 
