@@ -4,9 +4,11 @@ Synthetic data only; HARNESS: no account, no network, no process. The core's own
 test_search_trash); this file shows what the server passes on, what it refuses before the backend is asked, and what its audit line holds.
 """
 
+import itertools
 import json
 import os
 import unittest
+from unittest import mock
 
 import server
 from tests import test_community as base
@@ -171,6 +173,30 @@ class Search(ToolsCase):
         self.assertEqual(self.search()[0]["code"], "scope_denied")
         self.configure(work={"search": True})
         self.assertEqual(self.search()[0]["outcome"], "found")
+
+
+class OutOfTime(ToolsCase):
+    """The wall clock runs out between taking the session and the re-read of the configuration: nothing is started, and the answer says it was time."""
+
+    def run_out_of_time(self, name, arguments):
+        ticks = itertools.chain([0.0, 0.0], itertools.repeat(10.0 ** 9))  # the call's start and the slot, then far past the deadline
+        with mock.patch("time.monotonic", side_effect=lambda: next(ticks)):
+            return self.tool(name, arguments)
+
+    def test_a_read_that_is_out_of_time_is_a_resource_limit_and_starts_nothing(self):
+        receipt, error = self.run_out_of_time("read_login", {"vault": "work", "item_id": "L-1", "field": "login.password"})
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"], error),
+                         ("unavailable", "resource_limit", "narrow_scope", True))
+        self.assertNotIn("value", receipt)
+        self.assertEqual(self.cli.calls, [])
+
+    def test_a_search_that_is_out_of_time_says_which_limit_and_is_never_an_empty_answer(self):
+        receipt, error = self.run_out_of_time("search", {"vaults": ["work"], "projection": "id_type", "limit": 10})
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["matches"], error), ("unavailable", "resource_limit", [], True))
+        self.assertIs(receipt["coverage"]["complete"], False)
+        self.assertIs(receipt["coverage"]["limit_reached"], True)
+        self.assertEqual(receipt["coverage"]["limit_reason"], "timeout")
+        self.assertEqual(self.cli.calls, [])
 
 
 class Reads(ToolsCase):
