@@ -114,7 +114,7 @@ def collect(work):
 
 
 def report(counts, survivors, version):
-    lines = ["mutmut %s, forkserver mode, scope: the decision code of stage 1" % version, "",
+    lines = ["mutmut %s, forkserver mode, scope: the decision code of stages 1 and 2" % version, "",
              "| module | mutants | killed | timeout | survived | uncovered | other |", "|---|---|---|---|---|---|---|"]
     total = collections.Counter()
     for module, counter in counts.items():
@@ -134,7 +134,7 @@ def main():
     parser.add_argument("--max-children", type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument("--summary", help="append the report to this file (the job summary of a workflow)")
     parser.add_argument("--keep", help="run in this new, empty directory and keep it (to look at survivors)")
-    parser.add_argument("--timeout", type=int, default=1500, metavar="SECONDS")
+    parser.add_argument("--timeout", type=int, default=3000, metavar="SECONDS")
     opts = parser.parse_args()
     venv = os.path.realpath(opts.venv)
     if not os.path.exists(BWRAP) or not ensure_venv(venv):
