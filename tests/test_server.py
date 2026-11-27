@@ -78,7 +78,7 @@ class Protocol(ServerCase):
         self.assertEqual(init["serverInfo"]["name"], "proton-pass-mcp")
         self.assertIn("tools", init["capabilities"])
         tools = replies[1]["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["status", "login"])
+        self.assertEqual([t["name"] for t in tools], ["status", "login", "search", "read_login", "read_note"])
         self.assertEqual(tools[0]["inputSchema"]["type"], "object")
         self.assertFalse(replies[2]["result"]["isError"])
         self.assertEqual(self.receipt(replies[2])["outcome"], "ok")

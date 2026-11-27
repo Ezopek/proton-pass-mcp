@@ -32,11 +32,11 @@ PYTHON = "/usr/bin/python3"
 BWRAP = "/usr/bin/bwrap"
 REQUIREMENTS = os.path.join(REPO, "scripts", "mutation-requirements.txt")
 
-# The decision code of stage 1: (module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
+# The decision code of stages 1 and 2: (module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
 SCOPE = (
     ("protonpass_tools.browser_fill", None, ("_result", "_parse", "_gate", "_inspect", "_write", "_clean", "fill_login", "_fill_login", "_fill_page")),
     ("protonpass_tools.core", None, ("url_origin", "_origins")),
-    ("protonpass_tools.core", "Core", ("_fill", "_fill_item")),
+    ("protonpass_tools.core", "Core", ("_fill", "_fill_item", "_allows", "_check_scope", "_precheck")),
     ("protonpass_tools.cdp", None, ("_open",)),
 )
 COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg")  # what scripts/test_offline.py binds, and the config

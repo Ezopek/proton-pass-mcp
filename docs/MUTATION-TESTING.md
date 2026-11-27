@@ -8,15 +8,16 @@ where an assertion is too weak in the code that decides what a login may be fill
 
 ## Scope
 
-Only the decision code of the browser login, because a wrong result there means a secret typed into the wrong place:
+Only the decision code where a wrong result releases a secret: the browser login (a secret typed into the wrong place) and the permission lookup
+that every read, search and fill goes through (a value or a title returned for a vault that did not allow it):
 
 | module | functions |
 |---|---|
-| `protonpass_tools/core.py` | `url_origin`, `_origins`, `Core._fill`, `Core._fill_item` (the choice of the login by the page's origin and the checks that it is still the one listed) |
+| `protonpass_tools/core.py` | `url_origin`, `_origins`, `Core._fill`, `Core._fill_item` (the choice of the login by the page's origin and the checks that it is still the one listed); `Core._allows` (the permission lookup per vault and operation, including the `read` selector check `request.field in vault.read`), `Core._check_scope` (it refuses before the backend is asked for anything) and `Core._precheck` (the same lookup again before each backend step) |
 | `protonpass_tools/cdp.py` | `_open` (the choice of the one tab with the origin: `ambiguous_tab` and "no tab") |
 | `protonpass_tools/browser_fill.py` | `_result`, `_parse`, `_gate`, `_inspect` (including `origin_changed` for a form whose `action` is on another origin), `_write`, `_clean`, `fill_login`, `_fill_login`, `_fill_page` (the mapping to result codes) |
 
-Not in scope: the MCP transport (`server.py`), the rest of the CDP client, the page scripts (they are strings, not Python), the process
+Not in scope: the MCP transport and the tool table (`server.py`; the tests of `search`, `read_login` and `read_note` in `tests/test_server_tools.py` are in the run as tests, not as mutated code), the rest of the CDP client, the page scripts (they are strings, not Python), the process
 runner, the backend adapters. The list is `SCOPE` in `scripts/test_mutation.py`; a later stage adds the functions it writes or changes.
 
 ## Run it
