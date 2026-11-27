@@ -32,9 +32,10 @@ PYTHON = "/usr/bin/python3"
 BWRAP = "/usr/bin/bwrap"
 REQUIREMENTS = os.path.join(REPO, "scripts", "mutation-requirements.txt")
 
-# The decision code of stages 1 and 2: (module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
+# The decision code of stages 1 to 3: (module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
 # secret_run: the arguments of run_with_secret (non-empty argv, the variable name, the time limit), the masking before the cut (``Capture``) and
-# the mapping of how the command ended to the result code. The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
+# the mapping of how the command ended to the result code. community_cli: the argv check of the trash verbs (one hand-named SHARE/ITEM, no filter,
+# no bulk option, no permanent delete) with the two builders that go through it; the write and trash permission checks are ``Core._allows``. The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
 SCOPE = (
     ("protonpass_tools.browser_fill", None, ("_result", "_parse", "_gate", "_inspect", "_write", "_clean", "fill_login", "_fill_login", "_fill_page")),
     ("protonpass_tools.core", None, ("url_origin", "_origins", "_read_title", "_parse_read", "_parse_read_note")),
@@ -42,6 +43,7 @@ SCOPE = (
                                        "_require_title")),
     ("protonpass_tools.cdp", None, ("_open",)),
     ("protonpass_tools.secret_run", None, ("_plain", "_timeout", "_size_ok", "parse_request", "conclude", "run_with_secret", "_read_operation")),
+    ("protonpass_tools.community_cli", None, ("argv_allowed", "_option", "_is_ref", "_is_pair", "_built", "build_trash_argv", "build_restore_argv")),
     ("protonpass_tools.secret_run", "Capture", ("__init__", "feed", "finish", "_keep", "text")),
 )
 COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg")  # what scripts/test_offline.py binds, and the config
