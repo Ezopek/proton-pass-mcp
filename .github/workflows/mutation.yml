@@ -1,6 +1,6 @@
 name: mutation
 # Advisory: it reports which mutants of the stage's decision code the tests miss. It is not the `gate` job and no branch rule waits for it
-# (the job also never turns red on surviving mutants). Details: docs/MUTATION-TESTING.md.
+# (the jobs also never turn red on surviving mutants). One job per part of the scope, in parallel. Details: docs/MUTATION-TESTING.md.
 on:
   pull_request:
   workflow_dispatch:
@@ -10,13 +10,34 @@ concurrency:
   group: mutation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  mutation:
-    name: mutation
+  parts:
+    name: mutation parts
     runs-on: [self-hosted, ezop]
     continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.list.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Mutation run on the decision code
-        run: /usr/bin/python3 -B -I scripts/test_mutation.py --summary "$GITHUB_STEP_SUMMARY"
+      - name: List the parts of the scope
+        id: list
+        run: echo "parts=$(/usr/bin/python3 -B -I scripts/test_mutation.py --list-parts)" >> "$GITHUB_OUTPUT"
+
+  mutation:
+    name: mutation (${{ matrix.part }})
+    needs: parts
+    runs-on: [self-hosted, ezop]
+    continue-on-error: true
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Mutation run on one part of the decision code
+        env:
+          PART: ${{ matrix.part }}
+        run: /usr/bin/python3 -B -I scripts/test_mutation.py --part "$PART" --timeout 3300 --summary "$GITHUB_STEP_SUMMARY"

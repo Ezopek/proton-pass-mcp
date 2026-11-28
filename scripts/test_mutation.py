@@ -8,12 +8,12 @@ What it does, in order:
      system, synthetic empty home). Every process that runs test code imports the ``tests`` package, which installs the audit hook of
      ``tests/support/guards.py``; ``tests/conftest.py`` fails every test of a pytest process that does not have it. The hook is not changed
      and nothing here switches it off;
-  4. prints, per module, how many mutants were killed, timed out, survived or were not covered, and lists the survivors.
+  4. prints, per module (per part of it, see SCOPE), how many mutants were killed, timed out, survived or were not covered, and lists the survivors.
 
 The run is advisory: surviving mutants never change the exit code (0). 70 = harness failure (no sandbox, no tool, the tests of the
 unmutated tree failed, or no mutant ran).
 
-Usage: /usr/bin/python3 -B -I scripts/test_mutation.py [--venv DIR] [--max-children N] [--summary FILE] [--keep DIR]
+Usage: /usr/bin/python3 -B -I scripts/test_mutation.py [--venv DIR] [--max-children N] [--summary FILE] [--keep DIR] [--part NAME | --list-parts] [--timeout SECONDS]
 """
 
 import argparse
@@ -32,19 +32,22 @@ PYTHON = "/usr/bin/python3"
 BWRAP = "/usr/bin/bwrap"
 REQUIREMENTS = os.path.join(REPO, "scripts", "mutation-requirements.txt")
 
-# The decision code of stages 1 to 3: (module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
+# The decision code of stages 1 to 3: (part, module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
+# A part is what one CI job runs (``--part``, the matrix of .github/workflows/mutation.yml); the parts of core.py split its 1142 mutants into three
+# jobs of about the same size, the other parts are one module each. Every part must be in that matrix: a part that is not listed there is not run in CI.
 # secret_run: the arguments of run_with_secret (non-empty argv, the variable name, the time limit), the masking before the cut (``Capture``) and
 # the mapping of how the command ended to the result code. community_cli: the argv check of the trash verbs (one hand-named SHARE/ITEM, no filter,
 # no bulk option, no permanent delete) with the two builders that go through it; the write and trash permission checks are ``Core._allows``. The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
 SCOPE = (
-    ("protonpass_tools.browser_fill", None, ("_result", "_parse", "_gate", "_inspect", "_write", "_clean", "fill_login", "_fill_login", "_fill_page")),
-    ("protonpass_tools.core", None, ("url_origin", "_origins", "_read_title", "_parse_read", "_parse_read_note")),
-    ("protonpass_tools.core", "Core", ("call", "_run", "_fill", "_fill_item", "_allows", "_check_scope", "_precheck", "_read", "_check_title",
-                                       "_require_title")),
-    ("protonpass_tools.cdp", None, ("_open",)),
-    ("protonpass_tools.secret_run", None, ("_plain", "_timeout", "_size_ok", "parse_request", "conclude", "run_with_secret", "_read_operation")),
-    ("protonpass_tools.community_cli", None, ("argv_allowed", "_option", "_is_ref", "_is_pair", "_built", "build_trash_argv", "build_restore_argv")),
-    ("protonpass_tools.secret_run", "Capture", ("__init__", "feed", "finish", "_keep", "text")),
+    ("browser_fill", "protonpass_tools.browser_fill", None, ("_result", "_parse", "_gate", "_inspect", "_write", "_clean", "fill_login", "_fill_login", "_fill_page")),
+    ("core-checks", "protonpass_tools.core", None, ("url_origin", "_origins", "_read_title", "_parse_read", "_parse_read_note")),
+    ("core-checks", "protonpass_tools.core", "Core", ("_allows", "_check_scope", "_precheck", "_check_title", "_require_title")),
+    ("core-fill", "protonpass_tools.core", "Core", ("_fill", "_fill_item")),
+    ("core-run", "protonpass_tools.core", "Core", ("call", "_run", "_read")),
+    ("cdp", "protonpass_tools.cdp", None, ("_open",)),
+    ("secret_run", "protonpass_tools.secret_run", None, ("_plain", "_timeout", "_size_ok", "parse_request", "conclude", "run_with_secret", "_read_operation")),
+    ("community_cli", "protonpass_tools.community_cli", None, ("argv_allowed", "_option", "_is_ref", "_is_pair", "_built", "build_trash_argv", "build_restore_argv")),
+    ("secret_run", "protonpass_tools.secret_run", "Capture", ("__init__", "feed", "finish", "_keep", "text")),
 )
 COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg")  # what scripts/test_offline.py binds, and the config
 SANDBOX_ENV = {"PATH": "/usr/bin", "HOME": "/nonexistent-home", "TMPDIR": "/scratch", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
@@ -55,8 +58,16 @@ def mangled(cls, name):
     return "xǁ%sǁ%s" % (cls, name) if cls else "x_" + name
 
 
-def patterns():
-    return ["%s.%s__mutmut_*" % (module, mangled(cls, name)) for module, cls, names in SCOPE for name in names]
+def chosen(only):
+    """The rows of SCOPE of one part (all of them when ``only`` is None); an unknown part is an error, not an empty run."""
+    rows = tuple(row for row in SCOPE if only is None or row[0] == only)
+    if not rows:
+        raise SystemExit("launcher: no part %s in SCOPE" % only)
+    return rows
+
+
+def patterns(rows):
+    return ["%s.%s__mutmut_*" % (module, mangled(cls, name)) for _, module, cls, names in rows for name in names]
 
 
 def run(argv, **kwargs):
@@ -100,10 +111,10 @@ def prepare(work):
             shutil.copy(source, os.path.join(work, part))
 
 
-def collect(work):
-    """{module: Counter(status)} over the mutants of SCOPE, read from mutmut's per-file result files."""
-    wanted = {(module, mangled(cls, name)) for module, cls, names in SCOPE for name in names}
-    counts = collections.OrderedDict((module, collections.Counter()) for module, _, _ in SCOPE)
+def collect(work, rows):
+    """{part: Counter(status)} over the mutants of ``rows``, read from mutmut's per-file result files."""
+    wanted = {(module, mangled(cls, name)): part for part, module, cls, names in rows for name in names}
+    counts = collections.OrderedDict((part, collections.Counter()) for part, _, _, _ in rows)
     survivors = []
     for path in sorted(glob.glob(os.path.join(work, "mutants", "protonpass_tools", "*.meta"))):
         with open(path, encoding="utf-8") as fh:
@@ -111,22 +122,29 @@ def collect(work):
         for key, code in codes.items():
             module, _, rest = key.rpartition(".")
             match = re.fullmatch(r"(.+)__mutmut_(\d+)", rest)
-            if match is None or (module, match.group(1)) not in wanted or code is None:
+            part = wanted.get((module, match.group(1))) if match else None
+            if part is None or code is None:
                 continue
             status = STATUS.get(code, "other")
-            counts[module][status] += 1
+            counts[part][status] += 1
             if status == "survived":
                 survivors.append(key)
     return counts, survivors
 
 
+def label(part):
+    """The module of a part for the report, with the name of the part when it is not the module's own name."""
+    module = next(module for name, module, _, _ in SCOPE if name == part)
+    return module if module.rpartition(".")[2] == part else "%s (%s)" % (module, part)
+
+
 def report(counts, survivors, version):
-    lines = ["mutmut %s, forkserver mode, scope: the decision code of stages 1 and 2" % version, "",
+    lines = ["mutmut %s, forkserver mode, scope: the decision code of stages 1 to 3" % version, "",
              "| module | mutants | killed | timeout | survived | uncovered | other |", "|---|---|---|---|---|---|---|"]
     total = collections.Counter()
-    for module, counter in counts.items():
+    for part, counter in counts.items():
         total += counter
-        lines.append("| %s | %d | %d | %d | %d | %d | %d |" % (module, sum(counter.values()), counter["killed"], counter["timeout"],
+        lines.append("| %s | %d | %d | %d | %d | %d | %d |" % (label(part), sum(counter.values()), counter["killed"], counter["timeout"],
                                                               counter["survived"], counter["uncovered"], counter["other"]))
     lines.append("| total | %d | %d | %d | %d | %d | %d |" % (sum(total.values()), total["killed"], total["timeout"], total["survived"],
                                                               total["uncovered"], total["other"]))
@@ -142,7 +160,13 @@ def main():
     parser.add_argument("--summary", help="append the report to this file (the job summary of a workflow)")
     parser.add_argument("--keep", help="run in this new, empty directory and keep it (to look at survivors)")
     parser.add_argument("--timeout", type=int, default=3000, metavar="SECONDS")
+    parser.add_argument("--part", metavar="NAME", help="run only this part of SCOPE (a CI job per part), e.g. core-fill")
+    parser.add_argument("--list-parts", action="store_true", help="print the parts of SCOPE as a JSON list (the matrix of the CI jobs) and stop")
     opts = parser.parse_args()
+    if opts.list_parts:
+        print(json.dumps(list(dict.fromkeys(row[0] for row in SCOPE))))
+        return 0
+    rows = chosen(opts.part)
     venv = os.path.realpath(opts.venv)
     if not os.path.exists(BWRAP) or not ensure_venv(venv):
         sys.stderr.write("launcher: no bwrap or no virtualenv with the pinned tool\n")
@@ -156,8 +180,8 @@ def main():
         log = os.path.join(scratch, "mutmut.log")
         with open(log, "wb") as fh:
             code = run(bwrap(work, venv) + ["/venv/bin/python", "-B", "-m", "mutmut", "run", "--max-children", str(opts.max_children)]
-                       + patterns(), stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT, timeout=opts.timeout)
-        counts, survivors = collect(work)
+                       + patterns(rows), stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT, timeout=opts.timeout)
+        counts, survivors = collect(work, rows)
         if code != 0 or not any(counts.values()):  # the tool could not run: show why, by running the unmutated tests in the same sandbox
             run(bwrap(work, venv) + ["--chdir", "/work/mutants", "/venv/bin/python", "-B", "-m", "pytest", "-x", "-q", "--tb=short", "-p", "no:cacheprovider",
                                      "--ignore=tests/test_static_imports.py", "tests/"], stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT)

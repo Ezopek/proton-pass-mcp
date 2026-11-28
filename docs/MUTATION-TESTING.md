@@ -32,10 +32,18 @@ runner and the process boundary of `run_with_secret` (`protonpass_tools/child.py
 The first run makes a virtualenv `.venv-mutation` and installs the tool from `scripts/mutation-requirements.txt`
 (`pip install --require-hashes`: a pinned version and the hashes of every file; this is the only step that needs the network). It needs
 `python3-venv` and `bubblewrap` (the self-hosted CI runners have `bubblewrap` preinstalled). Then it copies the sources and tests into a scratch directory, runs the tool there in a sandbox without
-network and prints, per module, the mutants killed, timed out, survived and uncovered, and the name of every survivor. It takes about
-10 minutes on a shared four-core machine and about 25 on the CI runner (`--timeout SECONDS`, default 3000, ends a run that hangs; the CI job allows 60 minutes); `--max-children N` sets the number of parallel test processes (default: the processor count, at most 4), `--keep DIR` keeps the
+network and prints, per module, the mutants killed, timed out, survived and uncovered, and the name of every survivor. The whole scope is
+about 2300 mutants. In one process on a two-core runner it did not finish inside 50 minutes, so the CI run is split. `SCOPE` is divided into parts
+(`--part NAME`; `--list-parts` prints them): one part for each of `browser_fill`, `cdp`, `community_cli` and `secret_run`, and three for
+`core.py` (`core-checks`, `core-fill`, `core-run`), each of 130 to 450 mutants. The workflow lists the parts with `--list-parts` and runs one job per
+part (a matrix; a part added to `SCOPE` is run without a change to the workflow). On the self-hosted runner a job takes 3 to 8 minutes; the jobs
+of one repository run one after another on its single runner instance, so the whole run takes about 40 minutes of wall-clock time (measured: 37). A job has a
+limit of 60 minutes, with `--timeout 3300` for the tool inside it. Every job writes the table of its own part to its job summary, so the summary of
+the workflow run has a row for every module of `SCOPE`; `core.py` has three rows, one for each of its parts. Without `--part` the command runs the whole
+scope in one process (`--timeout SECONDS`, default 3000, ends a run that hangs; raise it for the whole scope). `--max-children N` sets the number
+of parallel test processes (default: the processor count, at most 4), `--keep DIR` keeps the
 scratch directory so that `mutmut show NAME` (run there with `/venv/bin/mutmut`, or `.venv-mutation/bin/mutmut` from outside the sandbox) shows the change
-behind a survivor. The same command runs in CI (`.github/workflows/mutation.yml`, on every pull request) and writes the report to the job summary.
+behind a survivor. The same command runs in CI (`.github/workflows/mutation.yml`, on every pull request).
 
 The tool is a development tool only: nothing of it is imported by the product, which stays standard-library only. To raise the pinned
 version, follow the header of `scripts/mutation-requirements.txt`.
