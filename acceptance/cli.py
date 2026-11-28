@@ -3,24 +3,30 @@
 import argparse
 import json
 import os
+import re
+import sys
 
 from . import (CODE_PORT, NOTE_BODY, NOTE_TITLE, OTHER_PORT, OTHER_SECRET, OTHER_TITLE, OTHER_VAULT, PASSWORD, PORT, PORTS, SECRET, SEED,
-               USERNAME, VAULT, WEATHER_TITLE, audit, origin, totp)
+               USERNAME, VAULT, WEATHER_TITLE, audit, control, origin, totp)
 
 
 READABLE = ["login.password", "login.username", "note.body"]  # what the synthetic vault lets a read or run_with_secret use (stage 2)
+MANAGE_SCENARIOS = ("b1", "b2", "cleanup")
+TAG = re.compile(r"[A-Za-z0-9-]{1,32}")
 VALUE_FREE_TOOLS = ("status", "search", "run_with_secret")  # what ``call`` may run: none of them returns a secret value to the caller
 
 
 def build_config(executable, session_dir, vault_id, share_id, other=None):
     """The separate test configuration: the test account's session and the synthetic vault with a neutral name. Without ``other`` (stage 1)
-    the vault has fill and fill_otp on and titles, nothing else. With ``other``, a ``(vault_id, share_id)`` pair (stage 2), the vault also
-    has search and the read selectors, and a second synthetic vault is added: search on, titles off, nothing readable."""
+    the vault has fill and fill_otp on and titles, nothing else. With ``other``, a ``(vault_id, share_id)`` pair (stages 2 and 3), the vault
+    also has search, the read selectors and ``create``, ``update`` and ``trash`` on, and a second synthetic vault is added: search on, titles
+    off, nothing readable, and the three write permissions named and off (B2 relies on that)."""
     vaults = {VAULT: {"vault_id": vault_id, "share_id": share_id, "search": other is not None, "titles": True,
                       "read": list(READABLE) if other else [], "fill": True, "fill_otp": True}}
     if other:
+        vaults[VAULT].update(create=True, update=True, trash=True)
         vaults[OTHER_VAULT] = {"vault_id": other[0], "share_id": other[1], "search": True, "titles": False, "read": [], "fill": False,
-                               "fill_otp": False}
+                               "fill_otp": False, "create": False, "update": False, "trash": False}
     return {"schema": "protonpass-tools.config/v1", "session": {"directory": session_dir, "type": "user", "executable": executable},
             "vaults": vaults}
 
@@ -87,6 +93,19 @@ def _build():
     p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
     p.add_argument("tool", choices=VALUE_FREE_TOOLS)
     p.add_argument("arguments", nargs="?", default="{}", help="the tool's arguments as one JSON object")
+    p = sub.add_parser("manage", help="B1, B2: the management tools through a fresh server process, as one scripted run (JSON verdict)")
+    p.add_argument("scenario", choices=MANAGE_SCENARIOS, help="b1: the full path; b2: the vault without write permissions; cleanup: trash B1's items")
+    p.add_argument("--config", required=True, help="the test configuration")
+    p.add_argument("--work-dir", required=True, help="a private directory: the servers' home and working directory")
+    p.add_argument("--audit-log", required=True)
+    p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
+    p.add_argument("--tag", help="b1 and cleanup: the run's tag, letters, digits and dashes (it ends the titles of the items B1 creates)")
+    p = sub.add_parser("control", help="B1, B2: compare the backend's own item JSON on standard input with the synthetic values (no value printed)")
+    p.add_argument("--type", dest="kind", choices=("login", "note"), required=True)
+    p.add_argument("--state", choices=("active", "trashed"), required=True)
+    p.add_argument("--title", help="the item's exact title")
+    p.add_argument("--expect", action="append", default=[], metavar="FIELD=NAME",
+                   help="the field (username, email, password, note) must hold the value named NAME (%s)" % ", ".join(sorted(control.VALUES)))
     p = sub.add_parser("probe", help="A5: one run of the host's client on the probe task against the real server (needs the host's settings)")
     p.add_argument("--client", required=True, help="the client executable")
     p.add_argument("--model", required=True)
@@ -176,6 +195,32 @@ def _call(args, session_factory=None):
     return 0
 
 
+def _manage(args, session_factory=None):
+    """B1, B2, cleanup: ``manage.run_*`` over fresh server processes. The result carries no value, so it is printed whole."""
+    from . import manage, process
+
+    if args.scenario != "b2" and not (args.tag and TAG.fullmatch(args.tag)):
+        print("--tag is needed: 1 to 32 letters, digits and dashes")
+        return 2
+    session_factory = session_factory or process.ServerSession
+    config, audit_log, work = os.path.abspath(args.config), os.path.abspath(args.audit_log), os.path.abspath(args.work_dir)
+    os.makedirs(work, mode=0o700, exist_ok=True)
+
+    def open_session():
+        session = session_factory(config, audit_log, args.cdp_endpoint, work)
+        try:
+            session.initialize()
+        except BaseException:
+            session.close()
+            raise
+        return session
+
+    verdict = {"b1": lambda: manage.run_b1(open_session, args.tag), "b2": lambda: manage.run_b2(open_session),
+               "cleanup": lambda: manage.run_cleanup(open_session, args.tag)}[args.scenario]()
+    print(manage.render(verdict))
+    return 0 if verdict["passed"] else 1
+
+
 def _probe(args, runner=None):
     """A5: one run of the host's client; prints where its files are and its exit status, nothing of what it said."""
     from . import probe, process
@@ -190,12 +235,20 @@ def _probe(args, runner=None):
 
 
 def main(argv=None, hooks=None):
-    """``hooks``: keyword arguments for ``_parallel``, ``_call`` or ``_probe`` (tests only)."""
+    """``hooks``: keyword arguments for ``_parallel``, ``_call``, ``_manage`` or ``_probe`` (tests only)."""
     args = _build().parse_args(argv)
     if args.command == "call":
         return _call(args, **(hooks or {}))
     if args.command == "probe":
         return _probe(args, **(hooks or {}))
+    if args.command == "manage":
+        return _manage(args, **(hooks or {}))
+    if args.command == "control":
+        expectations = control.parse_expectations(args.expect)
+        if expectations is None:
+            print("--expect is FIELD=NAME with a field and a name the help lists")
+            return 2
+        return control.check(sys.stdin.read(), args.kind, args.state, args.title, expectations)
     if args.command == "audit":
         try:
             with open(args.path, encoding="utf-8") as handle:

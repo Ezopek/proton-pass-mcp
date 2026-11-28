@@ -17,7 +17,10 @@
         "note.body"
       ],
       "fill": true,
-      "fill_otp": true
+      "fill_otp": true,
+      "create": true,
+      "update": true,
+      "trash": true
     },
     "acceptance-other-vault": {
       "vault_id": "example-other-vault-id",
@@ -26,7 +29,10 @@
       "titles": false,
       "read": [],
       "fill": false,
-      "fill_otp": false
+      "fill_otp": false,
+      "create": false,
+      "update": false,
+      "trash": false
     }
   }
 }
