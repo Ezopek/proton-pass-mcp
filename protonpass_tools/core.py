@@ -77,8 +77,6 @@ _KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _ID_CONTROL = ("Cc", "Cf", "Zl", "Zp")
 _REASON_CONTROL = ("Cc", "Cf", "Cs", "Zl", "Zp")
 _VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp"}
-# The words a URL rule can carry in front of its value (`items get` prints `word:value`; the default rule has no word). A rule is not a plain address.
-_URL_RULE_WORDS = frozenset({"exact-host", "exact-url", "never", "pattern", "regex", "starts-with"})
 _ORIGIN_AUTHORITY = re.compile(r"(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::(?P<port>[1-9][0-9]{0,4}))?")
 _DEFAULT_PORTS = {"http": "80", "https": "443"}
 
@@ -208,9 +206,6 @@ def url_origin(value):
     safe direction), and no URL library: a value this parser does not understand is not an origin. ``location.origin`` of the page goes
     through the same function, so both sides are spelled alike; the opaque origin ``null`` is not an origin."""
     if type(value) is not str or not value.isascii() or len(value) > 2048:
-        return None
-    word = value.partition(":")[0]
-    if word in _URL_RULE_WORDS or word.startswith("rule-"):
         return None
     scheme, sep, rest = value.partition("://")
     scheme = scheme.lower()
