@@ -91,6 +91,8 @@ network). It offers thirteen tools. Only `read_login` and `read_note` return a s
     `upstream_rejected` (outcome `failed`: the backend refused and nothing changed), `invalid_reason` (a `reason` that is not text), `unknown_operation`, `commit_unknown` (outcome `uncertain_write`: the write may or may not have
     happened; look with `search` before trying again, nothing is retried), `capability_disabled`, `resource_limit`, `audit_unavailable`.
     The audit line holds tool, vault, item id (for a create, the new id), outcome and code: never a value or a title.
+    If that line cannot be written the answer is `audit_unavailable`, and for a write it still carries `change` (and, for a create, `item_id` and `vault`),
+    because the write has already happened. An empty value cannot be written by an update (the backend's frame format has no empty value): it is refused.
 
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
 `127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full

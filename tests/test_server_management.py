@@ -156,7 +156,39 @@ class Create(ManagementCase):
         self.assertEqual(self.cli.calls, [])
 
 
+class AuditFailure(ManagementCase):
+    def break_the_audit_log(self):
+        blocker = os.path.join(self.tmp, "blocker")
+        with open(blocker, "w"):
+            pass
+        self.server._audit_path = os.path.join(blocker, "audit.jsonl")
+
+    def test_a_write_whose_audit_line_cannot_be_written_still_says_that_it_happened(self):
+        self.break_the_audit_log()
+        receipt, error = self.tool("create_login", {"vault": "work", "title": TITLE, "fields": {"login.password": NEW_PASSWORD}})
+        self.assertEqual((receipt["code"], receipt["change"], receipt["item_id"], receipt["vault"], error), ("audit_unavailable", "made", "C-1", "work", True))
+        receipt, _ = self.tool("update_login", {"vault": "work", "item_id": "L-1", "fields": {"login.password": NEW_PASSWORD}})
+        self.assertEqual((receipt["code"], receipt["change"]), ("audit_unavailable", "made"))
+        receipt, _ = self.tool("trash_item", {"vault": "work", "item_id": "L-1"})
+        self.assertEqual((receipt["code"], receipt["change"]), ("audit_unavailable", "made"))
+        self.assertEqual(self.cli.items[("S-1", "L-1")]["state"], 2)  # it did happen
+
+    def test_a_listing_or_a_refusal_with_no_audit_line_carries_nothing(self):
+        self.break_the_audit_log()
+        receipt, _ = self.tool("trash_list", {"vault": "work"})
+        self.assertNotIn("items", receipt)
+        receipt, _ = self.tool("trash_item", {"vault": "home", "item_id": "X-1"})
+        self.assertEqual((receipt["code"], receipt.get("change", "none")), ("audit_unavailable", "none"))  # nothing changed, and it says so
+
+
 class Update(ManagementCase):
+    def test_an_empty_value_cannot_be_written_and_changes_nothing(self):
+        before = self.cli.items[("S-1", "L-1")]["password"]
+        receipt, error = self.tool("update_login", {"vault": "work", "item_id": "L-1", "fields": {"login.password": ""}})
+        self.assertTrue(error)
+        self.assertNotEqual(receipt.get("change"), "made")
+        self.assertEqual(self.cli.items[("S-1", "L-1")]["password"], before)
+
     def test_only_the_named_field_is_sent_and_every_other_field_keeps_its_value(self):
         before = json.loads(json.dumps(self.cli.items[("S-1", "L-1")]))
         receipt, error = self.tool("update_login", {"vault": "work", "item_id": "L-1", "fields": {"login.password": NEW_PASSWORD}})
