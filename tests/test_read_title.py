@@ -4,10 +4,12 @@ The model's call names the item by id AND by its exact title; the core compares 
 read (the rule ``fill`` has). Every refusal below must happen with no ``items get``, the call that returns a value. Synthetic data only.
 """
 
+import json
 import unicodedata
 import unittest
 
-from tests.support import FIELD_MISSING, INVALID, OK, PERMISSION, SCOPE_DENIED, two_vault_config
+from tests.support import (DISABLED, FIELD_MISSING, INVALID, OK, PERMISSION, RESOURCE_INCOMPLETE, SCOPE_DENIED, UPSTREAM, AdapterCase,
+                           two_vault_config)
 from tests.support.fake_community_cli import seed_login, seed_note
 from tests.test_community import ALL, NOTE, PW, CommunityCase
 
@@ -184,6 +186,127 @@ class Shape(TitledCase):
         for extra in ({"title_check": False}, {"title_check": True}):
             self.assertEqual(self.read_login(**extra)["code"], "invalid_request")
         self.assertNothingStarted()
+
+
+class Bounds(TitledCase):
+    """The bounds that the shape check puts on a titled read, each pinned at its edge (the mutation run showed them unpinned)."""
+
+    def test_a_request_over_the_size_limit_is_invalid_before_the_vault_is_looked_up(self):
+        for call in (self.read_login, self.read_note):
+            with self.subTest(call=call.__name__):
+                receipt = call(vault="v" * (16 * 1024))  # each field is within its own bound; only the whole request is too big
+                self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"]), INVALID)
+        self.assertNothingStarted()
+
+    def test_a_vault_name_or_reason_over_one_mebibyte_is_invalid_whatever_the_request_limit_is(self):
+        import dataclasses
+        import platform
+        import sys
+
+        from protonpass_tools import community_cli, live
+        from protonpass_tools.contracts import Limits
+        from protonpass_tools.core import Core
+        contract = dataclasses.replace(live.COMMUNITY_CONTRACT, platform_pin=(sys.platform, platform.machine()))
+        self.core = Core(host_identity=live.COMMUNITY_HOST, config_locator=self.config_path, port=community_cli.CommunityAdapter(self.cli),
+                         contracts=(contract,), limits=Limits(request_bytes=4 << 20))
+        edge = 1 << 20
+        for call in (self.read_login, self.read_note):
+            with self.subTest(call=call.__name__):
+                self.assertEqual(call(vault="v" * (edge + 1))["code"], "invalid_request")
+                self.assertEqual(call(reason="r" * (edge + 1))["code"], "invalid_request")
+                self.assertEqual(call(vault="v" * edge)["code"], "scope_denied")  # at the bound the name is only an unknown vault
+        self.assertNothingStarted()
+
+    def test_an_item_id_of_one_byte_is_a_valid_id(self):
+        self.cli.add_item(seed_note("S-1", "N", name="One byte"))
+        self.cli.items[("S-1", "N")]["note"] = NOTE
+        receipt = self.read_note("One byte", item_id="N")
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["value"]), ("ok", "none", NOTE))
+        self.assertEqual(self.read_note("One byte", item_id="")["code"], "invalid_request")
+
+
+class TitleListing(AdapterCase):
+    """The one listing of the title check, seen at the port seam (scripted results, a fake clock). It is made in the bound session, before
+    the value is read, and what it returns is judged like any listing: late, unusable or over a limit it ends the call."""
+
+    VALUE = "synthetic-read-value"
+    ARGS = {"vault": "work", "item_id": "I-1", "item_title": "t", "field": "login.password"}  # the record of good_result() is I-1 named "t"
+
+    def setUp(self):
+        super().setUp()
+        self.write_config(two_vault_config(work_titles=True, work_read=("login.password",)))
+        self.selected_ok = True  # the tests that read a value select one
+
+    def titled(self, results, advances=(), **limits):
+        from protonpass_tools.contracts import Limits
+        from tests.test_discovery_faults import ClockedPort, FakeClock, clocked
+
+        clock = FakeClock()
+        port = ClockedPort(clock, results, advances)
+        core = self.make_core(port=port, contracts=(self.contract(),), limits=Limits(**limits))
+        with clocked(clock):
+            return self.call("read.login", dict(self.ARGS), core), port
+
+    def assertNoValue(self, receipt, port, expected):
+        self.assertTriple(receipt, expected)
+        self.assertNotIn("value", receipt)
+        self.assertEqual([request.role for request in port.requests], ["discovery"])
+
+    def test_the_listing_is_made_in_the_bound_session_for_the_bound_vault(self):
+        from tests.support import EXE
+        from tests.test_discovery_faults import good_result
+        from tests.test_read import read_result
+
+        receipt, port = self.titled([good_result(), read_result(self.VALUE)])
+        self.assertEqual(receipt["value"], self.VALUE)
+        listing = port.requests[0]
+        self.assertEqual((listing.role, listing.executable, listing.session_directory, listing.share_id, listing.vault_id),
+                         ("discovery", EXE, "/syn/d1", "S-1", "V-1"))
+        self.assertGreater(listing.remaining_s, 0)
+
+    def test_a_listing_that_returns_after_the_deadline_is_never_accepted_and_the_deadline_itself_is_late(self):
+        from tests.test_discovery_faults import good_result
+        from tests.test_read import read_result
+
+        for advance in (61.0, 60.0):
+            with self.subTest(advance=advance):
+                self.assertNoValue(*self.titled([good_result(), read_result(self.VALUE)], [advance]), RESOURCE_INCOMPLETE)
+        receipt, port = self.titled([good_result(), read_result(self.VALUE)], [59.5])  # half a second left is not late
+        self.assertEqual((receipt["code"], receipt["value"], len(port.requests)), ("none", self.VALUE, 2))
+
+    def test_a_result_that_is_no_port_result_ends_the_call_as_upstream_unavailable(self):
+        class Raising:
+            def __init__(self):
+                self.requests = []
+
+            def execute(self, request):
+                self.requests.append(request)
+                raise RuntimeError("EXC-SENTINEL")
+
+        for case, result in (("none", None), ("a str", "listing"), ("an object", object())):
+            with self.subTest(case=case):
+                self.assertNoValue(*self.titled([result]), UPSTREAM)
+        port = Raising()
+        receipt = self.call("read.login", dict(self.ARGS), self.make_core(port=port, contracts=(self.contract(),)))
+        self.assertTriple(receipt, UPSTREAM)
+        self.assertNotIn("EXC-SENTINEL", json.dumps(receipt))
+        self.assertEqual(len(port.requests), 1)
+
+    def test_a_listing_that_lost_its_process_but_is_complete_and_valid_stands(self):
+        from tests.test_discovery_faults import good_result
+        from tests.test_read import read_result
+
+        receipt, port = self.titled([good_result(contained=False), read_result(self.VALUE)])
+        self.assertEqual((receipt["code"], receipt["value"], len(port.requests)), ("none", self.VALUE, 2))
+        self.assertNoValue(*self.titled([good_result(contained=False, completion="malformed")]), UPSTREAM)  # a lost, invalid one does not
+
+    def test_the_record_ceiling_counts_the_listing_from_zero(self):
+        from tests.test_discovery_faults import good_result
+        from tests.test_read import read_result
+
+        receipt, port = self.titled([good_result(), read_result(self.VALUE)], scanned_records=1)  # one record, a ceiling of one
+        self.assertEqual((receipt["code"], len(port.requests)), ("none", 2))
+        self.assertNoValue(*self.titled([good_result()], scanned_records=0), RESOURCE_INCOMPLETE)
 
 
 class WithoutATitle(TitledCase):
