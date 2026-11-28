@@ -12,16 +12,11 @@ concurrency:
 jobs:
   mutation:
     name: mutation
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, ezop]
     continue-on-error: true
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install the sandbox
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes bubblewrap
 
       - name: Mutation run on the decision code
         run: /usr/bin/python3 -B -I scripts/test_mutation.py --summary "$GITHUB_STEP_SUMMARY"

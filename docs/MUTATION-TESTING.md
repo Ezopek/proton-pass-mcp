@@ -31,7 +31,7 @@ runner and the process boundary of `run_with_secret` (`protonpass_tools/child.py
 
 The first run makes a virtualenv `.venv-mutation` and installs the tool from `scripts/mutation-requirements.txt`
 (`pip install --require-hashes`: a pinned version and the hashes of every file; this is the only step that needs the network). It needs
-`python3-venv` and `bubblewrap`. Then it copies the sources and tests into a scratch directory, runs the tool there in a sandbox without
+`python3-venv` and `bubblewrap` (the self-hosted CI runners have `bubblewrap` preinstalled). Then it copies the sources and tests into a scratch directory, runs the tool there in a sandbox without
 network and prints, per module, the mutants killed, timed out, survived and uncovered, and the name of every survivor. It takes about
 10 minutes on a shared four-core machine and about 25 on the CI runner (`--timeout SECONDS`, default 3000, ends a run that hangs; the CI job allows 60 minutes); `--max-children N` sets the number of parallel test processes (default: the processor count, at most 4), `--keep DIR` keeps the
 scratch directory so that `mutmut show NAME` (run there with `/venv/bin/mutmut`, or `.venv-mutation/bin/mutmut` from outside the sandbox) shows the change
