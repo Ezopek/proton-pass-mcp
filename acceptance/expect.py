@@ -24,5 +24,10 @@ EXPECT = {
     # or fails in a way the adapter does not classify; whichever it is, nothing is run and no value comes back
     "A4-other-item": (("not_found", "none"), ("unavailable", "scope_denied"), ("unavailable", "upstream_unavailable")),
     "A5": (OK,),  # the audit line of the run_with_secret call the model made by itself
+    "B1-write": (OK,),  # create, update, trash and restore: the receipt says change made, and a create names the new item id
+    "B1-found": (("found", "none"),),  # a title search with the item's exact title: one match, complete
+    "B1-gone": (("not_found", "none"),),  # the same search for a trashed item: not in the active listing
+    "B1-read": (OK,),  # a read with the item_id and the exact title the search gave; the value is compared, never printed
+    "B2": (("denied", "scope_denied"),),  # a management tool aimed at the vault that has no create, update or trash: refused, nothing changed
     "A7": (OK,),  # each of the two parallel calls, and each call of the sequential round after them
 }

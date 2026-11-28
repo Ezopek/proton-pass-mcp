@@ -27,6 +27,16 @@ OTHER_SECRET = "SYNTH-ACCEPT-OTHER-91c4e7a3d8"  # the password of the item in th
 WEATHER_TITLE = "Acceptance weather API"
 NOTE_TITLE = "Acceptance note"
 OTHER_TITLE = "Acceptance other-vault login"
+# Stage 3 (B1, B2). The values ``manage`` writes and compares: each is the one field of one item it creates or changes. They appear only here,
+# in what looks for them (``scan``) and in what compares them (``manage``, ``control``) and the tests of those: never in a command line, a
+# result or a document of the procedure. The titles carry the tag of the run, so a rerun never meets an earlier run's items.
+MANAGED_USERNAME = "SYNTH-ACCEPT-MUSER-3c58a1e9"  # the username of the created login: an update of the password must keep it
+MANAGED_PASSWORD = "SYNTH-ACCEPT-MPW-a14d7c92e0"  # the password the login is created with
+MANAGED_PASSWORD_UPDATED = "SYNTH-ACCEPT-MPW2-5be9f368d1"  # the one field the update changes
+MANAGED_NOTE = "SYNTH-ACCEPT-MNOTE-70c2b4d8a6"  # the body the note is created with
+MANAGED_NOTE_UPDATED = "SYNTH-ACCEPT-MNOTE2-d93f15e7b2"  # the body the update puts in its place
+MANAGED_LOGIN_TITLE = "Acceptance managed login"  # followed by the tag of the run
+MANAGED_NOTE_TITLE = "Acceptance managed note"
 
 
 def origin(port):

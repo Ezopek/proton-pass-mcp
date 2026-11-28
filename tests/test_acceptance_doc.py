@@ -4,6 +4,7 @@ import ast
 import json
 import os
 import re
+import shlex
 import unittest
 
 from acceptance.expect import EXPECT
@@ -19,13 +20,15 @@ class Procedure(unittest.TestCase):
     def setUpClass(cls):
         with open(DOC, encoding="utf-8") as handle:
             cls.text = handle.read()
-        cls.sections = {m.group(1): m.group(0) for m in re.finditer(r"^### ([TAR]\d+)\b.*?(?=^#{2,3} |\Z)", cls.text, re.M | re.S)}
+        cls.sections = {m.group(1): m.group(0) for m in re.finditer(r"^### ([TARB]\d+)\b.*?(?=^#{2,3} |\Z)", cls.text, re.M | re.S)}
         cls.a7 = re.search(r"^## 4\. A7.*?(?=^## )", cls.text, re.M | re.S).group(0)  # up to the next section, not to the end of the file
 
     def test_the_procedure_has_a_section_for_every_step_asked_for_and_none_for_the_logout(self):
-        self.assertEqual(sorted(self.sections), ["A2", "A3", "A4", "A5", "A6", "R1", "T1", "T10", "T11", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
+        self.assertEqual(sorted(self.sections), ["A2", "A3", "A4", "A5", "A6", "B1", "B2", "R1", "T1", "T10", "T11", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
         self.assertIn("## 4. A7 - two parallel logins", self.text)
         self.assertIn("## 5. Stage 2:", self.text)
+        self.assertIn("## 6. Stage 3:", self.text)
+        self.assertNotIn("B3", self.sections)  # B3 is the offline and process tests: the procedure points to them and scans for it in B1
         self.assertNotIn("A7", self.sections)  # A7 is section 4 and is not repeated in stage 2
         self.assertNotIn("A1", self.sections)  # A1 is the gate
 
@@ -53,6 +56,14 @@ class Procedure(unittest.TestCase):
             self.assertIn("**Operator:** none", self.sections[step], step)
         for step in ("A3", "A5", "A6", "R1"):  # the ones that run the host's client or need the person at its prompt
             self.assertRegex(self.sections[step], r"\*\*Operator[^*]*\*\*:? (?!none)", step)
+
+    def test_every_stage_3_step_says_what_the_operator_does_or_that_nobody_is_needed_and_the_control_read_is_the_operators(self):
+        for step in ("B1", "B2"):
+            self.assertIn("**Operator", self.sections[step], step)
+            self.assertIn("**Operator:** none", self.sections[step], step)
+            self.assertIn("pass items get", self.sections[step], step)  # the control read outside the server runs the backend's program
+        self.assertIn("process_tests/test_server_management.py", self.text[self.text.index("**B3**"):self.text.index("### 6.1")])
+        self.assertIn("tests/test_server_management.py", self.text[self.text.index("**B3**"):self.text.index("### 6.1")])
 
     def test_every_code_the_table_expects_appears_in_the_section_of_its_step(self):
         for key, pairs in EXPECT.items():
@@ -105,6 +116,24 @@ class Procedure(unittest.TestCase):
             self.assertLessEqual(options, known, command)
             seen.add(command)
         self.assertGreaterEqual(seen, {"config", "scan", "audit", "probe", "call", "items", "parallel"})
+
+    def test_every_manage_and_control_command_the_text_shows_parses_and_names_files_the_steps_write(self):
+        import acceptance.cli as cli
+
+        parser = cli._build()
+        manage = re.findall(r"^\$MANAGE (b1|b2|cleanup)((?: --tag \$TAG)?)\s*> (/path/to/test-state/[a-z0-9-]+\.json)$", self.text, re.M)
+        self.assertEqual([m[0] for m in manage], ["b1", "cleanup", "b2"])
+        for scenario, tag, _ in manage:
+            args = parser.parse_args(["manage", scenario, "--config", "/c", "--work-dir", "/w", "--audit-log", "/a"] + (["--tag", "t"] if tag else []))
+            self.assertEqual(args.scenario, scenario)
+        for name in re.findall(r"/path/to/test-state/(b[12](?:-cleanup)?\.json)", self.text):
+            self.assertIn("> /path/to/test-state/" + name, self.text)  # a file a scan reads is one a step wrote
+        controls = re.findall(r"acceptance control (--type .*)$", self.text, re.M)
+        self.assertEqual(len(controls), 3)
+        for line in controls:
+            words = shlex.split(line)
+            args = parser.parse_args(["control"] + words)
+            self.assertIsNotNone(cli.control.parse_expectations(args.expect), line)
 
     def test_the_result_files_are_written_where_the_scans_look(self):
         calls = [line for line in self.text.splitlines() if line.startswith("$CALL ")]
@@ -166,7 +195,7 @@ class Publication(unittest.TestCase):
 
     def test_the_pure_modules_import_no_socket_process_or_http_module(self):
         forbidden = {"socket", "subprocess", "http", "urllib.request", "threading", "ssl", "select"}  # urllib.parse is pure
-        for name in ("__init__", "totp", "site", "scan", "expect", "cli", "audit", "probe"):
+        for name in ("__init__", "totp", "site", "scan", "expect", "cli", "audit", "probe", "manage", "control"):
             with open(os.path.join(ROOT, "acceptance", name + ".py"), encoding="utf-8") as handle:
                 tree = ast.parse(handle.read())
             top_level = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]  # the live imports sit inside functions

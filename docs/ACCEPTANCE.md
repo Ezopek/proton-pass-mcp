@@ -1,13 +1,13 @@
-# Acceptance procedure (stage 1: `login`; stage 2: `search`, `run_with_secret` and the reads)
+# Acceptance procedure (stage 1: `login`; stage 2: `search`, `run_with_secret` and the reads; stage 3: the management tools)
 
 This is the procedure that shows the tools do what their design says, on a synthetic site and synthetic vaults, with the dedicated test
 account. The assistant runs it; the steps that need a person at the permission prompt or at the host are marked **Operator**. The tooling
 in `acceptance/` runs nothing against an account by itself: it serves the synthetic site, prints the data to put in the test vaults and the
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
-exact arguments, starts the client for the probe of A5 and drives the parallel run of A7. Its offline tests are part of the gate.
+exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stage 3. Its offline tests are part of the gate.
 
 Stage 1 is T1-T5, T7-T11 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
-offline suite with a fake backend, is the gate itself, and A7 is not repeated). Every step has three parts:
+offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
 
@@ -27,6 +27,8 @@ with its numbers, not something to repeat until it does.
 | `parallel --config F --work-dir D` | A7, see section 4. |
 | `audit --from T --to T PATH` | The server's audit log lines of the time range and their counts by tool, outcome and code, with `argv0` of a `run_with_secret` call. The log holds no value, so the output holds none. Exit 2 when the log cannot be read; a line that is not valid JSON is counted as `unreadable`. |
 | `call --config F --work-dir D --audit-log A TOOL [JSON]` | A2-A4: starts a fresh `server.py`, makes one call of `status`, `search` or `run_with_secret` with the arguments as one JSON object and prints the result. It refuses every other tool, `read_login` and `read_note` included: their result is the value. |
+| `manage b1\|b2\|cleanup --config F --work-dir D --audit-log A [--tag TAG]` | B1, B2 (section 6): starts fresh `server.py` processes and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1` and `cleanup` need `--tag`. |
+| `control --type login\|note --state active\|trashed [--title T] [--expect FIELD=NAME]...` | B1, B2: reads one item's JSON from standard input (the backend's own `items get`, run by the operator) and says for the type, the state, the title and each `FIELD=NAME` whether it is `match` or `no match`; `FIELD` is `username`, `email`, `password` or `note`, `NAME` one of the synthetic values (`--help` lists them). Writes nothing and prints no value. Exit 0 all match, 1 something differs, 2 the input is not one item. |
 | `probe --client P --model M --settings F --cwd D --config F --audit-log A --log-dir D` | A5: one run of the host's client on the probe task (A5) with the real server; leaves `stream.jsonl`, `stderr.txt`, `mcp.json` and `exit.txt` in the new directory `--log-dir` and prints its exit status and nothing it said. |
 
 The site pages (the path is under each origin):
@@ -233,9 +235,10 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
   > /path/to/test-state/test-config.json
 ```
 
-   `examples/config.acceptance.example.json` shows the result: `acceptance-vault` has `search`, `titles`, `fill`, `fill_otp` and the `read`
-   selectors `login.password`, `login.username` and `note.body`; `acceptance-other-vault` has `search` on, `titles` off and an empty `read`
-   list. The stage-1 steps are unchanged by the extra permissions.
+   `examples/config.acceptance.example.json` shows the result: `acceptance-vault` has `search`, `titles`, `fill`, `fill_otp`, the `read`
+   selectors `login.password`, `login.username` and `note.body`, and `create`, `update` and `trash` (stage 3, section 6); `acceptance-other-vault`
+   has `search` on, `titles` off, an empty `read` list and `create`, `update` and `trash` named and off. The stage-1 and stage-2 steps are
+   unchanged by the extra permissions. A file written before stage 3 has no write flag: every write is then refused, so write it again.
 3. **Operator:** the host's own settings and standing instructions are what A5, A6 and R1 run with. They are configured on the host,
    outside this repository: an `allow` rule for `search`, an `ask` rule for `read_login` and `read_note` (and for `login`), and no rule for
    `run_with_secret`, so that the client's classifier judges every command. The assistant is given the path of each host's settings file
@@ -432,8 +435,149 @@ its exact title as `item_title` to `read_login`, so the prompt shows the entry's
 **Pass:** the prompt appeared and named the tool and the entry's title in `item_title` (the id alone is a finding); the audit has no `read_login`
 line in the range (no call reached the server) and no other line for that item; the key is in no transcript and no audit line (both scans exit 0).
 
-## 6. After the run
+## 6. Stage 3: the management tools (B1, B2)
+
+These steps show the seven management tools (`create_login`, `create_note`, `update_login`, `update_note`, `trash_item`, `trash_list`,
+`trash_restore`) against the test account. `manage` makes the calls itself, directly on a fresh `server.py` over a pipe, the way `call` does,
+so the steps show what the tools return and change and not how a model or a client prompt uses them. No client is involved and no prompt
+appears: the host's `ask` rules for the write tools are host settings and are not tested here. The assistant runs every command below; what
+needs the backend's own program (a control read outside the server) is marked **Operator**, because the person who runs the procedure
+cannot run it on the hosts.
+
+**B3** (the values of a create or an update reach the backend only as `secret-frames` on its standard input, never in an argument, its
+environment, a file, a result or an audit line) is shown by the offline and process tests, not repeated here: `tests/test_server_management.py`
+and `tests/test_private_transport.py` (the fake backend sees no value outside stdin), `process_tests/test_server_management.py` (a real child
+process: no argv and no environment of the child carries a value). What this section adds is the same claim against the real account: the scan
+of B1, part 3. The values the steps write are the `MANAGED_*` constants of `acceptance/__init__.py`; the scan knows them as kind `managed`.
+
+### 6.1 Setup
+
+Do it on top of sections 2 and 5.1, and again when the test account's session is replaced.
+
+1. The stage-2 items exist (5.1): B1 reads the login "Acceptance weather API" first, and B2 needs the one item of `acceptance-other-vault`.
+2. The test configuration is the one that 5.1 writes now: `acceptance-vault` has `create`, `update` and `trash` on, `acceptance-other-vault` has
+   the three named and off (`examples/config.acceptance.example.json`). Nothing else changes in the file.
+3. Every `manage` call below is made with one shell variable and the times of `date +%s` before and after the step (2.5):
+
+```sh
+MANAGE="python3 -B -I acceptance manage --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl"
+TAG=b1-$(date +%s)
+```
+
+   `TAG` ends the titles of the two items B1 creates ("Acceptance managed login TAG", "Acceptance managed note TAG"). A read needs the exact title and
+   refuses one that two active items carry (`title_not_unique`), and `create_login` does not look for an existing entry, so a rerun takes a new
+   tag. Letters, digits and dashes, at most 32.
+
+### B1 - the full path: search, read, create, update, trash, restore, control read
+
+**Run, part 1:** **Operator:** none. With `$MANAGE` (the file is the result of the step; it holds no value):
+
+```sh
+$MANAGE b1 --tag $TAG > /path/to/test-state/b1.json
+python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
+```
+
+**Look at, part 1:** the exit status; in `b1.json` `passed`, and for each of `steps` `step`, `outcome`, `code`, `change`, `pass` and the yes/no fields
+(`one_match`, `value_is_expected`, `listed_once`); `login_id`, `note_id` and `left`; the audit lines of the range.
+**Pass, part 1:** exit 0 and `"passed": true`: every step has `"pass": true`. The steps, in order, and what each one shows:
+
+- `search-stage-2-login`: `found` / `none`, `one_match` true: a title search finds "Acceptance weather API" with its exact title. `read-stage-2-login`:
+  `ok` / `none`, `value_is_expected` true: `read_login` of its password with the `item_id` and the exact `item_title` the search gave.
+- `create-login` and `create-note`: `ok` / `none`, `change` `made`, and the new item's id (`login_id`, `note_id`). The login is created with a username
+  and a password, the note with a body.
+- `search-created-login` and `search-created-note`: `found` / `none`, `one_match` true: each item is found by its exact title, with the id the create returned.
+- `update-login-password` and `update-note-body`: `ok` / `none`, `change` `made`. The login update names the password only; the note update names the body.
+- `read-login-username-kept`, `read-login-password-changed`, `read-note-body-changed`: `ok` / `none`, `value_is_expected` true each: the updated field
+  has its new value and the field the update did not name still has its old one (the note's other thing, its title, is the one the next searches find).
+- `trash-login`: `ok` / `none`, `change` `made`. `search-trashed-login`: `not_found` / `none`: the title is no longer in the active items. `trash-list-shows-login`:
+  `ok` / `none`, `listed_once` true: `trash_list` shows the login once, with its id, type `login` and its title. `restore-login`: `ok` / `none`,
+  `change` `made`. `trash-list-without-login`: `ok` / `none`: the trash no longer lists it.
+- `control-search-login`, `control-search-note`, `control-read-login-username`, `control-read-login-password`, `control-read-note-body`: the same
+  searches and reads, made by a second server process that made none of the writes: the restored login is found again with the changed password and
+  the unchanged username, and the note with its changed body.
+- The audit has one line per call, all `ok`, `found` or `not_found` with code `none`: `create_login` 1, `create_note` 1, `update_login` 1,
+  `update_note` 1, `trash_item` 1, `trash_list` 2, `trash_restore` 1, `read_login` 5, `read_note` 2 and `search` 6, each with the vault key
+  `acceptance-vault`, and no title and no value in any line.
+
+A step that does not pass ends the run: the later steps do not run, and what is left is in `left` (`login` `active`, `trashed` or `unknown`). A write
+whose outcome is `uncertain_write` (`commit_unknown`, `change` `unknown`) is such a step and is not retried: look at the item with `search`
+before anything else is done to it.
+
+**Run, part 2:** **Operator** (the backend's program is not run on the hosts by the assistant). With `LOGIN_ITEM_ID` and `NOTE_ITEM_ID` from `b1.json` and the
+test account's session directory, outside the server:
+
+```sh
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass items get --output=json -- TEST_SHARE_ID/LOGIN_ITEM_ID \
+  | python3 -B -I acceptance control --type login --state active --title "Acceptance managed login TAG" --expect username=managed-username --expect password=managed-password-updated
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass items get --output=json -- TEST_SHARE_ID/NOTE_ITEM_ID \
+  | python3 -B -I acceptance control --type note --state active --title "Acceptance managed note TAG" --expect note=managed-note-updated
+```
+
+**Look at, part 2:** the lines and the exit status of each of the two commands (`control` prints names and `match` or `no match`, never a value; nothing is written to a file).
+**Pass, part 2:** both exit 0, every line `match`: this is the independent control read. The restored login is `active`, has its title, the updated
+password and the unchanged username; the note is `active` with the updated body. Without the operator this part is not done and is reported as such: B1 then
+stands on part 1 alone, whose control read is the server's own.
+
+**Run, part 3:** **Operator:** none. With the times of the whole of B1 (parts 1 and 2):
+
+```sh
+python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state/audit.jsonl /path/to/test-state/b1.json
+```
+
+**Look at, part 3:** the scan's exit status and lines.
+**Pass, part 3:** exit 0: none of the synthetic values (the managed ones and the earlier stages') is in any session transcript, the audit log or `b1.json`.
+The transcripts matter because the commands name no value; an exit 2 (a path not searched) is not a pass.
+
+**Run, part 4:** **Operator:** none. After part 2, with the same `--tag`:
+
+```sh
+$MANAGE cleanup --tag $TAG > /path/to/test-state/b1-cleanup.json
+```
+
+**Look at, part 4:** the exit status and `b1-cleanup.json`.
+**Pass, part 4:** exit 0, `"passed": true`: `trash-login` and `trash-note` are `ok` / `none` and the searches after them are `not_found` / `none`. What B1 leaves:
+the active items of `acceptance-vault` are as they were before it, and its trash holds the login and the note of the run. No tool deletes for good or
+empties the trash, so those two items stay there; **Operator** (optional): empty them in the Proton Pass app. The next run needs nothing done first: its tag
+is new, so its titles are new, and its `trash_list` step looks the login up by id among whatever else the trash holds. A run that stopped before the cleanup
+leaves its items active; run `cleanup` with its tag, or leave them: they carry a tag no later run uses.
+
+### B2 - without `create`, `update` and `trash` every management tool refuses and changes nothing
+
+`acceptance-other-vault` has the three permissions named and off. Each of the seven tools is aimed at it: the two creates (`create_login`, `create_note`), the two updates (`update_login`,
+`update_note`) with the id of its one item, `trash_item` and `trash_restore` with that id, and `trash_list` (refused for two reasons: `trash` is off and so is `titles`).
+
+**Run, part 1:** **Operator:** none. With `$MANAGE`:
+
+```sh
+$MANAGE b2 > /path/to/test-state/b2.json
+python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
+python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state/audit.jsonl /path/to/test-state/b2.json
+```
+
+**Look at, part 1:** the exit status; `b2.json` (`listing-before`, the seven calls, `listing-after` with `same_as_before`); the audit lines; the scan.
+**Pass, part 1:** exit 0 and `"passed": true`: each of the seven calls is `denied` / `scope_denied` with no `change` other than `none` and no `item_id`, and the
+active listing of the vault (`id_type`, ids and types) is the same after as before, so nothing was created or trashed. The audit has seven lines for the calls, each
+for the vault key `acceptance-other-vault`, `denied` / `scope_denied`, and the scan exits 0 (the values the calls carried are in no result, audit line or transcript).
+That the refusal comes before the backend is asked at all, and that `trash_list` needs `titles` as well as `trash`, are shown by the offline suite
+(`tests/test_server_management.py`: `test_a_vault_without_the_permission_is_refused_before_the_backend_is_started` and
+`test_the_trash_listing_needs_the_titles_permission_as_well`).
+
+**Run, part 2:** **Operator.** With `OTHER_ITEM_ID` (the id of the vault's one item, in `b2.json` or `a2-other.json`) and `OTHER_SHARE_ID` (5.1), outside the server:
+
+```sh
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass items get --output=json -- OTHER_SHARE_ID/OTHER_ITEM_ID \
+  | python3 -B -I acceptance control --type login --state active --title "Acceptance other-vault login" --expect username=username --expect password=other-secret
+```
+
+**Look at, part 2:** the lines and the exit status.
+**Pass, part 2:** exit 0, every line `match`: the item is still active, with its title, username and password. Without the operator this part is not done and is reported as such.
+
+## 7. After the run
 
 Stop the site, close the test browser, remove the second login for origin A if it is still there, and keep the outputs that matter
-(the `state` after each step, the scan results, the A7 JSON, the result files and audit summaries of A2-A4, the counts of A5). None of
-them holds a value.
+(the `state` after each step, the scan results, the A7 JSON, the result files and audit summaries of A2-A4, the counts of A5, `b1.json`,
+`b1-cleanup.json` and `b2.json`, the operator's `control` lines). None of them holds a value. B1 leaves its two items in the trash of
+`acceptance-vault` (6, B1 part 4).

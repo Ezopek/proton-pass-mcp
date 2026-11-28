@@ -12,7 +12,8 @@ import os
 import re
 import stat
 
-from . import NOTE_BODY, OTHER_SECRET, PASSWORD, SEED, SECRET, USERNAME, totp
+from . import (MANAGED_NOTE, MANAGED_NOTE_UPDATED, MANAGED_PASSWORD, MANAGED_PASSWORD_UPDATED, MANAGED_USERNAME, NOTE_BODY, OTHER_SECRET,
+               PASSWORD, SEED, SECRET, USERNAME, totp)
 
 LIMIT = 50_000_000  # bytes: a larger file is not searched
 PROFILE_FILES = ("Login Data", "Web Data")  # in the profile's ``Default`` directory; their journals and WAL files count too
@@ -24,7 +25,8 @@ def markers(start, end):
     first, last = max(0, int(start) // totp.STEP_S - 1), int(end) // totp.STEP_S + 1
     return {"password": [PASSWORD], "username": [USERNAME], "seed": [SEED],
             "code": sorted({totp.hotp(key, counter) for counter in range(first, last + 1)}),
-            "secret": [SECRET], "note": [NOTE_BODY], "other": [OTHER_SECRET]}
+            "secret": [SECRET], "note": [NOTE_BODY], "other": [OTHER_SECRET],
+            "managed": [MANAGED_USERNAME, MANAGED_PASSWORD, MANAGED_PASSWORD_UPDATED, MANAGED_NOTE, MANAGED_NOTE_UPDATED]}
 
 
 def find(corpus, wanted):
