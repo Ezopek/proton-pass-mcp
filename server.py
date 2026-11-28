@@ -332,9 +332,14 @@ def _now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def _audit_failure_receipt(tool):
-    return {"schema": "v1", "operation": tool, "outcome": "unavailable", "code": "audit_unavailable",
-            "next_action": "contact_operator", "observed_at": _now()}
+def _audit_failure_receipt(tool, receipt):
+    """The answer when the audit line could not be written: no result is returned, except what a write must still tell the caller, who
+    otherwise cannot know that it already happened: its ``change`` and, for a create, the new item id (an opaque id, no value)."""
+    out = {"schema": "v1", "operation": tool, "outcome": "unavailable", "code": "audit_unavailable",
+           "next_action": "contact_operator", "observed_at": _now()}
+    if "change" in receipt:
+        out.update({key: receipt[key] for key in ("change", "item_id", "vault", "binding") if key in receipt})
+    return out
 
 
 def _reject_constant(_name):
@@ -380,7 +385,7 @@ class Server:
         except Exception:  # noqa: BLE001 - never carry exception text
             receipt, vault, item_id, more = internal_failure_receipt(name), None, None, []
         if not self._audit(name, vault, item_id, receipt["outcome"], receipt["code"], *more):
-            receipt = _audit_failure_receipt(name)
+            receipt = _audit_failure_receipt(name, receipt)
         return {"content": [{"type": "text", "text": json.dumps(receipt, sort_keys=True)}], "isError": receipt["outcome"] not in tool.get("answers", ("ok",))}
 
     def handle(self, line):
