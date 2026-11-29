@@ -77,7 +77,19 @@ def seed_note(share="S-1", item="N-1", **overrides):
     return doc
 
 
-LIST_KEYS = ("share_id", "item_id", "revision", "state", "type", "create_time", "modify_time", "name", "username", "email", "urls")
+def seed_alias(share="S-1", item="A-1", address="seed1.word123@alias.example.invalid", status="enabled", mailboxes=("me@example.invalid",),
+               **overrides):
+    """An alias item as `items get` shows it (the alias fields are the producer's: alias, alias_status, alias_mailboxes)."""
+    doc = {"share_id": share, "item_id": item, "revision": 1, "state": 1, "type": "alias", "name": "Synthetic alias", "urls": None,
+           "identity": None, "fields": None, "passkeys": None, "attachments": None, "alias": address, "alias_status": status,
+           "alias_mailboxes": list(mailboxes)}
+    doc.update(overrides)
+    return doc
+
+
+LIST_KEYS = ("share_id", "item_id", "revision", "state", "type", "create_time", "modify_time", "name", "username", "email", "urls", "alias",
+             "alias_status")
+ALIAS_SUFFIX = ".word123@alias.example.invalid"  # the part Proton adds after a prefix (a synthetic domain)
 
 
 class FakeCommunityCli:
@@ -101,11 +113,18 @@ class FakeCommunityCli:
         self.frames_carry_identity = True
         self.totp_answer = {"code": "246810", "expires_in_seconds": 20}  # `items totp`: the Code object (internal/otp), set per test
         self.on_call = None  # callable(verb) run before each answer: a test changes the world between two steps of one tool call
+        self.mailboxes = []  # `settings mailboxes list` rows: {"id", "email", "default", "verified", "aliases"}; add_mailbox fills it
+        self.mailbox_extra = {}  # keys merged into the `settings mailboxes list` envelope (has_more, skipped, total ...)
+        self.alias_options_mailboxes = None  # the mailboxes `aliases create` picks from (the backend's own list); None: the same as `mailboxes`
 
     # -- fixtures -------------------------------------------------------------
     def add_vault(self, share, vault, name="Synthetic vault"):
         self.vaults.append({"share_id": share, "vault_id": vault, "name": name, "owner": True, "shared": False, "members": 1,
                             "hidden": False})
+
+    def add_mailbox(self, email, default=False, verified=True, **extra):
+        self.mailboxes.append(dict({"id": len(self.mailboxes) + 1, "email": email, "default": default, "verified": verified, "aliases": 0},
+                                   **extra))
 
     def add_item(self, doc):
         self.items[(doc["share_id"], doc["item_id"])] = doc
@@ -119,12 +138,17 @@ class FakeCommunityCli:
     def verb(argv):
         if argv[2:4] == ("vaults", "list"):
             return "vaults"
+        if argv[2:4] == ("settings", "mailboxes"):
+            return "mailboxes"
+        if argv[2:3] == ("aliases",) and len(argv) > 3:
+            return "aliases-%s" % argv[3]  # aliases-create, aliases-enable, aliases-disable
         if argv[2:3] == ("trash",) and len(argv) > 3:
             return "trash-%s" % argv[3]  # trash-list, trash-restore (trash-empty is recorded so a test can prove it was never asked for)
         return argv[3] if argv[2:3] == ("items",) else "?"
 
     def writes(self):
-        return [call for call in self.calls if self.verb(call[0]) in ("create", "update", "trash", "trash-restore", "delete", "trash-empty")]
+        return [call for call in self.calls if self.verb(call[0]) in (
+            "create", "update", "trash", "trash-restore", "delete", "trash-empty", "aliases-create", "aliases-enable", "aliases-disable")]
 
     # -- ProcessRunner ------------------------------------------------------------
     def run(self, spec):
@@ -150,6 +174,12 @@ class FakeCommunityCli:
             return self._create(argv, spec.stdin)
         if verb == "update":
             return self._update(argv, spec.stdin)
+        if verb == "mailboxes":
+            return self._ok(dict({"mailboxes": list(self.mailboxes), "count": len(self.mailboxes)}, **self.mailbox_extra))
+        if verb == "aliases-create":
+            return self._alias_create(argv)
+        if verb in ("aliases-enable", "aliases-disable"):
+            return self._alias_toggle(argv, verb == "aliases-enable")
         if verb == "trash":
             return self._trash(argv)
         if verb == "trash-list":
@@ -275,6 +305,35 @@ class FakeCommunityCli:
         self.add_item(doc)
         return self._ok({"action": "created", "count": 1, "dry_run": False, "ids": ["%s/%s" % (share, item)], "kind": "item",
                          "name": doc["name"], "type": kind})
+
+    def _alias_create(self, argv):
+        """`aliases create --vault --prefix --mailbox --name`, as the source of the pinned release reads: the mailbox is the FIRST of the
+        backend's own list that equals the text or contains it (no check for another that contains it too), the suffix is Proton's, the
+        result object carries the address as ``alias``. Anything outside that shape (a suffix, a note, a second mailbox) is refused."""
+        share, prefix, mailbox, name = (self._option(argv, key) for key in ("vault", "prefix", "mailbox", "name"))
+        offered = self.mailboxes if self.alias_options_mailboxes is None else self.alias_options_mailboxes
+        picked = next((box for box in offered if box["email"] == mailbox or mailbox in box["email"]), None) if mailbox else None
+        known = {"--vault=%s" % share, "--prefix=%s" % prefix, "--mailbox=%s" % mailbox, "--name=%s" % name, "--output=json"}
+        if (not prefix or not any(v["share_id"] == share for v in self.vaults) or picked is None or not known >= set(argv[4:])
+                or len(argv) != 9):
+            return self._fail(1, b"refused")
+        self.created += 1
+        item = "A-%d" % self.created
+        address = prefix + ALIAS_SUFFIX
+        self.add_item(seed_alias(share, item, address, "enabled", (picked["email"],), name=name))
+        return self._ok({"action": "created", "alias": address, "count": 1, "dry_run": False, "ids": ["%s/%s" % (share, item)],
+                         "kind": "alias", "name": name})
+
+    def _alias_toggle(self, argv, enable):
+        """`aliases enable|disable REF`: an item that is not an alias is refused (as the producer does), the status is the only change."""
+        pair = self._pair(argv)
+        doc = self.items.get(pair)
+        if doc is None or doc["type"] != "alias":
+            return self._fail(1, b"not an alias")
+        doc["alias_status"] = "enabled" if enable else "disabled"
+        doc["revision"] += 1
+        return self._ok({"action": "enabled" if enable else "disabled", "count": 1, "dry_run": False, "ids": ["%s/%s" % pair],
+                         "kind": "alias", "name": doc["name"]})
 
     def _trash(self, argv):
         """`items trash -- SHARE/ITEM` (kit.Mutate with ui.Trashed): moves one item to the trash, which is recoverable. Exactly the

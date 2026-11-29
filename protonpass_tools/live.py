@@ -93,7 +93,10 @@ def make_port(runner_factory=None):
 # update.note (the community CLI takes the new password and note on stdin as frames), trash.item (`items trash`: recoverable), trash.list
 # (`trash list --vault=SHARE`, the trash of one vault) and trash.restore (`trash restore -- SHARE/ITEM`, one item); permanent
 # `items delete` and `trash empty` are not bound. `fill` and `fill.otp` (browser login fill) are bound here only: `items list`, `items get`
-# and `items totp` of one hand-named SHARE/ITEM; the contract identity stays as the trash operations left it.
+# and `items totp` of one hand-named SHARE/ITEM; the contract identity stays as the trash operations left it. The five alias operations
+# (alias.create, alias.list, alias.mailboxes, alias.disable, alias.enable) are bound here only too: `settings mailboxes list`, `aliases
+# create`, `aliases enable|disable -- SHARE/ITEM`, and the listing and `items get` shapes that already exist; permanent deletion of an alias,
+# its contacts and the change of its mailbox have no shape.
 #
 # Listing coverage (v3), from the SOURCE of the tagged release, not from a run against an account: `items list --vault=SHARE --limit=0`
 # answers the vault's whole collection in one answer (kit/page.go) and the listing drops every trashed item before it prints
@@ -112,7 +115,8 @@ COMMUNITY_CONTRACT = CapabilityContract(
     host_pin=COMMUNITY_HOST,
     platform_pin=("linux", "x86_64"),
     operations=frozenset({"discover", "read.login", "read.note", "create.login", "create.note", "update.login", "update.note",
-                          "trash.item", "trash.list", "trash.restore", "fill", "fill.otp"}),
+                          "trash.item", "trash.list", "trash.restore", "fill", "fill.otp", "alias.create", "alias.list",
+                          "alias.mailboxes", "alias.disable", "alias.enable"}),
     # gates which login selectors are bound; the read itself takes this key of the `items get` JSON
     selector_map={"login.username": "username", "login.email": "email", "login.password": "password"},
     state_map={"Active": "active", "Trashed": "trashed"},

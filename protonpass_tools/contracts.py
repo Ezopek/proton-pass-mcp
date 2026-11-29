@@ -18,6 +18,8 @@ CODES = frozenset({
     # browser login fill: refusals of the fill tool, fixed words only
     "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
     "title_mismatch", "title_not_unique",
+    # create_alias: the chosen mailbox address is contained in another mailbox's address, so the backend might pick the wrong one
+    "mailbox_not_unique",
     # run_with_secret: the command ran (code none), could not be started, or ran out of time (its effect is unknown)
     "spawn_failed", "timeout",
 })
@@ -157,6 +159,8 @@ class SummaryRecord:
     title: str = field(repr=False)
     revision: object = None  # int | None; set only by the fill listing (the snapshot a later `items get` must match)
     urls: tuple = field(default=(), repr=False)  # a login's URL rules as the CLI prints them; set only by the fill listing
+    alias: object = field(default=None, repr=False)  # an alias row's address and status exactly as the CLI printed them (None: not an alias
+    alias_status: object = field(default=None, repr=False)  # row, or the field was absent); only list_aliases judges them
 
 
 @dataclass(frozen=True)
