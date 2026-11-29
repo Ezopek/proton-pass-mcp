@@ -238,7 +238,18 @@ class CreateContact(ContactCase):
         self.assertEqual(self.tool("create_alias_contact", {"vault": "work", "item_id": "A-1"})[0]["code"], "invalid_request")
         self.assertEqual(self.tool("create_alias_contact", {"vault": "work", "email": CONTACT})[0]["code"], "invalid_request")
         self.assertEqual(self.contact(reason="")[0]["code"], "invalid_reason")
+        self.assertEqual(self.contact(reason=5)[0]["code"], "invalid_request")
+        self.assertEqual(self.contact(reason="r" * (16 * 1024))[0]["code"], "invalid_request")  # the request is over its size
         self.assertEqual(self.cli.calls, [])
+
+    def test_the_shortest_address_with_an_at_inside_and_a_one_character_item_id_and_a_reason_are_fine(self):
+        self.cli.add_item(seed_alias("S-1", "Z", "z" + ALIAS_SUFFIX))
+        for email in ("a@b", "a@bc", "ab@c"):
+            with self.subTest(email=email):
+                receipt, _ = self.contact("Z", email, reason="because")
+                self.assertEqual((receipt["outcome"], receipt["email"], receipt["item_id"]), ("ok", email, "Z"))
+        self.assertEqual(self.move(MAILBOX, "Z", reason="because")[0]["outcome"], "ok")
+        self.assertEqual(self.tool("list_alias_contacts", {"vault": "work", "item_id": "Z", "reason": "because"})[0]["outcome"], "ok")
 
     def test_a_configuration_that_loses_the_flag_between_the_read_and_the_write_stops_the_write(self):
         def hook(verb):
@@ -257,6 +268,7 @@ class ListContacts(ContactCase):
         receipt, error = self.contacts()
         self.assertEqual((receipt["outcome"], receipt["code"], error), ("ok", "none", False))
         self.assertEqual(set(receipt), {"schema", "operation", "outcome", "code", "next_action", "observed_at", "vault", "item_id", "contacts"})
+        self.assertEqual((receipt["vault"], receipt["item_id"]), ("work", "A-1"))
         self.assertEqual(receipt["contacts"], [{"email": CONTACT, "reverse_address": REVERSE, "blocked": False},
                                                {"email": OTHER, "reverse_address": "rev2" + REVERSE_SUFFIX, "blocked": True}])
         self.assertNotIn("A private name", json.dumps(receipt))
@@ -321,6 +333,7 @@ class SetMailbox(ContactCase):
     def test_an_alias_that_already_forwards_to_exactly_that_mailbox_is_left_alone(self):
         receipt, error = self.move(MAILBOX)
         self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"], receipt["mailbox"], error), ("ok", "none", "none", MAILBOX, False))
+        self.assertEqual((receipt["item_id"], receipt["vault"]), ("A-1", "work"))
         self.assertEqual((self.steps(), self.cli.writes()), (["get", "mailboxes"], []))
 
     def test_a_mailbox_that_is_unknown_unverified_or_only_part_of_another_is_refused_before_the_write(self):
