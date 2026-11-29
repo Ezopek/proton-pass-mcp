@@ -100,6 +100,7 @@ class FakeCommunityCli:
         self.vaults = []
         self.items = {}
         self.calls = []
+        self.session_directories = []  # the session directory of every process spec, in the order of the calls
         self.faults = {}
         self.created = 0
         self.trash_list_extra = {}  # the same for `trash list`
@@ -154,6 +155,7 @@ class FakeCommunityCli:
     def run(self, spec):
         argv = spec.argv
         self.calls.append((argv, spec.stdin))
+        self.session_directories.append(spec.session_directory)
         verb = self.verb(argv)
         if self.on_call is not None:
             self.on_call(verb)
