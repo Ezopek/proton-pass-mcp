@@ -120,6 +120,7 @@ class Parsers(unittest.TestCase):
         self.assertEqual(cc.parse_contact_created(text(WRITE), CONTACT), "1")
         self.assertEqual(cc.parse_contact_created(text({k: v for k, v in WRITE.items() if k != "name"}), CONTACT), "1")
         self.assertEqual(cc.parse_contact_created(text(dict(WRITE, skipped=0)), CONTACT), "1")
+        self.assertEqual(cc.parse_contact_created(text(dict(WRITE, skipped=0, type="item")), CONTACT), "1")  # every key the producer's object can carry
         for change in ({"action": "updated"}, {"count": 2}, {"count": 0}, {"dry_run": True}, {"dry_run": None}, {"kind": "alias"}, {"ids": []},
                        {"ids": ["1", "2"]}, {"ids": [1]}, {"ids": ["S-1/1"]}, {"ids": [""]}, {"ids": "1"}, {"name": OTHER}, {"extra": 1}):
             with self.subTest(change=change):
