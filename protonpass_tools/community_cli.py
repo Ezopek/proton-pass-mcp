@@ -16,8 +16,9 @@ a write that never started; once the write process is started, every unproved en
 nothing is ever retried. trash (`items trash -- SHARE/ITEM`) and restore (`trash restore -- SHARE/ITEM`) are the same one-item write after an
 `items get` of the target (it must be the requested item, active for a trash and trashed for a restore); trash list is the read
 `trash list --vault=SHARE`, parsed with the item listing's strict rules plus "every row is of this share and trashed".
-alias: `settings mailboxes list` (the account's mailboxes), `aliases create` (one alias with a prefix, one mailbox and a name) and `aliases
-enable|disable -- SHARE/ITEM`; the Core runs these as separate steps (the mailbox list before a create, an `items get` of the new or the
+alias: `settings mailboxes list` (the account's mailboxes), `aliases create` (one alias with a prefix, one mailbox and a name), `aliases
+enable|disable -- SHARE/ITEM`, `aliases contacts create|list -- SHARE/ITEM [EMAIL]` and `items update --mailbox=ADDRESS -- SHARE/ITEM` (the
+alias's one mailbox); the Core runs these as separate steps (the mailbox list before a create, an `items get` of the new or the
 named item around it) and decides on what they return, this module only builds the argv and reads the answers strictly.
 
 Frames carry the exact bytes of a password or a note (leading and trailing whitespace, line breaks and NUL included): nothing is trimmed.
@@ -48,14 +49,18 @@ MAX_FRAME_BYTES = 1 << 20
 FRAME_FIELDS = ("email", "note", "password", "username")  # the frame set of the pinned release (--secret-frames carries all four)
 _FRAMES_FLAG = "--secret-frames=-"
 _TERMINATIONS = ("exited", "limit", "timeout", "spawn_failed")
-_WRITE_ROLES = frozenset({"create", "update", "trash", "restore", "alias_create", "alias_enable", "alias_disable"})
+_WRITE_ROLES = frozenset({"create", "update", "trash", "restore", "alias_create", "alias_enable", "alias_disable", "contact_create",
+                          "mailbox_set"})
 _ACTIVE_STATE = 1  # the CLI's numeric item state (see _STATES): 1 Active, 2 Trashed
 _TRASHED_STATE = 2
 _MUTATION_ACTIONS = {"create": "created", "update": "updated", "trash": "trashed", "restore": "restored", "alias_create": "created",
-                     "alias_enable": "enabled", "alias_disable": "disabled"}
+                     "alias_enable": "enabled", "alias_disable": "disabled", "mailbox_set": "updated"}
 # role -> the operations whose step it may be (the request's selector_id); a role asked for by any other operation is refused
-_ALIAS_ROLES = {"mailboxes": ("alias.mailboxes", "alias.create"), "alias_get": ("alias.create", "alias.disable", "alias.enable"),
-                "alias_create": ("alias.create",), "alias_enable": ("alias.enable",), "alias_disable": ("alias.disable",)}
+_ALIAS_ROLES = {"mailboxes": ("alias.mailboxes", "alias.create", "alias.set_mailbox"),
+                "alias_get": ("alias.create", "alias.disable", "alias.enable", "alias.contact_create", "alias.contact_list", "alias.set_mailbox"),
+                "alias_create": ("alias.create",), "alias_enable": ("alias.enable",), "alias_disable": ("alias.disable",),
+                "contacts": ("alias.contact_list", "alias.contact_create"), "contact_create": ("alias.contact_create",),
+                "mailbox_set": ("alias.set_mailbox",)}
 _PREFIX = re.compile(r"[a-z0-9._-]{1,40}")  # what an alias prefix may be, whoever chose it
 _MAILBOX_BYTES = 320
 
@@ -156,6 +161,20 @@ def _alias_create_shape(rest):
             and rest[4] == "--output=json")
 
 
+def _is_contact_email(value):
+    """A contact's address: one token as a mailbox is (no white space, not an option) with an ``@`` that is neither its first nor its last."""
+    return _is_mailbox(value) and "@" in value[1:-1]
+
+
+def _alias_contacts_shape(tail):
+    """tail = the tokens after `pass aliases contacts`: `list --limit=0 --output=json -- SHARE/ITEM` or `create --output=json -- SHARE/ITEM
+    EMAIL`. No --name, and no block, allow or delete verb exists to name."""
+    if tail[:1] == ("list",):
+        return len(tail) == 5 and tail[1:4] == ("--limit=0", "--output=json", "--") and _is_pair(tail[4])
+    return (tail[:1] == ("create",) and len(tail) == 5 and tail[1:3] == ("--output=json", "--") and _is_pair(tail[3])
+            and _is_contact_email(tail[4]))
+
+
 def argv_allowed(argv, executable):
     """True only for this adapter's shapes; every value is one safe single token (a pair after `--`)."""
     if type(argv) is not tuple or len(argv) < 4 or any(type(part) is not str for part in argv) or argv[0] != executable:
@@ -173,10 +192,13 @@ def argv_allowed(argv, executable):
     if rest[:3] == ("pass", "settings", "mailboxes"):
         return rest[3:] == ("list", "--limit=0", "--output=json")  # the whole list of the account's mailboxes, and no other settings verb
     if rest[:2] == ("pass", "aliases"):
-        # `create`, and ONE hand-named SHARE/ITEM for enable and disable; the listing and the contacts have no shape here
+        # `create`, ONE hand-named SHARE/ITEM for enable and disable, and the contacts of one alias (list and create); a contact's block,
+        # allow and delete have no shape here
         verb, tail = rest[2], rest[3:]
         if verb == "create":
             return _alias_create_shape(tail)
+        if verb == "contacts":
+            return _alias_contacts_shape(tail)
         return verb in ("enable", "disable") and len(tail) == 3 and tail[0] == "--output=json" and tail[1] == "--" and _is_pair(tail[2])
     if rest[:2] != ("pass", "items"):
         return False
@@ -185,8 +207,9 @@ def argv_allowed(argv, executable):
         return len(tail) == 3 and _option(tail[0], "vault", _is_ref) and tail[1] == "--limit=0" and tail[2] == "--output=json"
     if verb in ("get", "totp"):  # totp: the current two-factor code of ONE hand-named SHARE/ITEM (the reference form of `get`)
         return len(tail) == 3 and tail[0] == "--output=json" and tail[1] == "--" and _is_pair(tail[2])
-    if verb == "update":
-        return len(tail) == 4 and tail[0] == _FRAMES_FLAG and tail[1] == "--output=json" and tail[2] == "--" and _is_pair(tail[3])
+    if verb == "update":  # the frames of a login or a note, or (an alias) the ONE mailbox it forwards to; never both
+        return (len(tail) == 4 and (tail[0] == _FRAMES_FLAG or _option(tail[0], "mailbox", _is_mailbox)) and tail[1] == "--output=json"
+                and tail[2] == "--" and _is_pair(tail[3]))
     if verb == "trash":
         # ONE hand-named SHARE/ITEM and nothing else: no filter, --all, --limit, --yes or second ref can be expressed, so the CLI's
         # selection step has exactly one item to act on and (Action Trashed, Cost OutOfSight) asks no question for a typed reference.
@@ -240,6 +263,21 @@ def build_alias_create_argv(executable, share_id, prefix, mailbox, title):
 
 def build_alias_toggle_argv(executable, enabled, share_id, item_id):
     return _built((executable, "pass", "aliases", "enable" if enabled else "disable", "--output=json", "--", "%s/%s" % (share_id, item_id)),
+                  executable)
+
+
+def build_contacts_argv(executable, share_id, item_id):
+    return _built((executable, "pass", "aliases", "contacts", "list", "--limit=0", "--output=json", "--", "%s/%s" % (share_id, item_id)),
+                  executable)
+
+
+def build_contact_create_argv(executable, share_id, item_id, email):
+    return _built((executable, "pass", "aliases", "contacts", "create", "--output=json", "--", "%s/%s" % (share_id, item_id), email),
+                  executable)
+
+
+def build_mailbox_set_argv(executable, share_id, item_id, mailbox):
+    return _built((executable, "pass", "items", "update", "--mailbox=%s" % mailbox, "--output=json", "--", "%s/%s" % (share_id, item_id)),
                   executable)
 
 
@@ -419,6 +457,41 @@ def parse_mailboxes(stdout):
     return tuple({"email": row["email"], "default": row["default"], "verified": row["verified"]} for row in rows)
 
 
+_CONTACT_ENVELOPE = frozenset(("contacts",) + _ENVELOPE_EXTRA)
+_CONTACT_REQUIRED = ("id", "email", "reverse_alias")
+_CONTACT_COUNTS = ("forwarded", "replied", "blocked_in", "created")
+
+
+def parse_contacts(stdout):
+    """The contacts of `aliases contacts list --limit=0` -> tuple of {"id", "email", "reverse_alias", "blocked"} (blocked: a bool, or None when
+    the row does not say). The name and the counters are checked and dropped. A partial answer is malformed, as for the mailboxes."""
+    doc = _envelope(stdout, "contacts", _CONTACT_ENVELOPE)
+    rows = doc["contacts"]
+    _check(not doc.get("has_more") and not doc.get("limited") and not doc.get("skipped") and doc.get("total", len(rows)) == len(rows))
+    for row in rows:
+        _check(_is(row, dict) and set(_CONTACT_REQUIRED) <= set(row) <= set(_CONTACT_REQUIRED) | {"name", "blocked"} | set(_CONTACT_COUNTS))
+        _check(_is(row["id"], int) and _ref_text(row["email"]) and _ref_text(row["reverse_alias"]))
+        _check(all(_is(row[name], int) for name in _CONTACT_COUNTS if name in row))
+        _check(("name" not in row or _is(row["name"], str)) and ("blocked" not in row or _is(row["blocked"], bool)))
+    return tuple({"id": str(row["id"]), "email": row["email"], "reverse_alias": row["reverse_alias"], "blocked": row.get("blocked")}
+                 for row in rows)
+
+
+def parse_contact_created(stdout, email):
+    """The id of the contact `aliases contacts create` made, or None when its output does not prove it: the producer's own result object
+    (action created, count 1, no dry run, kind contact, the one id of the new contact, the requested address as its name)."""
+    try:
+        doc = _load_json(stdout)
+    except MalformedOutput:
+        return None
+    if not (_is(doc, dict) and {"action", "count", "dry_run", "kind", "ids"} <= set(doc) <= _MUTATION_KEYS and _is(doc["ids"], list)):
+        return None
+    if (doc["action"] != "created" or doc["count"] != 1 or doc["dry_run"] is not False or doc["kind"] != "contact" or len(doc["ids"]) != 1
+            or not _is(doc["ids"][0], str) or not _is_ref(doc["ids"][0]) or doc.get("name", email) != email):
+        return None
+    return doc["ids"][0]
+
+
 def parse_fill_item(stdout, request, contract):
     """The login a fill uses, from its one `items get`: the snapshot facts (state, revision, URL rules), the login texts and a bare
     ``has_totp`` (a stored seed, in the login or in a totp custom field as `items totp` itself looks). The seed is never copied."""
@@ -580,6 +653,16 @@ class CommunityAdapter:
             return {"main": build_alias_create_argv(exe, share, fields["prefix"], fields["mailbox"], request.title), "prefix": fields["prefix"]}
         if role == "alias_get":
             return {"main": build_get_argv(exe, share, request.item_id)}
+        if role == "contacts":
+            return {"main": build_contacts_argv(exe, share, request.item_id)}
+        if role in ("contact_create", "mailbox_set"):
+            name = "email" if role == "contact_create" else "mailbox"
+            fields = request.fields
+            if type(fields) is not dict or set(fields) != {name}:
+                raise ValueError("this alias step names one %s" % name)
+            if role == "mailbox_set":
+                return {"main": build_mailbox_set_argv(exe, share, request.item_id, fields[name])}
+            return {"main": build_contact_create_argv(exe, share, request.item_id, fields[name]), "email": fields[name]}
         return {"main": build_alias_toggle_argv(exe, role == "alias_enable", share, request.item_id)}
 
     @staticmethod
@@ -734,6 +817,13 @@ class CommunityAdapter:
             if role == "alias_get":
                 return PortResult("qualified_success", "exited", contained, out_n, err_n,
                                   value=parse_alias_item(outcome.stdout, request, request.contract))
+            if role == "contacts":
+                return PortResult("qualified_success", "exited", contained, out_n, err_n, value=parse_contacts(outcome.stdout))
+            if role == "contact_create":
+                contact_id = parse_contact_created(outcome.stdout, plan["email"])
+                if contact_id is None:  # only the producer's own result object proves the create
+                    return _failed("exited", contained, out_n, err_n)
+                return PortResult("qualified_success", "exited", contained, out_n, err_n, value={"contact_id": contact_id})
             if role == "alias_create":
                 state, new_id, address = parse_alias_created(outcome.stdout, request.share_id, plan["prefix"])
                 if state != "id":  # the producer's own result object with an address that fits the prefix proves the create

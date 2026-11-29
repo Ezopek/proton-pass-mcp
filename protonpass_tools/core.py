@@ -40,10 +40,13 @@ LIMIT_REASONS = ("matches_over_limit", "output_limit", "records_limit", "timeout
 WRITE_OPERATIONS = ("create.login", "create.note", "update.login", "update.note", "trash.item", "trash.restore")
 TRASH_LIST = "trash.list"
 FILL = "fill"  # browser login fill: called by the host-boundary handler with the page's real origin, never by the model
-# Email aliases. create needs the vault's `create` flag, disable and enable its `update` flag, and the two listings its `titles` flag: there is no
-# flag of their own. Nothing here removes an alias for good, adds a contact or changes the mailbox of an alias that exists.
-ALIAS_WRITES = frozenset({"alias.create", "alias.disable", "alias.enable"})
-ALIAS_OPERATIONS = ("alias.create", "alias.list", "alias.mailboxes", "alias.disable", "alias.enable")
+# Email aliases. A new alias and a new contact need the vault's `create` flag, disable, enable and the change of the mailbox its `update` flag,
+# and the three listings its `titles` flag: there is no flag of their own. Nothing here removes an alias or a contact for good, blocks or
+# allows a contact, or changes anything of an alias but its status and its one mailbox.
+ALIAS_CREATES = ("alias.create", "alias.contact_create")
+ALIAS_WRITES = frozenset(ALIAS_CREATES + ("alias.disable", "alias.enable", "alias.set_mailbox"))
+ALIAS_OPERATIONS = ("alias.create", "alias.list", "alias.mailboxes", "alias.disable", "alias.enable", "alias.contact_create",
+                    "alias.contact_list", "alias.set_mailbox")
 OPERATIONS = ("status", "discover", "read.login", "read.note", TRASH_LIST, FILL) + WRITE_OPERATIONS + ALIAS_OPERATIONS
 PREFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"  # the characters of a prefix this server makes up ...
 PREFIX_LENGTH = 10  # ... and how many
@@ -469,6 +472,27 @@ def _parse_alias_create(args, limits):
     return SimpleNamespace(names=(vault,), vault=vault, title=title, mailbox=mailbox, prefix=prefix)
 
 
+def _parse_alias_address(key):
+    """alias.contact_create (``email``, the correspondent's address: one token without white space, not starting with ``-``, with an ``@``
+    inside) and alias.set_mailbox (``mailbox``, compared exactly with the account's verified mailboxes later): the alias's ``vault`` and
+    ``item_id`` and that one address (and an optional reason)."""
+    def parse(args, limits):
+        _closed_dict(args, {"vault", "item_id", key, "reason"}, {"vault", "item_id", key})
+        _check_request_size(args, limits)
+        vault = _text(args["vault"], 1 << 20)
+        item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+        address = _text(args[key], limits.title_query_bytes, 1)
+        if _has_control(item_id) or _has_control(address):
+            raise _Refuse(INVALID_REQUEST)
+        if key == "email" and (any(ch.isspace() for ch in address) or address.startswith("-") or "@" not in address[1:-1]):
+            raise _Refuse(INVALID_REQUEST)
+        if "reason" in args:
+            _text(args["reason"], 1 << 20)
+        return SimpleNamespace(names=(vault,), vault=vault, title=None, item_id=item_id, fields=None, address=address)
+
+    return parse
+
+
 def _parse_fill(args, limits):
     """fill: built by the host-boundary handler, never taken from the model. ``origin`` is the page's real top-level origin in the form
     ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` and ``item_id`` (both optional) are the model's choice
@@ -500,7 +524,8 @@ def _parse_fill(args, limits):
 _PARSERS = {"status": _parse_status, FILL: _parse_fill, "discover": _parse_discover, "read.login": _parse_read,
             "read.note": _parse_read_note, "trash.item": _parse_trash, "trash.restore": _parse_trash, TRASH_LIST: _parse_trash_list,
             "alias.create": _parse_alias_create, "alias.list": _parse_trash_list, "alias.mailboxes": _parse_trash_list,
-            "alias.disable": _parse_trash, "alias.enable": _parse_trash,
+            "alias.disable": _parse_trash, "alias.enable": _parse_trash, "alias.contact_list": _parse_trash,
+            "alias.contact_create": _parse_alias_address("email"), "alias.set_mailbox": _parse_alias_address("mailbox"),
             **{op: _parse_write(op) for op in WRITE_OPERATIONS if op not in ("trash.item", "trash.restore")}}
 _UNTITLED_PARSERS = {"read.login": partial(_parse_read, titled=False), "read.note": partial(_parse_read_note, titled=False)}
 
@@ -604,8 +629,8 @@ class Core:
             return vault.trash and vault.titles
         if operation == FILL:  # the vault's own settings; neither search, titles nor any read selector is involved
             return vault.fill and (vault.fill_otp or not getattr(request, "otp_granted", False))
-        if operation in ALIAS_OPERATIONS:  # the vault's existing flags: create for a new alias, update for the toggles, titles for the listings
-            return vault.create if operation == "alias.create" else vault.update if operation in ALIAS_WRITES else vault.titles
+        if operation in ALIAS_OPERATIONS:  # the vault's existing flags: create for a new alias or contact, update for the other writes, titles for the listings
+            return vault.create if operation in ALIAS_CREATES else vault.update if operation in ALIAS_WRITES else vault.titles
         if operation in WRITE_OPERATIONS:  # the vault's own independent write flag; no read, search or titles permission is involved
             if operation in ("trash.item", "trash.restore"):
                 return vault.trash
@@ -652,8 +677,8 @@ class Core:
             for flag, names in ((vault.create, ("create.login", "create.note")), (vault.update, ("update.login", "update.note")),
                                 (vault.trash, ("trash.item", "trash.restore")), (vault.trash and vault.titles, (TRASH_LIST,)),
                                 (vault.fill, (FILL,)), (vault.fill and vault.fill_otp, ("fill.otp",)),
-                                (vault.create, ("alias.create",)), (vault.update, ("alias.disable", "alias.enable")),
-                                (vault.titles, ("alias.list", "alias.mailboxes"))):
+                                (vault.create, ALIAS_CREATES), (vault.update, ("alias.disable", "alias.enable", "alias.set_mailbox")),
+                                (vault.titles, ("alias.list", "alias.mailboxes", "alias.contact_list"))):
                 for name in names:
                     if flag:
                         operations[name] = {"enabled": contract is not None and name in contract.operations, "reason_required": False}
@@ -1005,11 +1030,14 @@ class Core:
 
     # -- email aliases ------------------------------------------------------------------------------
     def _alias(self, operation, request, snapshot, contract, observed_at, state):
-        """The five alias operations. Every one runs its steps under one concurrency slot and one deadline, the configuration is re-read
+        """The eight alias operations. Every one runs its steps under one concurrency slot and one deadline, the configuration is re-read
         before each step (``_precheck``), and no write is ever retried. ``alias.create``: the account's mailboxes, the choice of one, the
         create, then an `items get` of the new item that must show what was asked for. ``alias.disable`` / ``alias.enable``: an `items get`
         of the item (it must be an active alias), then the write unless the alias is already in the state asked for. ``alias.list``: the
-        vault's active aliases. ``alias.mailboxes``: the account's mailboxes."""
+        vault's active aliases. ``alias.mailboxes``: the account's mailboxes. ``alias.contact_create``: an `items get` of the item (an active
+        alias), the create, then the alias's contacts, which must show the new one (the create does not print the reverse address).
+        ``alias.contact_list``: an `items get` of the item, then its contacts. ``alias.set_mailbox``: an `items get`, the mailboxes, the
+        choice of one, the update unless the alias already forwards to exactly that one, then an `items get` that must show it."""
         limits = self._limits
         deadline = state["t0"] + limits.wall_clock_s
         session = snapshot.session
@@ -1020,6 +1048,12 @@ class Core:
         try:
             if operation == "alias.create":
                 return self._alias_create(steps, observed_at)
+            if operation == "alias.contact_create":
+                return self._alias_contact_create(steps, observed_at)
+            if operation == "alias.contact_list":
+                return self._alias_contact_list(steps, observed_at)
+            if operation == "alias.set_mailbox":
+                return self._alias_set_mailbox(steps, observed_at)
             if operation in ALIAS_WRITES:
                 return self._alias_toggle(steps, observed_at)
             if operation == "alias.list":
@@ -1083,6 +1117,57 @@ class Core:
         port_request = self._alias_request(steps, "alias_enable" if enable else "alias_disable", request.item_id, self._limits.item_stdout_bytes)
         _, triple, change = self._dispatch_write(port_request, steps.contract)
         return _receipt(steps.operation, triple, observed_at, change=change, **(known if triple is OK else {}))
+
+    def _alias_contact_create(self, steps, observed_at):
+        request = steps.request
+        self._require_alias(self._alias_read(steps, "alias_get", request.item_id, self._limits.item_stdout_bytes))
+        port_request = self._alias_request(steps, "contact_create", request.item_id, self._limits.item_stdout_bytes, None,
+                                           {"email": request.address})
+        result, triple, change = self._dispatch_write(port_request, steps.contract)
+        known = {"item_id": request.item_id, "vault": request.vault}
+        if triple is not OK:
+            return _receipt(steps.operation, triple, observed_at, change=change)
+        try:
+            # the reverse address is read only from the contacts the backend now holds: the one with the id the create printed and the address
+            # asked for (the write itself is not repeated, and no match or two matches prove nothing)
+            contact_id = result.value.get("contact_id") if type(result.value) is dict else None
+            found = [row for row in self._alias_read(steps, "contacts", request.item_id, self._limits.metadata_stdout_bytes)
+                     if row["id"] == contact_id]
+            if len(found) == 1 and found[0]["email"].casefold() == request.address.casefold():
+                return _receipt(steps.operation, OK, observed_at, change="made", email=found[0]["email"],
+                                reverse_address=found[0]["reverse_alias"], **known)
+        except Exception:  # noqa: BLE001 - the write was started: any later failure leaves it unproved, never "nothing changed"
+            pass
+        return _receipt(steps.operation, UNCERTAIN_WRITE, observed_at, change="unknown", **known)
+
+    def _alias_contact_list(self, steps, observed_at):
+        request = steps.request
+        self._require_alias(self._alias_read(steps, "alias_get", request.item_id, self._limits.item_stdout_bytes))
+        contacts = [dict({"email": row["email"], "reverse_address": row["reverse_alias"]},
+                         **({"blocked": row["blocked"]} if type(row["blocked"]) is bool else {}))
+                    for row in self._alias_read(steps, "contacts", request.item_id, self._limits.metadata_stdout_bytes)]
+        return _receipt(steps.operation, OK, observed_at, vault=request.vault, item_id=request.item_id, contacts=contacts)
+
+    def _alias_set_mailbox(self, steps, observed_at):
+        request = steps.request
+        item = self._alias_read(steps, "alias_get", request.item_id, self._limits.item_stdout_bytes)
+        self._require_alias(item)
+        boxes = self._alias_read(steps, "mailboxes", None, self._limits.metadata_stdout_bytes)
+        mailbox = self._choose_mailbox(boxes, request.address)
+        known = {"item_id": request.item_id, "vault": request.vault}
+        if item["alias_mailboxes"] == (mailbox,):
+            return _receipt(steps.operation, OK, observed_at, mailbox=mailbox, **known)  # already so: nothing is written (``call`` says change none)
+        port_request = self._alias_request(steps, "mailbox_set", request.item_id, self._limits.item_stdout_bytes, None, {"mailbox": mailbox})
+        _, triple, change = self._dispatch_write(port_request, steps.contract)
+        if triple is not OK:
+            return _receipt(steps.operation, triple, observed_at, change=change)
+        try:
+            after = self._alias_read(steps, "alias_get", request.item_id, self._limits.item_stdout_bytes)  # the write itself is not repeated
+            if after.get("type") == "alias" and after.get("alias_mailboxes") == (mailbox,):
+                return _receipt(steps.operation, OK, observed_at, change="made", mailbox=mailbox, **known)
+        except Exception:  # noqa: BLE001 - the write was started: any later failure leaves it unproved, never "nothing changed"
+            pass
+        return _receipt(steps.operation, UNCERTAIN_WRITE, observed_at, change="unknown", **known)
 
     def _alias_list(self, steps, observed_at):
         """The aliases of ONE vault (active ones: the backend's listing leaves the trash out), as ``search`` finds them: ``complete`` is the

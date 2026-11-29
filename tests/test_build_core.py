@@ -26,6 +26,7 @@ class DefaultCore(HarnessCase):
                 "titles": True,
                 "operations": {
                     "alias.list": {"enabled": False, "reason_required": False},  # the alias listings need `titles` only
+                    "alias.contact_list": {"enabled": False, "reason_required": False},
                     "alias.mailboxes": {"enabled": False, "reason_required": False},
                     "discover": {"enabled": False, "reason_required": False},
                     "read.login": {"enabled": False, "reason_required": False},

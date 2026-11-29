@@ -907,14 +907,14 @@ class Permissions(AliasCase):
 
     def test_status_shows_each_alias_operation_under_its_own_flag(self):
         self.configure(work={"read": [], "create": True})
-        self.assertEqual(sorted(op for op in self.tool("status", {})[0]["scope"]["work"]["operations"] if op.startswith("alias")), ["alias.create"])
+        self.assertEqual(sorted(op for op in self.tool("status", {})[0]["scope"]["work"]["operations"] if op.startswith("alias")), ["alias.contact_create", "alias.create"])
         self.configure(work={"read": [], "update": True})
         self.assertEqual(sorted(op for op in self.tool("status", {})[0]["scope"]["work"]["operations"] if op.startswith("alias")),
-                         ["alias.disable", "alias.enable"])
+                         ["alias.disable", "alias.enable", "alias.set_mailbox"])
         self.configure(work={"read": [], "titles": True})
         scope = self.tool("status", {})[0]["scope"]["work"]["operations"]
-        self.assertEqual(sorted(op for op in scope if op.startswith("alias")), ["alias.list", "alias.mailboxes"])
-        self.assertTrue(scope["alias.list"]["enabled"] and scope["alias.mailboxes"]["enabled"])  # the community contract binds them
+        self.assertEqual(sorted(op for op in scope if op.startswith("alias")), ["alias.contact_list", "alias.list", "alias.mailboxes"])
+        self.assertTrue(all(scope[op]["enabled"] for op in ("alias.list", "alias.mailboxes", "alias.contact_list")))  # the community contract binds them
 
 
 class Everything(AliasCase):

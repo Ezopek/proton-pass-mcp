@@ -198,7 +198,8 @@ class EnabledWiring(LiveCase):
         self.assertEqual(triple(status), OK)
         work = status["scope"]["work"]
         self.assertEqual({k: v["enabled"] for k, v in work["operations"].items()},
-                         {"discover": True, "read.login": True, "read.note": True, "alias.list": False, "alias.mailboxes": False})  # the official contract binds no alias
+                         {"discover": True, "read.login": True, "read.note": True, "alias.list": False, "alias.mailboxes": False,
+                          "alias.contact_list": False})  # the official contract binds no alias
         self.assertEqual(work["read"], {"login.password": {"enabled": True}, "login.username": {"enabled": False},
                                         "note.body": {"enabled": True}})
         self.assertEqual((self.factory_calls, self.cli.specs), ([], []))  # "enabled" means contract bound: no runner, no process
