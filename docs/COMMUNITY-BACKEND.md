@@ -223,6 +223,25 @@ confirmed for the zero-skipped case, and the trashed item was absent from the de
 - One account, one session, one day. This is qualification of the adopted journey on synthetic data, not production readiness or
   activation.
 
+## The weekly check
+
+The workflow `.github/workflows/backend-watch.yml` runs every Monday and on request (`workflow_dispatch`); it has no pull request or push
+trigger. It reads the pinned fork release, its upstream base and the SHA-256 from the code (`COMMUNITY_BACKEND_VALUE`, `live.COMMUNITY_HOST`,
+`live.COMMUNITY_PIN`), downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
+nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the base (for the pin
+above `v5.1.0`) with the latest release of `roman-16/proton-cli`; "newer" means a higher version. The decision code is
+`scripts/backend_watch.py`, tested offline by `tests/test_backend_watch.py`.
+
+It reports through one issue of this repository with the fixed title "Pinned backend: newer release or known vulnerability" (no label). When
+there is a finding (a GO- ID, with its CVE aliases where govulncheck gives them), a newer upstream release, or both, it opens the issue or
+updates the open one with the pinned release and its base, the latest release with a link to its notes, and the findings. When both
+checks are clean it creates nothing and closes an open issue with a comment linking the run; a later finding opens a new issue. A failure of
+the check itself (download, hash, API, govulncheck) fails the run and leaves the issue as it is.
+
+When the issue opens: read the release notes and the findings with the operator, then file the pin move as a separate request and follow
+"Upgrading the binary". The workflow never changes `live.COMMUNITY_PIN`, the fork or any file here, never opens a pull request and has only
+`contents: read` and `issues: write`.
+
 ## Upgrading the binary
 
 A new binary is never accepted by an operator-supplied hash. A new release needs a new immutable verified record in Ezopek/proton-cli
