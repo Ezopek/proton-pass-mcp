@@ -252,6 +252,19 @@ class Parsers(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(cc.MalformedOutput):
                 cc.parse_alias_item(self.text(bad), request, COMMUNITY_CONTRACT)
 
+    def test_a_listing_row_is_read_strictly(self):
+        from protonpass_tools.live import COMMUNITY_CONTRACT
+
+        request = mock.Mock(vault_id="V-1")
+        row = {"share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login"}
+        every = dict(row, create_time=1, modify_time=2, last_use_time=3, name="n", username="u", email="e", urls=[], folder_id="f", folder="f",
+                     shares=1, access="a", alias="x", alias_status="enabled", risk="r", reuse_group="g", excluded=False)
+        self.assertEqual(len(cc.parse_item_list(self.text({"items": [every], "count": 1}), request, COMMUNITY_CONTRACT)[0]), 1)
+        for bad in (dict(row, share_id=""), dict(row, item_id=""), dict(row, revision="1"), dict(row, name=5), dict(row, name="\ud800"), dict(row, extra=1),
+                    dict(row, state=3), dict(row, type="other")):
+            with self.subTest(bad=bad), self.assertRaises(cc.MalformedOutput):
+                cc.parse_item_list(self.text({"items": [bad], "count": 1}), request, COMMUNITY_CONTRACT)
+
     def test_a_listing_row_keeps_the_alias_and_its_status_for_an_alias_only_and_never_judges_them(self):
         from protonpass_tools.live import COMMUNITY_CONTRACT
 
@@ -744,6 +757,7 @@ class Listings(AliasCase):
         receipt, error = self.tool("list_aliases", {"vault": "work"})
         self.assertEqual((receipt["outcome"], receipt["code"], receipt["complete"], error), ("ok", "none", True, False))
         self.assertEqual(set(receipt), {"schema", "operation", "outcome", "code", "next_action", "observed_at", "vault", "items", "complete"})
+        self.assertEqual(receipt["vault"], "work")
         self.assertEqual(receipt["items"], [
             {"id": "A-1", "title": "A-1", "address": "one" + ALIAS_SUFFIX, "enabled": True, "state": "active"},
             {"id": "A-2", "title": "A-2", "address": "two" + ALIAS_SUFFIX, "enabled": False, "state": "active"}])
@@ -929,6 +943,8 @@ class Boundaries(AliasCase):
         self.cli.calls.clear()
         receipt, _ = self.create(title="t" * (128 * 1024 + 1))
         self.assertEqual((receipt["code"], self.cli.calls), ("invalid_request", []))
+        receipt, _ = self.create(title="t" * 100000, vault="v" * 100000)  # each of them fits, together they are more than a write request may be
+        self.assertEqual((receipt["code"], self.cli.calls), ("invalid_request", []))
 
     def test_a_mailbox_of_one_character_is_looked_up_and_not_found(self):
         receipt, _ = self.create(mailbox="x")
@@ -1063,6 +1079,13 @@ class ThePortBehindTheCore(AliasCase):
         port = self.Scripted(self.BOXES, made, PortResult("qualified_success", "exited", True, 10, 0, value=dict(self.ITEM, alias=None)))
         self.serve_with(port)
         self.assertEqual(self.create()[0]["outcome"], "uncertain_write")
+
+    def test_a_failure_of_the_core_itself_after_the_write_was_started_is_an_uncertain_write(self):
+        made = PortResult("qualified_success", "exited", True, 10, 0, value={"address": "x" + ALIAS_SUFFIX}, item_id="A-1")
+        self.serve_with(self.Scripted(self.BOXES, made))
+        with mock.patch.object(core.Core, "_write_triple", side_effect=RuntimeError("boom")):
+            receipt, _ = self.create()
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"]), ("uncertain_write", "commit_unknown", "unknown"))
 
     def test_a_write_the_port_says_was_not_started_changed_nothing(self):
         refused = PortResult("unclassified", "spawn_failed", False, 0, 0, dispatch="not_started")
