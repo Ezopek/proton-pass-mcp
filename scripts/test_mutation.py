@@ -184,7 +184,7 @@ def main():
         counts, survivors = collect(work, rows)
         if code != 0 or not any(counts.values()):  # the tool could not run: show why, by running the unmutated tests in the same sandbox
             run(bwrap(work, venv) + ["--chdir", "/work/mutants", "/venv/bin/python", "-B", "-m", "pytest", "-x", "-q", "--tb=short", "-p", "no:cacheprovider",
-                                     "--ignore=tests/test_static_imports.py", "tests/"], stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                                     "--ignore=tests/test_static_imports.py", "--ignore=tests/test_backend_watch.py", "tests/"], stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         version = subprocess.run([os.path.join(venv, "bin", "python"), "-c", "import importlib.metadata as m; print(m.version('mutmut'))"],
                                  capture_output=True, text=True, check=False).stdout.strip()
         text = report(counts, survivors, version)
