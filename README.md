@@ -1,5 +1,5 @@
 # proton-pass-mcp
-Stdio MCP server for Proton Pass over proton-cli: search, use secrets in processes without exposing them, browser login fill, create, update and trash
+Stdio MCP server for Proton Pass over proton-cli: search, use secrets in processes without exposing them, browser login fill, create, update and trash, email aliases
 
 ## Layout
 
@@ -16,7 +16,7 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
-network). It offers thirteen tools. Only `read_login` and `read_note` return a secret value; the seven management tools (below) change the vault and return receipts only.
+network). It offers eighteen tools. Only `read_login` and `read_note` return a secret value; the seven management tools and the five alias tools (below) change the vault and return receipts only (the two alias listings return addresses, which are personal data and not secrets).
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
 - `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
@@ -94,6 +94,38 @@ network). It offers thirteen tools. Only `read_login` and `read_note` return a s
     If that line cannot be written the answer is `audit_unavailable`, and for a write it still carries `change` (and, for a create, `item_id` and `vault`),
     because the write has already happened. An empty value cannot be written by an update (the backend's frame format has no empty value): it is refused.
 
+- Alias tools: `create_alias(vault, title, mailbox?, prefix?)`, `list_aliases(vault)`, `list_mailboxes(vault)`, `disable_alias(vault, item_id)` and
+  `enable_alias(vault, item_id)`. Each is one core operation (`alias.create`, `alias.list`, `alias.mailboxes`, `alias.disable`, `alias.enable`) and takes
+  an optional `reason`. An alias is an address that forwards mail to one of the user's own mailboxes, so a website gets the alias and not the real address.
+  - **Permissions** (per vault, read on every call, off by default; there is no flag of their own): `create` for `create_alias`, `update` for `disable_alias`
+    and `enable_alias`, `titles` for `list_aliases` and `list_mailboxes`. A vault without the flag is refused with `scope_denied` before the backend is asked.
+    Because the tools need no flag of their own, a vault that already has `create`, `update` or `titles` on gets them when the server is updated; turn the
+    tools off on the client side if that is not wanted.
+  - **`create_alias`** takes the entry's `title` (the name of the entry, for example the website; with the community backend it is an argument of the backend
+    process, as for `create_login`), an optional `mailbox` and an optional `prefix`. Without `prefix` the server makes up 10 characters of `a-z0-9` with the
+    `secrets` module; a `prefix` the model gives must be 1 to 40 characters of `[a-z0-9._-]` or the call is `invalid_request` and nothing is written. The domain
+    is the one Proton offers first (there is no domain argument). The mailbox is chosen before anything is written: the server lists the account's mailboxes;
+    a named `mailbox` must be, character for character and with the case, the address of a **verified** mailbox of that list; without one the mailbox marked
+    default is used and must be verified (both else `invalid_request`, `change: none`). The backend would pick a mailbox whose address equals or *contains*
+    the text it is given, so an address that another listed mailbox's address contains is refused with `mailbox_not_unique` (outcome `denied`,
+    `contact_operator`, `change: none`) even when the other mailbox is not verified. After the write an `items get` of the new item must show an alias,
+    the address the backend printed, exactly the one chosen mailbox and the status `enabled`. The result is `item_id`, `vault`, `address`, `mailbox` and
+    `enabled: true`. Anything else (a result or a control read that does not fit, or any error after the write started) is `uncertain_write` /
+    `commit_unknown` with `change: unknown` and the `item_id` when it is known; nothing is retried, so call `list_aliases` before trying again (a second
+    create makes a second alias, and Proton limits how many there can be). The server cannot delete an alias for good.
+  - **`disable_alias` and `enable_alias`** first read the item: it must be an alias that is not in the trash (a login, or an alias in the trash, is
+    `field_missing`, nothing is written) and its status must be `enabled` or `disabled` (else `schema_mismatch`). An alias that is already in the state asked for
+    is not written again: `ok`, `change: none`, so calling again is safe, also after `commit_unknown`. **An alias in the trash keeps forwarding mail**; only
+    disabling stops it, which is what the descriptions of `disable_alias` and `trash_item` say (`trash_item` itself is unchanged). To stop the mail of an alias in
+    the trash: `trash_restore`, then `disable_alias`.
+  - **`list_aliases`** returns `items` (`id`, `title`, `address`, `enabled`, `state`) of the vault's aliases that are not in the trash, and `complete`
+    (the same rule as `search`: false when the listing may be partial, with outcome `incomplete`). **`list_mailboxes`** returns `mailboxes` (`email`,
+    `default`, `verified`) of the account; the mailboxes belong to the account, `vault` only names the permission and the audit line. A mailbox list that
+    is partial is `schema_mismatch`.
+  - **What the model sees and what is logged.** The model sees alias addresses, mailbox addresses and entry titles: personal data, not secrets. The audit
+    line keeps its fields (`tool`, `vault`, `item_id`, `outcome`, `code`, `time`); no address, prefix, mailbox or title is written to it, and `item_id` is the
+    new id for a `create_alias` whose id is known.
+
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
 `127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full
 control of the browser, so keep it on a loopback or otherwise private address. Approval of each `login` is the MCP client's permission
@@ -112,6 +144,7 @@ Optional arguments: `--config FILE`, `--audit-log FILE` and `--cdp-endpoint HOST
 the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork
 release), the backend session (`session.directory`) and, per vault, the permissions `search`, `titles`, `read`, `create`, `update`,
 `trash`, `fill` and `fill_otp`. Every permission is off unless the file turns it on; `fill_otp` takes effect only together with `fill`.
+The alias tools use `create`, `update` and `titles`; there is no key of their own, and any other key still refuses the whole file.
 Paths are absolute (no `~`). The file is read again on every call, so a change applies to the next call without a restart; the server
 never writes it. A missing or invalid file fails closed: every call answers `unavailable` with the code `capability_disabled`.
 
