@@ -86,7 +86,7 @@ class Listing(ToolsCase):
         self.assertEqual(list(tools), [
             "status", "login", "search", "run_with_secret", "read_login", "read_note", "create_login", "create_note",
             "update_login", "update_note", "trash_item", "trash_list", "trash_restore", "create_alias", "list_aliases", "list_mailboxes",
-            "disable_alias", "enable_alias"])
+            "disable_alias", "enable_alias", "create_alias_contact", "list_alias_contacts", "set_alias_mailbox"])
         self.assertEqual(set(tools["search"]["inputSchema"]["properties"]),
                          {"vaults", "query", "mode", "type_filter", "states", "projection", "limit"})
         self.assertEqual(tools["search"]["inputSchema"]["required"], ["vaults", "projection", "limit"])

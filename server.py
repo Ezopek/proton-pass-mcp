@@ -146,6 +146,8 @@ _TRASH_PROPERTIES = dict(_READ_PROPERTIES, reason=_REASON)
 _ALIAS_ITEM_PROPERTIES = {"vault": _READ_PROPERTIES["vault"], "item_id": {"type": "string", "description": "the alias's item id, from list_aliases"},
                           "reason": _REASON}
 _MAIL_NOTE = ("The trash does not stop an alias: an alias in the trash keeps forwarding mail. Only disabling it stops the mail. ")
+_CONTACT_NOTE = ("The addresses in the result are the correspondent's and the alias's reverse address, which are personal data: use them "
+                 "only for what the user asked. ")
 _ADDRESS_NOTE = ("The result shows the alias address and your mailbox's address; they are personal data, so use them only for what the "
                  "user asked. ")
 
@@ -384,6 +386,48 @@ TOOLS.update({
                         "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True},
         "run": _through_core("alias.enable"),
+    },
+    "create_alias_contact": {
+        "description": "Make an address that writes to one person as the alias, so a reply does not show the user's real address: mail "
+                       "sent to the returned reverse_address reaches email as though the alias had written it. email is that person's "
+                       "address, one word with an @ in it. The item must be an alias that is not in the trash; anything else is refused "
+                       "before anything changes. The reverse address is read back from the alias's contacts after the create; if that "
+                       "read does not show the new contact the result is uncertain_write: call list_alias_contacts before you try "
+                       "again, and do not create the contact a second time. This needs a paid Proton plan; on a free plan the create "
+                       "fails and the result is uncertain_write. " + _CONTACT_NOTE + _RECEIPT_NOTE + "The result carries item_id, email "
+                       "and reverse_address. This server cannot block, allow or delete a contact. Needs the vault's create permission "
+                       "(see status).",
+        "inputSchema": {"type": "object",
+                        "properties": dict(_ALIAS_ITEM_PROPERTIES, email={"type": "string", "minLength": 3, "description": "the "
+                                           "correspondent's email address, written exactly"}),
+                        "required": ["vault", "item_id", "email"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False},
+        "run": _through_core("alias.contact_create"),
+    },
+    "list_alias_contacts": {
+        "description": "List the contacts of one email alias: for each, the person's email, the reverse_address to write to in order to "
+                       "reach them as the alias and, when the backend says it, whether the contact is blocked. The item must be an alias "
+                       "that is not in the trash. Contacts need a paid Proton plan. " + _CONTACT_NOTE + "Needs the vault's titles "
+                       "permission (see status).",
+        "inputSchema": {"type": "object", "properties": _ALIAS_ITEM_PROPERTIES, "required": ["vault", "item_id"],
+                        "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _through_core("alias.contact_list"),
+    },
+    "set_alias_mailbox": {
+        "description": "Change where an email alias forwards its mail: afterwards it forwards to exactly the one mailbox you name, and to no "
+                       "other. mailbox is the exact address of one of the user's verified mailboxes, as list_mailboxes shows it; one that "
+                       "is not listed or not verified is refused before anything changes, and so is one whose address is part of "
+                       "another mailbox's address (mailbox_not_unique). The item must be an alias that is not in the trash. An alias "
+                       "that already forwards to exactly that mailbox is left as it is and the result says change none, so calling again "
+                       "is safe. The result is read back with the alias's own record; if that does not show the mailbox it is "
+                       "uncertain_write. " + _ADDRESS_NOTE + _RECEIPT_NOTE + "Needs the vault's update permission (see status).",
+        "inputSchema": {"type": "object",
+                        "properties": dict(_ALIAS_ITEM_PROPERTIES, mailbox={"type": "string", "minLength": 1, "description": "a verified "
+                                           "mailbox address from list_mailboxes, written exactly"}),
+                        "required": ["vault", "item_id", "mailbox"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True},
+        "run": _through_core("alias.set_mailbox"),
     },
 })
 

@@ -144,7 +144,7 @@ class ScopeAndConfig(NoteCase):
         self.assertEqual(sorted(scope["work"]["operations"]), ["discover", "read.note"])
         self.assertEqual(scope["work"]["operations"]["read.note"], {"enabled": True, "reason_required": False})
         self.assertEqual(scope["work"]["read"], {"note.body": {"enabled": True}})
-        self.assertEqual(sorted(scope["home"]["operations"]), ["alias.list", "alias.mailboxes", "discover", "read.login"])  # home has titles
+        self.assertEqual(sorted(scope["home"]["operations"]), ["alias.contact_list", "alias.list", "alias.mailboxes", "discover", "read.login"])  # home has titles
         self.write_config(note_config(work_read=("login.password", "note.body")))
         scope = self.core.call("status", {})["scope"]["work"]
         self.assertEqual(sorted(scope["operations"]), ["discover", "read.login", "read.note"])
@@ -866,7 +866,7 @@ class Eligibility(NoteCase):
         self.write_config(note_config(work_read=("note.body",), home_read=()))
         scope = self.core.call("status", {})["scope"]
         self.assertEqual(sorted(scope["work"]["operations"]), ["discover", "read.note"])
-        self.assertEqual(sorted(scope["home"]["operations"]), ["alias.list", "alias.mailboxes", "discover"])
+        self.assertEqual(sorted(scope["home"]["operations"]), ["alias.contact_list", "alias.list", "alias.mailboxes", "discover"])
 
 
 class Journey(NoteCase):
