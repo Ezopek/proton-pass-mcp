@@ -239,6 +239,17 @@ class ProfileBoundary(CommunityProcessCase):
         self.assertEqual(self.records(), [])  # neither refusal started a process
         self.assertEqual(community.run(self.spec(cc.build_vaults_argv(self.exe))).termination, "exited")
 
+    def test_the_community_profile_refuses_an_alias_shape_that_is_not_one_of_the_three_before_a_spawn(self):
+        runner = self.runner(profile=cc.PROFILE)
+        create = cc.build_alias_create_argv(self.exe, "S-1", "abc", "me@example.invalid", "T")
+        for argv in (create + ("--suffix=.x@y",), create[:5] + ("--prefix=ABC",) + create[6:], create[:6] + ("--mailbox=-x",) + create[7:],
+                     (self.exe, "pass", "aliases", "list", "--output=json"), (self.exe, "pass", "aliases", "contacts", "list", "--output=json"),
+                     (self.exe, "pass", "aliases", "disable", "--output=json", "--", "S-1/A-1", "S-1/A-2"),
+                     (self.exe, "pass", "settings", "mailboxes", "delete", "me@example.invalid"),
+                     (self.exe, "pass", "settings", "mailboxes", "list", "--output=json")):
+            self.assertEqual(runner.run(self.spec(argv)).termination, "spawn_failed", argv)
+        self.assertEqual(self.records(), [])  # none of them started a process
+
     def test_stdin_rules_are_enforced_by_the_profile_before_a_spawn(self):
         runner = self.runner(profile=cc.PROFILE)
         update = cc.build_update_argv(self.exe, "S-1", "L-1")

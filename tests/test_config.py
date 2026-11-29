@@ -200,7 +200,8 @@ class InvalidConfigs(HarnessCase):
         receipt = self.make_core().call("status", {})
         self.assertTriple(receipt, OK)
         self.assertEqual(receipt["scope"], {"w": {"titles": False, "read": {}, "operations": {  # listed, but not enabled: no contract is bound
-            "create.login": {"enabled": False, "reason_required": False}, "create.note": {"enabled": False, "reason_required": False}}}})
+            "create.login": {"enabled": False, "reason_required": False}, "create.note": {"enabled": False, "reason_required": False},
+            "alias.create": {"enabled": False, "reason_required": False}}}})
         for flags in ({"create": "yes"}, {"update": 1}, {"create": None}, {"update": [True]}, {"delete": True}, {"export": True}):
             self.write_config(config(vaults={"w": dict({"vault_id": "V", "share_id": "S"}, **flags)}))
             self.assertTriple(self.make_core().call("status", {}), DISABLED)
@@ -260,7 +261,7 @@ class InvalidConfigs(HarnessCase):
         self.assertEqual(list(scope["read"]), ["login.email"])
         self.write_config(config(vaults={"work": vault(read=["login.email", "login.password"], search=False, titles=True)}))
         scope = core.call("status", {})["scope"]["work"]
-        self.assertEqual(sorted(scope["operations"]), ["read.login"])
+        self.assertEqual(sorted(scope["operations"]), ["alias.list", "alias.mailboxes", "read.login"])  # titles: the alias listings
         self.assertEqual(sorted(scope["read"]), ["login.email", "login.password"])
         self.assertTrue(scope["titles"])
         self.write_config(config(vaults={"other": vault(vault_id="V-9", share_id="S-9")}))

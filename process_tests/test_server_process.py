@@ -42,7 +42,8 @@ class ServerProcess(unittest.TestCase):
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "proton-pass-mcp")
         self.assertEqual([t["name"] for t in replies[1]["result"]["tools"]], [
             "status", "login", "search", "run_with_secret", "read_login", "read_note", "create_login", "create_note",
-            "update_login", "update_note", "trash_item", "trash_list", "trash_restore"])
+            "update_login", "update_note", "trash_item", "trash_list", "trash_restore", "create_alias", "list_aliases", "list_mailboxes",
+            "disable_alias", "enable_alias"])
         receipt = json.loads(replies[2]["result"]["content"][0]["text"])
         self.assertEqual((receipt["outcome"], list(receipt["scope"])), ("ok", ["example-vault"]))
         with open(self.audit, encoding="utf-8") as handle:

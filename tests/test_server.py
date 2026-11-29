@@ -80,7 +80,8 @@ class Protocol(ServerCase):
         tools = replies[1]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], [
             "status", "login", "search", "run_with_secret", "read_login", "read_note", "create_login", "create_note",
-            "update_login", "update_note", "trash_item", "trash_list", "trash_restore"])
+            "update_login", "update_note", "trash_item", "trash_list", "trash_restore", "create_alias", "list_aliases", "list_mailboxes",
+            "disable_alias", "enable_alias"])
         self.assertEqual(tools[0]["inputSchema"]["type"], "object")
         self.assertFalse(replies[2]["result"]["isError"])
         self.assertEqual(self.receipt(replies[2])["outcome"], "ok")
@@ -139,7 +140,7 @@ class Status(ServerCase):
         self.assertEqual((receipt["outcome"], receipt["code"]), ("ok", "none"))
         scope = receipt["scope"]["example-vault"]
         self.assertTrue(scope["titles"])
-        self.assertEqual(set(scope["operations"]), {"discover", "read.login", "fill"})
+        self.assertEqual(set(scope["operations"]), {"discover", "read.login", "fill", "alias.list", "alias.mailboxes"})
         self.assertEqual(scope["operations"]["fill"]["enabled"], BACKEND_BOUND)
         self.assertEqual(scope["read"], {"login.password": {"enabled": BACKEND_BOUND}})
         self.assertNotIn("V-1", json.dumps(receipt))  # ids from the file are not part of the scope

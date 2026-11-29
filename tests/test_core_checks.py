@@ -19,6 +19,8 @@ VOCAB_CODES = {"none", "unknown_operation", "invalid_request", "invalid_reason",
                "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
                # CHANGED (login item title): the title check's refusals
                "title_mismatch", "title_not_unique",
+               # CHANGED (create_alias): the chosen mailbox address is part of another mailbox's address
+               "mailbox_not_unique",
                # CHANGED (run_with_secret): how a command ends
                "spawn_failed", "timeout"}
 VOCAB_NEXT = {"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"}
