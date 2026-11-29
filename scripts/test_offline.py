@@ -94,7 +94,7 @@ def bwrap_prefix():
             argv += ["--ro-bind", link, link]
     argv += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/home", "--tmpfs", "/run",
              "--tmpfs", "/scratch", "--dir", "/work"]
-    for part in ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py"):  # the server and its example configuration, for the server tests
+    for part in ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "scripts", ".github"):  # the server and its example configuration, for the server tests; scripts and the workflows, for the backend-watch tests
         if os.path.exists(os.path.join(REPO, part)):
             argv += ["--ro-bind", os.path.join(REPO, part), "/work/" + part]
     argv += ["--chdir", "/work", "--clearenv"]
