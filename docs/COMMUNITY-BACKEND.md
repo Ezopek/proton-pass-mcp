@@ -3,7 +3,7 @@
 The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
 checks of the released binary (2026-11-29, "Observed checks"), and the **live observations** against the dedicated Proton
-development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, the acceptance round of this release still to be recorded). Statements marked "source" below were written before the live run and were not rewritten;
+development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for this release v5.6.0-ezop.1). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
 The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see the README): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
@@ -274,10 +274,38 @@ confirmed for the zero-skipped case, and the trashed item was absent from the de
 
 ## Live observations of v5.6.0-ezop.1 (dedicated development account)
 
-Not yet recorded. The acceptance round on the test account (the session written by 5.1.0 first, then the replay of the section above and the
-steps T2, A7, A2, A3, A4, B1, B2, C1, C2 of [ACCEPTANCE.md](ACCEPTANCE.md), then the rollback try) is the evidence for this release; its
-results are written here, with the date, once the round has run. Until then the contract of this release is a source reading plus the
-offline tests and the account-free checks above.
+Evidence class: observed against the dedicated Proton test account, through the product, with the released binary of `v5.6.0-ezop.1`
+(SHA-256 `def97a29...3a29` = the pin; the asset `proton-cli_linux_amd64` was downloaded from the release and its SHA-256 compared with the pin before the
+round). Server: `main` at `55a0508`. Date: 2026-11-29. Not a source reading, not an offline test. Account address, vault/share/item ids, alias addresses,
+session files and raw CLI output are deliberately not recorded here.
+
+**Setup.** A copy of the test session directory was taken before any 5.6.0 use, so the session was written by 5.1.0 and first used by 5.6.0. The
+test account held 1 alias and 1 mailbox before C1 (counted with the 5.1.0 binary). The test configuration was rewritten by `build_config` with the new
+executable and the same vaults.
+
+| Step | Observed |
+|---|---|
+| 0. Session written by 5.1.0, first use by 5.6.0, no new login | `search` of the acceptance vault: `found` / `none`, 6 items, `coverage.complete` true. No sign-in, no session error. |
+| 1. Replay of the section above | The through-the-product rows are covered by A2-A4 and B1-B2 below (title search, selected reads with the value compared in the harness, create and update keeping the other fields, trash, the vault's trash listing, restore, refusals for another vault, type and scope). Listings were complete, with no `skipped`, `has_more` or `limited`. |
+| 2. T2 | One non-interactive client run in a working directory with the test server. **Deviation:** `login` was `allow` in that run's settings (no prompt), because the backend is what changed. The model called `login` with the origin by itself (`ok` / `none`, username and password filled); `state`: one accepted login, variant `plain`. No other tool wrote into the page. |
+| 2. A7 | `acceptance parallel`: `passed` true; round 1 and round 2 all `ok` / `none`; `site_authenticated_all` true; a background loop of server `search` calls on the same backend session: all `found` / `none`. Two earlier attempts failed on stale tabs left in the test browser profile (`AmbiguousTab`, then `no_fields` on a tab already on `/plain/home`), not on the backend; the rerun used fresh tabs. |
+| 3. A2 | As specified: list `found`, 6 items, keys `id,type,vault`; title search one match with `title`; titles off: `denied` / `scope_denied`; limit 1: `incomplete` / `resource_limit` with `matches_over_limit`; absent title: `not_found`, complete. |
+| 3. A3 part 1 | Stdin and env: `ok`, exit 0, `hash: match`, `echo: [masked]`, `masked_count` 2; a note instead: exit 1, `hash: no match`. `ps` samples saw the child process and no value. Scans clean. |
+| 3. A4 | Share id and another vault: `denied` / `scope_denied`; another item under this vault: `unavailable` / `upstream_unavailable` (as with 5.1.0-ezop.3); nothing ran. Scans clean. |
+| 4. B1, B2 | B1 `passed` (all 21 steps, control reads by a second process); B2 `passed` (seven refusals, listing unchanged); cleanup `passed`. Scan clean. |
+| 5. C1 | `passed`, all 11 steps: one verified default mailbox; an alias created with a 10-character random prefix on `passinbox.com`, forwarding to the default mailbox; listed once, disabled, enabled, mailbox already default (`change: none`); the listing of a second process equal; audit log 10 lines = 10 calls, with no address, title or mailbox in it. The alias stays **enabled** for C4. |
+| 5. C2 | `passed`: eight tools refused in the other vault (`denied` / `scope_denied`); a mailbox not in the list refused before the write (`denied` / `invalid_request`); the alias list unchanged. |
+| 6. Rollback try | The previous server (`7935784`) with the old binary (configuration of 5.1.0-ezop.3) on the session written by 5.6.0: `search` `found` / `none`, 7 items (6 + the C1 alias), complete. |
+
+Value scans over the session transcripts, the audit log and the result files: 0 hits throughout.
+
+**Not done.**
+- The backend-only readbacks with the CLI directly (the environment that ran the round cannot run the backend; the operator's optional control reads were skipped).
+- The operator's CLI counts for C1 and C2 part 2; the server's own listings already show +1 alias after the create and no change in C2.
+- C4 (mail through the C1 alias) and C5 (contact), stage-4 items, are still open, as are the configuration change that allows the alias tools, the `base_url` check, the host install, the manual `backend-watch` run and the move of `main` to v5.6.0 (part B).
+
+**Note.** The vault used as "another vault" now lists one item of type `alias` (6 items; 5 at stage 2). It is outside this round's writes (C2 refused every
+write there); probably an earlier test alias, and it is the 1 alias the account held before C1.
 
 ## The weekly check
 
