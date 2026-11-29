@@ -1,4 +1,4 @@
-"""The five alias tools `create_alias`, `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias`: the real server, the real core
+"""The first five alias tools `create_alias`, `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias` (the contacts and the mailbox change are in test_alias_contacts.py): the real server, the real core
 and the real adapter over the fake community CLI, plus the argv shapes and the strict parsers on their own.
 
 Synthetic data only; HARNESS: no account, no network, no process. The fake CLI models the backend's own mailbox choice (the first mailbox

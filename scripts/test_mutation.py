@@ -38,8 +38,9 @@ REQUIREMENTS = os.path.join(REPO, "scripts", "mutation-requirements.txt")
 # secret_run: the arguments of run_with_secret (non-empty argv, the variable name, the time limit), the masking before the cut (``Capture``) and
 # the mapping of how the command ended to the result code. community_cli: the argv check of the trash verbs (one hand-named SHARE/ITEM, no filter,
 # no bulk option, no permanent delete) with the two builders that go through it; the write and trash permission checks are ``Core._allows``.
-# core-alias: the decisions of the five alias tools (the arguments and the prefix check, the made-up prefix, the choice of the mailbox and the refusal of an
-# address another mailbox contains, the control read after a create, the check of the item a toggle acts on) and their steps. community_alias: the strict
+# core-alias: the decisions of the eight alias tools (the arguments and the prefix check, the made-up prefix, the choice of the mailbox and the refusal of an
+# address another mailbox contains, the control read after a create, the check of the item a toggle acts on, the address of a contact, the control read that
+# must show a new contact, the change of a mailbox and the read that must show it) and their steps. community_alias: the strict
 # readers of the alias answers, the three alias builders with the shape checks they go through, and the alias step planner of the adapter (the new branches
 # of ``argv_allowed`` are in the community_cli part). The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
 SCOPE = (
@@ -52,11 +53,13 @@ SCOPE = (
     ("secret_run", "protonpass_tools.secret_run", None, ("_plain", "_timeout", "_size_ok", "parse_request", "conclude", "run_with_secret", "_read_operation")),
     ("community_cli", "protonpass_tools.community_cli", None, ("argv_allowed", "_option", "_is_ref", "_is_pair", "_built", "build_trash_argv", "build_restore_argv")),
     ("secret_run", "protonpass_tools.secret_run", "Capture", ("__init__", "feed", "finish", "_keep", "text")),
-    ("core-alias", "protonpass_tools.core", None, ("_parse_alias_create", "new_prefix")),
+    ("core-alias", "protonpass_tools.core", None, ("_parse_alias_create", "_parse_alias_address", "new_prefix")),
     ("core-alias", "protonpass_tools.core", "Core", ("_alias", "_alias_request", "_alias_read", "_alias_create", "_alias_toggle", "_alias_list", "_alias_row_fits",
-                                                      "_require_alias", "_choose_mailbox", "_created_as_asked", "_dispatch_write")),
+                                                      "_alias_contact_create", "_alias_contact_list", "_alias_set_mailbox", "_require_alias", "_choose_mailbox", "_created_as_asked", "_dispatch_write")),
     ("community_alias", "protonpass_tools.community_cli", None, ("_is_prefix", "_is_mailbox", "_alias_create_shape", "build_mailboxes_argv", "build_alias_create_argv",
-                                                                 "build_alias_toggle_argv", "parse_mailboxes", "parse_alias_item", "parse_alias_created", "parse_mutation",
+                                                                 "build_alias_toggle_argv", "_is_contact_email", "_alias_contacts_shape", "build_contacts_argv", "build_contact_create_argv",
+                                                                 "build_mailbox_set_argv", "parse_mailboxes", "parse_alias_item", "parse_alias_created",
+                                                                 "parse_contacts", "parse_contact_created", "parse_mutation",
                                                                  "_row")),
     ("community_alias", "protonpass_tools.community_cli", "CommunityAdapter", ("_plan_alias",)),
 )
