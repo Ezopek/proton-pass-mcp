@@ -16,6 +16,9 @@ a write that never started; once the write process is started, every unproved en
 nothing is ever retried. trash (`items trash -- SHARE/ITEM`) and restore (`trash restore -- SHARE/ITEM`) are the same one-item write after an
 `items get` of the target (it must be the requested item, active for a trash and trashed for a restore); trash list is the read
 `trash list --vault=SHARE`, parsed with the item listing's strict rules plus "every row is of this share and trashed".
+alias: `settings mailboxes list` (the account's mailboxes), `aliases create` (one alias with a prefix, one mailbox and a name) and `aliases
+enable|disable -- SHARE/ITEM`; the Core runs these as separate steps (the mailbox list before a create, an `items get` of the new or the
+named item around it) and decides on what they return, this module only builds the argv and reads the answers strictly.
 
 Frames carry the exact bytes of a password or a note (leading and trailing whitespace, line breaks and NUL included): nothing is trimmed.
 What the CLI would refuse (an empty frame, text that is not valid UTF-8, an unknown field, more than 1 MiB) is refused here first, before
@@ -45,10 +48,16 @@ MAX_FRAME_BYTES = 1 << 20
 FRAME_FIELDS = ("email", "note", "password", "username")  # the frame set of the pinned release (--secret-frames carries all four)
 _FRAMES_FLAG = "--secret-frames=-"
 _TERMINATIONS = ("exited", "limit", "timeout", "spawn_failed")
-_WRITE_ROLES = frozenset({"create", "update", "trash", "restore"})
+_WRITE_ROLES = frozenset({"create", "update", "trash", "restore", "alias_create", "alias_enable", "alias_disable"})
 _ACTIVE_STATE = 1  # the CLI's numeric item state (see _STATES): 1 Active, 2 Trashed
 _TRASHED_STATE = 2
-_MUTATION_ACTIONS = {"create": "created", "update": "updated", "trash": "trashed", "restore": "restored"}
+_MUTATION_ACTIONS = {"create": "created", "update": "updated", "trash": "trashed", "restore": "restored", "alias_create": "created",
+                     "alias_enable": "enabled", "alias_disable": "disabled"}
+# role -> the operations whose step it may be (the request's selector_id); a role asked for by any other operation is refused
+_ALIAS_ROLES = {"mailboxes": ("alias.mailboxes", "alias.create"), "alias_get": ("alias.create", "alias.disable", "alias.enable"),
+                "alias_create": ("alias.create",), "alias_enable": ("alias.enable",), "alias_disable": ("alias.disable",)}
+_PREFIX = re.compile(r"[a-z0-9._-]{1,40}")  # what an alias prefix may be, whoever chose it
+_MAILBOX_BYTES = 320
 
 
 class WrongState(Exception):
@@ -130,6 +139,23 @@ def _create_shape(rest):
     return tail == ["--output=json"]
 
 
+def _is_prefix(value):
+    return _PREFIX.fullmatch(value) is not None
+
+
+def _is_mailbox(value):
+    """A mailbox address as `settings mailboxes list` printed it: one token, no white space, not an option."""
+    return _argv_text(value, _MAILBOX_BYTES) and not value.startswith("-") and not any(ch.isspace() for ch in value)
+
+
+def _alias_create_shape(rest):
+    """rest = the tokens after `pass aliases create`: --vault=, --prefix=, --mailbox= (always one), --name=, output. No suffix, note or
+    second mailbox exists to name: the domain is the one Proton offers first."""
+    return (len(rest) == 5 and _option(rest[0], "vault", _is_ref) and _option(rest[1], "prefix", _is_prefix)
+            and _option(rest[2], "mailbox", _is_mailbox) and _option(rest[3], "name", lambda v: _argv_text(v, _NAME_BYTES))
+            and rest[4] == "--output=json")
+
+
 def argv_allowed(argv, executable):
     """True only for this adapter's shapes; every value is one safe single token (a pair after `--`)."""
     if type(argv) is not tuple or len(argv) < 4 or any(type(part) is not str for part in argv) or argv[0] != executable:
@@ -144,6 +170,14 @@ def argv_allowed(argv, executable):
         if verb == "list":
             return len(tail) == 2 and _option(tail[0], "vault", _is_ref) and tail[1] == "--output=json"
         return verb == "restore" and len(tail) == 3 and tail[0] == "--output=json" and tail[1] == "--" and _is_pair(tail[2])
+    if rest[:3] == ("pass", "settings", "mailboxes"):
+        return rest[3:] == ("list", "--limit=0", "--output=json")  # the whole list of the account's mailboxes, and no other settings verb
+    if rest[:2] == ("pass", "aliases"):
+        # `create`, and ONE hand-named SHARE/ITEM for enable and disable; the listing and the contacts have no shape here
+        verb, tail = rest[2], rest[3:]
+        if verb == "create":
+            return _alias_create_shape(tail)
+        return verb in ("enable", "disable") and len(tail) == 3 and tail[0] == "--output=json" and tail[1] == "--" and _is_pair(tail[2])
     if rest[:2] != ("pass", "items"):
         return False
     verb, tail = rest[2], rest[3:]
@@ -193,6 +227,20 @@ def build_trash_list_argv(executable, share_id):
 
 def build_restore_argv(executable, share_id, item_id):
     return _built((executable, "pass", "trash", "restore", "--output=json", "--", "%s/%s" % (share_id, item_id)), executable)
+
+
+def build_mailboxes_argv(executable):
+    return _built((executable, "pass", "settings", "mailboxes", "list", "--limit=0", "--output=json"), executable)
+
+
+def build_alias_create_argv(executable, share_id, prefix, mailbox, title):
+    return _built((executable, "pass", "aliases", "create", "--vault=%s" % share_id, "--prefix=%s" % prefix, "--mailbox=%s" % mailbox,
+                   "--name=%s" % title, "--output=json"), executable)
+
+
+def build_alias_toggle_argv(executable, enabled, share_id, item_id):
+    return _built((executable, "pass", "aliases", "enable" if enabled else "disable", "--output=json", "--", "%s/%s" % (share_id, item_id)),
+                  executable)
 
 
 def build_update_argv(executable, share_id, item_id):
@@ -253,6 +301,7 @@ _STATES = {1: "Active", 2: "Trashed"}  # the numeric item state of the CLI's JSO
 _TYPES = {"login": "login", "note": "note", "alias": "alias", "credit-card": "credit_card", "identity": "identity",
           "ssh-key": "ssh_key", "wifi": "wifi", "custom": "custom"}
 _MUTATION_KEYS = frozenset({"action", "count", "dry_run", "kind", "ids", "name", "type", "skipped"})
+_ALIAS_CREATED_KEYS = _MUTATION_KEYS | {"alias"}  # only an alias create prints its address, at the top level
 
 
 def _ref_text(value):
@@ -292,6 +341,8 @@ def _row(row, request, contract, rich=False):
         urls = row.get("urls") or []
         _check(_is(urls, list) and all(_is(url, str) for url in urls))
         extra = {"revision": row["revision"], "urls": tuple(urls)}
+    if row["type"] == "alias":  # the address and the status as printed; text or None, never judged here (search shares this parser)
+        extra.update({name: row[name] if _is(row.get(name), str) and _encodable(row[name]) else None for name in ("alias", "alias_status")})
     return SummaryRecord(row["item_id"], row["share_id"], request.vault_id, contract.state_map[_STATES[row["state"]]],
                          _TYPES[row["type"]], row.get("name", ""), **extra)
 
@@ -336,6 +387,38 @@ def parse_item(stdout, request):
     return doc
 
 
+def parse_alias_item(stdout, request, contract):
+    """What a decision about an alias needs from its one `items get`, and nothing else: type, state and the alias facts (the address, the
+    status, the mailbox addresses). Share and item must be the requested ones (ForeignItem); the type is judged by the caller."""
+    doc = parse_item(stdout, request)
+    _check(doc["state"] in _STATES and _STATES[doc["state"]] in contract.state_map)
+    alias, status, boxes = doc.get("alias"), doc.get("alias_status"), doc.get("alias_mailboxes")
+    _check(all(value is None or (_is(value, str) and _encodable(value)) for value in (alias, status)))
+    _check(boxes is None or all(_is(box, str) and _encodable(box) for box in boxes))
+    return {"type": doc["type"], "state": contract.state_map[_STATES[doc["state"]]], "alias": alias, "alias_status": status,
+            "alias_mailboxes": None if boxes is None else tuple(boxes)}
+
+
+_MAILBOX_ENVELOPE = frozenset(("mailboxes",) + _ENVELOPE_EXTRA)
+_MAILBOX_REQUIRED = ("id", "email", "default", "verified")
+_MAILBOX_OPTIONAL = ("pending", "aliases")
+
+
+def parse_mailboxes(stdout):
+    """The account's mailboxes of `settings mailboxes list --limit=0` -> tuple of {"email", "default", "verified"} in the CLI's order.
+    The id, the pending address and the alias count are checked and dropped. A partial answer (more pages, a limit, skipped rows, a total
+    that disagrees with the rows) proves neither which mailbox is the default nor that an address is unique, so it is malformed."""
+    doc = _envelope(stdout, "mailboxes", _MAILBOX_ENVELOPE)
+    rows = doc["mailboxes"]
+    _check(not doc.get("has_more") and not doc.get("limited") and not doc.get("skipped") and doc.get("total", len(rows)) == len(rows))
+    for row in rows:
+        _check(_is(row, dict) and set(_MAILBOX_REQUIRED) <= set(row) <= set(_MAILBOX_REQUIRED) | set(_MAILBOX_OPTIONAL))
+        _check(_is(row["id"], int) and _ref_text(row["email"]))
+        _check(_is(row["default"], bool) and _is(row["verified"], bool))
+        _check(_is(row.get("pending", ""), str) and _is(row.get("aliases", 0), int))
+    return tuple({"email": row["email"], "default": row["default"], "verified": row["verified"]} for row in rows)
+
+
 def parse_fill_item(stdout, request, contract):
     """The login a fill uses, from its one `items get`: the snapshot facts (state, revision, URL rules), the login texts and a bare
     ``has_totp`` (a stored seed, in the login or in a totp custom field as `items totp` itself looks). The seed is never copied."""
@@ -376,7 +459,7 @@ def parse_item_value(stdout, request, kind, key):
     return value
 
 
-def parse_mutation(stdout, action, share_id, item_id=None):
+def parse_mutation(stdout, action, share_id, item_id=None, keys=_MUTATION_KEYS):
     """The result object of a create or update -> ("id", item id) | ("none", None) | ("contradiction", None).
 
     The producer (kit.Create / kit.Mutate -> ui.Result with --output=json) prints this object only AFTER the service call returned, and
@@ -388,7 +471,7 @@ def parse_mutation(stdout, action, share_id, item_id=None):
         doc = _load_json(stdout)
     except MalformedOutput:
         return "none", None
-    if not (_is(doc, dict) and {"action", "count", "dry_run", "ids"} <= set(doc) <= _MUTATION_KEYS and _is(doc["ids"], list)
+    if not (_is(doc, dict) and {"action", "count", "dry_run", "ids"} <= set(doc) <= keys and _is(doc["ids"], list)
             and all(_is(i, str) for i in doc["ids"]) and _is(doc["action"], str) and _is(doc["count"], int)
             and _is(doc["dry_run"], bool)):
         return "none", None
@@ -398,6 +481,21 @@ def parse_mutation(stdout, action, share_id, item_id=None):
     if not slash or share != share_id or not _is_ref(item) or (item_id is not None and item != item_id):
         return "contradiction", None
     return "id", item
+
+
+def parse_alias_created(stdout, share_id, prefix):
+    """The result of `aliases create` -> ("id", item id, address) | ("none", None, None) | ("contradiction", None, None). It must pass
+    ``parse_mutation`` for a create (the one new item in the requested share) and, besides, carry the address as ``alias``: text that is
+    longer than the prefix this server asked for and starts with it."""
+    state, item = parse_mutation(stdout, "created", share_id, keys=_ALIAS_CREATED_KEYS)
+    if state != "id":
+        return state, None, None
+    address = _load_json(stdout).get("alias")  # parse_mutation has just loaded this very text
+    if not _is(address, str) or not _ref_text(address):
+        return "none", None, None
+    if not address.startswith(prefix) or len(address) == len(prefix):
+        return "contradiction", None, None
+    return "id", item, address
 
 
 # -- port -----------------------------------------------------------------------------------------------------------
@@ -462,7 +560,27 @@ class CommunityAdapter:
             if request.selector_id != "trash.list" or "trash.list" not in contract.operations:
                 raise ValueError("the bound contract or operation does not allow a trash listing")
             return {"main": build_trash_list_argv(exe, share)}
+        if role in _ALIAS_ROLES:
+            return self._plan_alias(request)
         raise ValueError("unknown role")
+
+    @staticmethod
+    def _plan_alias(request):
+        """The alias steps: the account's mailboxes, one `items get` of the alias in question, the create and the two toggles. The
+        selector is the operation the step belongs to, and the bound contract must carry it."""
+        exe, share, role, operation = request.executable, request.share_id, request.role, request.selector_id
+        if operation not in _ALIAS_ROLES[role] or operation not in request.contract.operations:
+            raise ValueError("the bound contract or operation does not allow this alias step")
+        if role == "mailboxes":
+            return {"main": build_mailboxes_argv(exe)}
+        if role == "alias_create":
+            fields = request.fields
+            if type(request.title) is not str or type(fields) is not dict or set(fields) != {"prefix", "mailbox"}:
+                raise ValueError("an alias create names a title, a prefix and a mailbox")
+            return {"main": build_alias_create_argv(exe, share, fields["prefix"], fields["mailbox"], request.title), "prefix": fields["prefix"]}
+        if role == "alias_get":
+            return {"main": build_get_argv(exe, share, request.item_id)}
+        return {"main": build_alias_toggle_argv(exe, role == "alias_enable", share, request.item_id)}
 
     @staticmethod
     def _plan_trash(request):
@@ -611,6 +729,16 @@ class CommunityAdapter:
             if role == "trash_list":
                 records, complete = parse_trash_list(outcome.stdout, request, request.contract)
                 return PortResult("qualified_success", "exited", contained, out_n, err_n, None, records, complete)
+            if role == "mailboxes":
+                return PortResult("qualified_success", "exited", contained, out_n, err_n, value=parse_mailboxes(outcome.stdout))
+            if role == "alias_get":
+                return PortResult("qualified_success", "exited", contained, out_n, err_n,
+                                  value=parse_alias_item(outcome.stdout, request, request.contract))
+            if role == "alias_create":
+                state, new_id, address = parse_alias_created(outcome.stdout, request.share_id, plan["prefix"])
+                if state != "id":  # the producer's own result object with an address that fits the prefix proves the create
+                    return _failed("exited", contained, out_n, err_n)
+                return PortResult("qualified_success", "exited", contained, out_n, err_n, value={"address": address}, item_id=new_id)
             action, item_id = _MUTATION_ACTIONS[role], (None if role == "create" else request.item_id)
             state, new_id = parse_mutation(outcome.stdout, action, request.share_id, item_id)
             if state != "id":  # only the producer's own result object, matching the request, proves the write (see parse_mutation)
