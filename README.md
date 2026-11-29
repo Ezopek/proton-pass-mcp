@@ -16,7 +16,7 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
-network). It offers eighteen tools. Only `read_login` and `read_note` return a secret value; the seven management tools and the five alias tools (below) change the vault and return receipts only (the two alias listings return addresses, which are personal data and not secrets).
+network). It offers twenty-one tools. Only `read_login` and `read_note` return a secret value; the seven management tools and the eight alias tools (below) change the vault and return receipts only (the three alias listings return addresses, which are personal data and not secrets).
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
 - `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
@@ -94,11 +94,12 @@ network). It offers eighteen tools. Only `read_login` and `read_note` return a s
     If that line cannot be written the answer is `audit_unavailable`, and for a write it still carries `change` (and, for a create, `item_id` and `vault`),
     because the write has already happened. An empty value cannot be written by an update (the backend's frame format has no empty value): it is refused.
 
-- Alias tools: `create_alias(vault, title, mailbox?, prefix?)`, `list_aliases(vault)`, `list_mailboxes(vault)`, `disable_alias(vault, item_id)` and
-  `enable_alias(vault, item_id)`. Each is one core operation (`alias.create`, `alias.list`, `alias.mailboxes`, `alias.disable`, `alias.enable`) and takes
-  an optional `reason`. An alias is an address that forwards mail to one of the user's own mailboxes, so a website gets the alias and not the real address.
-  - **Permissions** (per vault, read on every call, off by default; there is no flag of their own): `create` for `create_alias`, `update` for `disable_alias`
-    and `enable_alias`, `titles` for `list_aliases` and `list_mailboxes`. A vault without the flag is refused with `scope_denied` before the backend is asked.
+- Alias tools: `create_alias(vault, title, mailbox?, prefix?)`, `list_aliases(vault)`, `list_mailboxes(vault)`, `disable_alias(vault, item_id)`,
+  `enable_alias(vault, item_id)`, `create_alias_contact(vault, item_id, email)`, `list_alias_contacts(vault, item_id)` and
+  `set_alias_mailbox(vault, item_id, mailbox)`. Each is one core operation (`alias.create`, `alias.list`, `alias.mailboxes`, `alias.disable`, `alias.enable`,
+  `alias.contact_create`, `alias.contact_list`, `alias.set_mailbox`) and takes an optional `reason`. An alias is an address that forwards mail to one of the user's own mailboxes, so a website gets the alias and not the real address.
+  - **Permissions** (per vault, read on every call, off by default; there is no flag of their own): `create` for `create_alias` and `create_alias_contact`, `update`
+    for `disable_alias`, `enable_alias` and `set_alias_mailbox`, `titles` for `list_aliases`, `list_mailboxes` and `list_alias_contacts`. A vault without the flag is refused with `scope_denied` before the backend is asked.
     Because the tools need no flag of their own, a vault that already has `create`, `update` or `titles` on gets them when the server is updated; turn the
     tools off on the client side if that is not wanted.
   - **`create_alias`** takes the entry's `title` (the name of the entry, for example the website; with the community backend it is an argument of the backend
@@ -122,9 +123,25 @@ network). It offers eighteen tools. Only `read_login` and `read_note` return a s
     (the same rule as `search`: false when the listing may be partial, with outcome `incomplete`). **`list_mailboxes`** returns `mailboxes` (`email`,
     `default`, `verified`) of the account; the mailboxes belong to the account, `vault` only names the permission and the audit line. A mailbox list that
     is partial is `schema_mismatch`.
-  - **What the model sees and what is logged.** The model sees alias addresses, mailbox addresses and entry titles: personal data, not secrets. The audit
-    line keeps its fields (`tool`, `vault`, `item_id`, `outcome`, `code`, `time`); no address, prefix, mailbox or title is written to it, and `item_id` is the
-    new id for a `create_alias` whose id is known.
+  - **Contacts.** A contact is a second address that stands for one correspondent: mail sent to it reaches them as though the alias had written it, so a
+    reply does not show the user's real address. **Contacts need a paid Proton plan**; on a plan without them the backend refuses the create and the result is
+    `uncertain_write` like any failed write (the server does not tell the two apart). `create_alias_contact` takes the alias's `item_id` and the
+    correspondent's `email` (one word without white space, not starting with `-`, with an `@` inside; otherwise `invalid_request` and nothing is asked of
+    the backend). The item is read first and must be an alias that is not in the trash (`field_missing`, nothing written). The backend does not print the
+    reverse address of the new contact (only to its error stream), so after the write the server lists the alias's contacts and returns `reverse_address`
+    only from the one row that has the id the create printed and the address asked for (the case of the address does not matter). No such row, two rows, a
+    partial listing or any other failure is `uncertain_write` / `commit_unknown`, `change: unknown`; nothing is retried, so call `list_alias_contacts`
+    before trying again. The result is `item_id`, `vault`, `email` and `reverse_address`. `list_alias_contacts` reads the item the same way and returns
+    `contacts`: for each its `email`, its `reverse_address` and, when the backend says it, `blocked`; nothing else of a contact (not its name) is returned.
+    A partial listing is `schema_mismatch`. Blocking, allowing and deleting a contact have no tool.
+  - **`set_alias_mailbox`** takes the alias's `item_id` and the `mailbox` it is to forward to, afterwards exactly that one and no other (the backend's
+    `items update --mailbox=` replaces the alias's mailboxes). The mailbox is chosen as for `create_alias`, with the same rules and the same refusals
+    (listed exactly, verified, `mailbox_not_unique`; here the mailbox is required), and an item that is not an alias outside the trash is refused before
+    that. An alias that already forwards to exactly that one mailbox is left as it is: `ok`, `change: none`. After the write an `items get` must show
+    `alias_mailboxes` equal to that one mailbox, else `uncertain_write`, `change: unknown`. The result is `item_id`, `vault` and `mailbox`.
+  - **What the model sees and what is logged.** The model sees alias addresses, mailbox addresses, contact addresses, reverse addresses and entry titles:
+    personal data, not secrets. The audit line keeps its fields (`tool`, `vault`, `item_id`, `outcome`, `code`, `time`); no address, prefix, mailbox, contact
+    or title is written to it, and `item_id` is the new id for a `create_alias` whose id is known.
 
 **Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
 `127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full

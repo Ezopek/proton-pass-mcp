@@ -6,7 +6,7 @@ checks of the released binary (2026-11-16, "Observed checks"), and the **live ob
 development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
 The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
-The server has eighteen tools (see the README): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
+The server has twenty-one tools (see the README): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
@@ -113,8 +113,8 @@ operator has already logged in (the server never logs in; the CLI writes its own
   with their rule word in front unless they are the default rule; the Core keeps only default-rule addresses with an explicit `http` or `https`
   scheme (`core.url_origin`). The contract identity is unchanged (as for the trash operations); the official backend binds none of this.
 
-- alias.create, alias.list, alias.mailboxes, alias.disable, alias.enable (the vault's `create`, `titles`, `titles`, `update`, `update` flags; no flag of
-  their own; source reading of the tag, not observed live). Each is a sequence of the steps below under one concurrency slot, and each step is preceded by the
+- alias.create, alias.list, alias.mailboxes, alias.disable, alias.enable, alias.contact_create, alias.contact_list, alias.set_mailbox (the vault's `create`,
+  `titles`, `titles`, `update`, `update`, `create`, `titles`, `update` flags; no flag of their own; source reading of the tag, not observed live). Each is a sequence of the steps below under one concurrency slot, and each step is preceded by the
   vault check and a new reading of the configuration. The server relies on exactly these commands and fields:
 
   | Step | Argv (values only as `--option=value`) | What is read from the answer |
@@ -123,6 +123,9 @@ operator has already logged in (the server never logs in; the CLI writes its own
   | `alias_create` | `pass aliases create --vault=SHARE --prefix=PREFIX --mailbox=EMAIL --name=TITLE --output=json` | The producer's result object: `action` `created`, `count` 1, `dry_run` false, one `SHARE/ITEM` in `ids` of the requested share, and `alias` (the full address) at the top level, longer than and starting with the prefix that was sent. |
   | `alias_get` | the existing `items get --output=json -- SHARE/ITEM` | `type`, `state`, `alias`, `alias_status` (`enabled` or `disabled`) and `alias_mailboxes` (a list of mailbox addresses); the rest of the item is not copied. |
   | `alias_enable` / `alias_disable` | `pass aliases enable\|disable --output=json -- SHARE/ITEM` | `action` `enabled` or `disabled`, `count` 1, `dry_run` false, `ids` the requested pair. |
+  | `contacts` | `pass aliases contacts list --limit=0 --output=json -- SHARE/ITEM` | `contacts[]` with `id` (int), `email`, `reverse_alias`, optionally `blocked` (bool), `name` and the counters `forwarded`, `replied`, `blocked_in`, `created` (ints); `count` equal to the rows; any `has_more`, `limited`, `skipped` or a `total` that differs makes the answer malformed. Only the id, the two addresses and `blocked` are kept (the name never). |
+  | `contact_create` | `pass aliases contacts create --output=json -- SHARE/ITEM EMAIL` | The producer's result object (`kit.Create`): `action` `created`, `count` 1, `dry_run` false, `kind` `contact`, `ids` one entry, the new contact's number (not a `SHARE/ITEM` pair), and `name` the address that was asked for. The reverse address is **not** in it: the command prints it on its error stream only (`internal/cli/pass/aliascontacts.go`), which the server never reads. |
+  | `mailbox_set` | `pass items update --mailbox=EMAIL --output=json -- SHARE/ITEM` | The producer's result object for an update (`kit.Mutate`, as for the frames update): `action` `updated`, `count` 1, `dry_run` false, `ids` the requested pair. `--mailbox` replaces the alias's mailboxes (`internal/cli/pass/items.go`, `AliasEdit`); this shape carries no frames and no other field. |
   | `alias.list` | the existing `items list --vault=SHARE --limit=0 --output=json` | Rows of type `alias` with `alias` and `alias_status`. The row parser keeps both values as printed for alias rows and never judges them (`search` shares it); `list_aliases` refuses a row without an address or with another status word (`schema_mismatch`). |
 
   `aliases create` has no shape for `--suffix`, `--note` or a second `--mailbox`: the domain is the first suffix Proton offers, and the address is the prefix
@@ -130,15 +133,26 @@ operator has already logged in (the server never logs in; the CLI writes its own
   `--mailbox=` is always present and is an address taken from the answer of `settings mailboxes list` (no white space, not starting with `-`). The backend
   picks a mailbox by "equal to or containing" the text it is given (`service/pass/alias.go`, `pickMailbox`), from the list of `alias/options`, which is not the
   list of `settings mailboxes list`; the server therefore refuses an address that another listed mailbox contains (`mailbox_not_unique`) and checks the new
-  alias with an `items get` (the one mailbox it was asked for, `enabled`, the printed address) before it says `ok`. `aliases list`, the contacts, the change of
-  an alias's mailbox, the other `settings` verbs and every deletion have no argv shape. `trash_item` works on an alias as on any item and does **not** stop its mail.
+  alias with an `items get` (the one mailbox it was asked for, `enabled`, the printed address) before it says `ok`. `aliases list`, a contact's block, allow and
+  delete, the other `settings` verbs and every deletion have no argv shape. `trash_item` works on an alias as on any item and does **not** stop its mail.
   Enabling and disabling are the producer's `ui.Enabled` and `ui.Disabled` (cost Ordinary: no question for a typed reference).
 
-  **What to check on a backend update** (the three shapes are tied to the pinned release): run `aliases create`, `settings mailboxes list` and `aliases
-  enable|disable` on a dedicated test account and compare with the table above: that `--limit=0` still lists every mailbox and no `has_more` / `skipped` key
+  The contact email is the one positional token after `--` (there is no `--email=` flag; `--name` is never sent), one token without white space, not starting
+  with `-`, with an `@` inside, at most 320 bytes. A contact is made by `POST .../alias/ITEM/contact`; the server therefore lists the contacts after the write
+  and returns the reverse address only from the row with the id the create printed and the address asked for (`uncertain_write` when there is none or more
+  than one). Contacts need a paid Proton plan (`tests/live/pass_aliases_test.go` of the tag); on a plan without them the create fails and the result is
+  `uncertain_write`, as for every failed write (the contract has no error classes). The mailbox change picks the mailbox the same way `aliases create`
+  does (`pickMailbox`, from the alias's own available list: the first that equals or contains the text), so the server applies the same exact, verified,
+  `mailbox_not_unique` choice before it writes, and reads the alias again afterwards: `alias_mailboxes` must be exactly the one mailbox. The frames update
+  (`--secret-frames=-`) and `--mailbox=` are separate shapes; the two are never combined.
+
+  **What to check on a backend update** (the shapes are tied to the pinned release): run `aliases create`, `settings mailboxes list`, `aliases
+  enable|disable`, `aliases contacts create|list` and `items update --mailbox` on a dedicated test account and compare with the table above: that `--limit=0` still lists every mailbox and no `has_more` / `skipped` key
   appears for a complete list; that the `mailboxes` rows still have `email`, `default` and `verified`; that the create result still carries `alias` at the top level
   next to `ids`, and that `items get` still prints `alias`, `alias_status` and `alias_mailboxes` as a list of addresses; that `pickMailbox` still takes the first
-  equal-or-containing address (if it ever matches by id or by exact text only, `mailbox_not_unique` can go); and that the suffix Proton offers first is a domain of
+  equal-or-containing address (if it ever matches by id or by exact text only, `mailbox_not_unique` can go); and that `aliases contacts list` still keys its rows under `contacts` with `id`, `email`, `reverse_alias`, and that `contacts create` still prints
+  the contact's number as the one entry of `ids` with `kind` `contact` (a paid-plan test account is needed); that `items update --mailbox=EMAIL` alone is
+  accepted for an alias and replaces its mailboxes; that the suffix Proton offers first is a domain of
   the user's choosing (if the account has a custom or premium domain, it may be that one). Until that is done the tools report `schema_mismatch` or
   `upstream_unavailable` rather than guess.
 
