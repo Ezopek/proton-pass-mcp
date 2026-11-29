@@ -415,7 +415,7 @@ def parse_mailboxes(stdout):
         _check(_is(row, dict) and set(_MAILBOX_REQUIRED) <= set(row) <= set(_MAILBOX_REQUIRED) | set(_MAILBOX_OPTIONAL))
         _check(_is(row["id"], int) and _ref_text(row["email"]))
         _check(_is(row["default"], bool) and _is(row["verified"], bool))
-        _check(_is(row.get("pending", ""), str) and _is(row.get("aliases", 0), int))
+        _check(("pending" not in row or _is(row["pending"], str)) and ("aliases" not in row or _is(row["aliases"], int)))
     return tuple({"email": row["email"], "default": row["default"], "verified": row["verified"]} for row in rows)
 
 

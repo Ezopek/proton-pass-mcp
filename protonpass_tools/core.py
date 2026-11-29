@@ -1049,7 +1049,7 @@ class Core:
             raise _Refuse(UPSTREAM_UNAVAILABLE)
         triple = self._read_triple(result, port_request, steps.contract, late, None)
         if triple is not OK:
-            raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+            raise _Refuse(triple)
         return result.value
 
     def _alias_create(self, steps, observed_at):
@@ -1079,7 +1079,7 @@ class Core:
         self._require_alias(item)
         known = {"item_id": request.item_id, "vault": request.vault, "enabled": enable}
         if item["alias_status"] == ("enabled" if enable else "disabled"):
-            return _receipt(steps.operation, OK, observed_at, change="none", **known)  # already so: nothing to write, safe to call again
+            return _receipt(steps.operation, OK, observed_at, **known)  # already so: nothing is written (``call`` says change none), safe to call again
         port_request = self._alias_request(steps, "alias_enable" if enable else "alias_disable", request.item_id, self._limits.item_stdout_bytes)
         _, triple, change = self._dispatch_write(port_request, steps.contract)
         return _receipt(steps.operation, triple, observed_at, change=change, **(known if triple is OK else {}))
@@ -1098,7 +1098,7 @@ class Core:
             raise _Refuse(UPSTREAM_UNAVAILABLE)
         verdict = self._judge(result, port_request, steps.contract, steps.pair, 0, True, ("active",), late)
         if not verdict.ok:
-            raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
+            raise _Refuse(verdict.triple)
         rows = sorted((record for record in verdict.records if record.item_type == "alias"), key=lambda record: record.id)
         if not all(self._alias_row_fits(record) for record in rows):
             raise _Refuse(SCHEMA_MISMATCH)  # no address, a status that is neither enabled nor disabled, or a row of the trash

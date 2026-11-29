@@ -5,15 +5,19 @@ Synthetic data only; HARNESS: no account, no network, no process. The fake CLI m
 whose address equals or contains the text it is given), so a refusal that keeps the backend from choosing wrongly is shown against it.
 """
 
+import dataclasses
 import json
 import os
+import platform
 import re
+import sys
 import unittest
 from unittest import mock
 
 from protonpass_tools import community_cli as cc
 from protonpass_tools import core
-from protonpass_tools.contracts import PortRequest
+from protonpass_tools import live
+from protonpass_tools.contracts import PortRequest, PortResult
 from protonpass_tools.pass_cli import ProcessOutcome
 from tests.support import EXE
 from tests.support.fake_community_cli import ALIAS_SUFFIX, seed_alias, seed_login
@@ -27,6 +31,9 @@ FLAGS = {"create": True, "update": True, "titles": True, "read": []}
 ALL_TOOLS = ("create_alias", "list_aliases", "list_mailboxes", "disable_alias", "enable_alias")
 SENTINELS = (MAILBOX, OTHER, TITLE, PREFIX, ALIAS_SUFFIX, "@")  # none of them is ever written to the audit log
 PAIR = "S-1/A-1"
+OPERATION = {"create_alias": "alias.create", "list_aliases": "alias.list", "list_mailboxes": "alias.mailboxes", "disable_alias": "alias.disable",
+             "enable_alias": "alias.enable"}
+UTC = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
 
 def reply(obj, code=0):
@@ -58,8 +65,21 @@ class AliasCase(ToolsCase):
     def create(self, **arguments):
         return self.tool("create_alias", dict({"vault": "work", "title": TITLE}, **arguments))
 
+    def tool(self, name, arguments):
+        receipt, error = super().tool(name, arguments)
+        if name in OPERATION:  # every receipt names its operation and says when it was made, whatever the outcome
+            self.assertEqual(receipt["operation"], OPERATION[name])
+            self.assertRegex(receipt["observed_at"], UTC)
+        return receipt, error
+
+    def serve_with(self, port):
+        """The server over a core whose port is ``port`` (the real adapter is not involved)."""
+        contract = dataclasses.replace(live.COMMUNITY_CONTRACT, platform_pin=(sys.platform, platform.machine()))
+        self.server.core = core.Core(host_identity=live.COMMUNITY_HOST, config_locator=self.config_path, port=port, contracts=(contract,))
+
     def tearDown(self):
         try:
+            self.assertEqual(set(self.cli.session_directories) - {SESSION["directory"]}, set())  # every process ran in the configured session
             if os.path.exists(self.audit_path):
                 with open(self.audit_path, encoding="utf-8") as handle:
                     text = handle.read()
@@ -161,6 +181,12 @@ class Parsers(unittest.TestCase):
         self.assertEqual(cc.parse_mailboxes(self.text({"mailboxes": [], "count": 0})), ())
         self.assertEqual(len(cc.parse_mailboxes(self.text(dict(self.MAILBOXES, total=2)))), 2)
 
+    def test_a_mailbox_row_needs_only_its_four_fields(self):
+        bare = {"id": 1, "email": MAILBOX, "default": False, "verified": True}
+        self.assertEqual(cc.parse_mailboxes(self.text({"mailboxes": [bare], "count": 1})), ({"email": MAILBOX, "default": False, "verified": True},))
+        for extra in ({"pending": ""}, {"aliases": 0}, {"pending": "", "aliases": 0}):
+            self.assertEqual(len(cc.parse_mailboxes(self.text({"mailboxes": [dict(bare, **extra)], "count": 1}))), 1)
+
     def test_a_partial_or_odd_mailbox_list_is_malformed(self):
         row = self.MAILBOXES["mailboxes"][0]
         bad = [dict(self.MAILBOXES, has_more=True), dict(self.MAILBOXES, limited=True), dict(self.MAILBOXES, skipped=1),
@@ -196,6 +222,13 @@ class Parsers(unittest.TestCase):
             with self.subTest(doc=doc):
                 self.assertEqual(cc.parse_alias_created(self.text(doc), "S-1", "pre"), ("none", None, None))
         self.assertEqual(cc.parse_alias_created(b"not json", "S-1", "pre"), ("none", None, None))
+
+    def test_a_write_result_may_be_the_bare_object_or_carry_every_key_it_can(self):
+        bare = {"action": "trashed", "count": 1, "dry_run": False, "ids": ["S-1/A-1"]}
+        self.assertEqual(cc.parse_mutation(self.text(bare), "trashed", "S-1", "A-1"), ("id", "A-1"))
+        full = dict(bare, kind="item", name="n", type="login", skipped=0)
+        self.assertEqual(cc.parse_mutation(self.text(full), "trashed", "S-1", "A-1"), ("id", "A-1"))
+        self.assertEqual(cc.parse_mutation(self.text(dict(full, alias="x")), "trashed", "S-1", "A-1"), ("none", None))
 
     def test_the_alias_key_is_no_part_of_any_other_create(self):
         self.assertEqual(cc.parse_mutation(self.text(self.CREATED), "created", "S-1"), ("none", None))  # items create has no alias key
@@ -884,6 +917,188 @@ class Everything(AliasCase):
                                                                      ("disable_alias", "A-1"), ("list_aliases", None), ("enable_alias", "A-1"),
                                                                      ("list_aliases", None)])
         self.assertEqual(self.cli.permanent_deletes, [])
+
+
+class Boundaries(AliasCase):
+    def test_a_title_is_checked_against_the_size_of_a_write_request(self):
+        receipt, _ = self.create(title="T")  # one character is a title
+        self.assertEqual(receipt["outcome"], "ok")
+        self.cli.calls.clear()
+        receipt, _ = self.create(title="t" * 20000)  # more than a read request may be, less than a write request: the backend takes no such name
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"], self.steps()), ("unavailable", "upstream_unavailable", "none", ["mailboxes"]))
+        self.cli.calls.clear()
+        receipt, _ = self.create(title="t" * (128 * 1024 + 1))
+        self.assertEqual((receipt["code"], self.cli.calls), ("invalid_request", []))
+
+    def test_a_mailbox_of_one_character_is_looked_up_and_not_found(self):
+        receipt, _ = self.create(mailbox="x")
+        self.assertEqual((receipt["code"], receipt["change"], self.steps()), ("invalid_request", "none", ["mailboxes"]))
+
+    def test_exactly_the_result_limit_of_aliases_is_a_complete_listing(self):
+        for number in range(core.Limits().result_limit):
+            self.cli.add_item(seed_alias("S-1", "B-%03d" % number, "b%d" % number + ALIAS_SUFFIX))
+        receipt, _ = self.tool("list_aliases", {"vault": "work"})
+        self.assertEqual((receipt["outcome"], receipt["complete"], len(receipt["items"])), ("ok", True, core.Limits().result_limit))
+
+    def test_every_alias_call_takes_the_concurrency_slot_of_the_configured_session(self):
+        self.aliases(("A-1", "one" + ALIAS_SUFFIX, "enabled"))
+        with mock.patch.object(core.Core, "_acquire", autospec=True, side_effect=core.Core._acquire) as acquire:
+            for name, arguments in (("create_alias", {"title": TITLE}), ("list_aliases", {}), ("list_mailboxes", {}), ("disable_alias", {"item_id": "A-1"}),
+                                    ("enable_alias", {"item_id": "A-1"})):
+                self.tool(name, dict(arguments, vault="work"))
+        self.assertEqual([call.args[1] for call in acquire.call_args_list], [SESSION["directory"]] * 5)
+
+
+class OutOfTime(AliasCase):
+    """The wall clock runs out while a step runs: its answer is not accepted and nothing further is started."""
+
+    def at(self, verb, now):
+        clock = [0.0]
+        self.cli.on_call = lambda v: clock.__setitem__(0, now) if v == verb else None
+        return mock.patch("time.monotonic", side_effect=lambda: clock[0])
+
+    def setUp(self):
+        super().setUp()
+        self.aliases(("Z-1", "one" + ALIAS_SUFFIX, "enabled"))
+
+    def test_a_mailbox_list_that_comes_too_late_is_a_resource_limit_and_nothing_is_created(self):
+        for now in (60.0, 1e9):
+            with self.subTest(now=now), self.at("mailboxes", now):
+                self.cli.calls.clear()
+                receipt, error = self.create()
+                self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"], error, self.steps()),
+                                 ("unavailable", "resource_limit", "none", True, ["mailboxes"]))
+            with self.subTest(now=now, tool="list_mailboxes"), self.at("mailboxes", now):
+                receipt, _ = self.tool("list_mailboxes", {"vault": "work"})
+                self.assertEqual((receipt["code"], "mailboxes" in receipt), ("resource_limit", False))
+        with self.at("mailboxes", 59.5):  # half a second is left: in time
+            self.assertEqual(self.tool("list_mailboxes", {"vault": "work"})[0]["outcome"], "ok")
+
+    def test_an_item_that_is_read_too_late_is_not_switched(self):
+        for now in (60.0, 1e9):
+            with self.subTest(now=now), self.at("get", now):
+                receipt, _ = self.tool("disable_alias", {"vault": "work", "item_id": "Z-1"})
+                self.assertEqual((receipt["code"], receipt["change"], self.cli.writes()), ("resource_limit", "none", []))
+        with self.at("get", 59.5):
+            self.assertEqual(self.tool("disable_alias", {"vault": "work", "item_id": "Z-1"})[0]["outcome"], "ok")
+
+    def test_a_listing_that_comes_too_late_is_incomplete_never_a_list(self):
+        for now in (60.0, 1e9):
+            with self.subTest(now=now), self.at("list", now):
+                receipt, error = self.tool("list_aliases", {"vault": "work"})
+                self.assertEqual((receipt["outcome"], receipt["code"], error, "items" in receipt), ("incomplete", "resource_limit", True, False))
+        with self.at("list", 59.5):
+            self.assertEqual(self.tool("list_aliases", {"vault": "work"})[0]["outcome"], "ok")
+
+    def test_a_control_read_that_comes_too_late_leaves_the_create_unproved(self):
+        with self.at("get", 1e9):
+            receipt, _ = self.create()
+        self.assertEqual((receipt["outcome"], receipt["change"], receipt["item_id"]), ("uncertain_write", "unknown", "A-1"))
+
+
+class ThePortBehindTheCore(AliasCase):
+    """What the core makes of a port that is not the community adapter: the same refusals, and nothing claimed that was not proved."""
+
+    class Scripted:
+        def __init__(self, *answers):
+            self.answers, self.requests = list(answers), []
+
+        def execute(self, request):
+            self.requests.append(request)
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    BOXES = PortResult("qualified_success", "exited", True, 10, 0, value=({"email": MAILBOX, "default": True, "verified": True},))
+    ITEM = {"type": "alias", "state": "active", "alias": "x" + ALIAS_SUFFIX, "alias_status": "enabled", "alias_mailboxes": (MAILBOX,)}
+    ITEM_READ = PortResult("qualified_success", "exited", True, 10, 0, value=ITEM)
+    CALLS = (("create_alias", {"title": TITLE}), ("list_aliases", {}), ("list_mailboxes", {}), ("disable_alias", {"item_id": "A-1"}),
+             ("enable_alias", {"item_id": "A-1"}))
+
+    def test_a_read_step_whose_port_raises_or_answers_with_no_result_is_upstream_unavailable_and_changes_nothing(self):
+        for answer in (RuntimeError("boom"), object(), None):
+            for name, arguments in self.CALLS:
+                with self.subTest(answer=repr(answer), tool=name):
+                    port = self.Scripted(answer)
+                    self.serve_with(port)
+                    receipt, error = self.tool(name, dict(arguments, vault="work"))
+                    self.assertEqual((receipt["outcome"], receipt["code"], receipt.get("change", "none"), error, len(port.requests)),
+                                     ("unavailable", "upstream_unavailable", "none", True, 1))
+
+    def test_a_read_step_that_ends_in_an_error_the_contract_does_not_know_is_upstream_unavailable(self):
+        for name, arguments in self.CALLS:
+            with self.subTest(tool=name):
+                self.serve_with(self.Scripted(PortResult("qualified_error", "exited", True, 0, 0, "some_class")))
+                receipt, _ = self.tool(name, dict(arguments, vault="work"))
+                self.assertEqual((receipt["code"], receipt.get("change", "none")), ("upstream_unavailable", "none"))
+
+    def test_a_write_that_gets_no_result_back_is_an_uncertain_write(self):
+        for answer in (RuntimeError("boom"), object(), None):
+            with self.subTest(answer=repr(answer)):
+                self.serve_with(self.Scripted(self.BOXES, answer))
+                receipt, _ = self.create()
+                self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"]), ("uncertain_write", "commit_unknown", "unknown"))
+                self.serve_with(self.Scripted(PortResult("qualified_success", "exited", True, 10, 0, value=self.ITEM), answer))
+                self.aliases(("A-1", "one" + ALIAS_SUFFIX, "enabled"))
+                receipt, _ = self.tool("disable_alias", {"vault": "work", "item_id": "A-1"})
+                self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"]), ("uncertain_write", "commit_unknown", "unknown"))
+
+    def test_a_create_that_names_no_address_or_no_item_is_never_called_ok(self):
+        for item_id, value, known in (("A-1", None, True), ("A-1", {"address": 5}, True), ("A-1", {}, True), (None, {"address": "x" + ALIAS_SUFFIX}, False),
+                                      ("a\nb", {"address": "x" + ALIAS_SUFFIX}, False)):
+            with self.subTest(item_id=item_id, value=value):
+                made = PortResult("qualified_success", "exited", True, 10, 0, value=value, item_id=item_id)
+                self.serve_with(self.Scripted(self.BOXES, made, self.ITEM_READ))
+                receipt, _ = self.create()
+                self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"]), ("uncertain_write", "commit_unknown", "unknown"))
+                self.assertEqual(("item_id" in receipt, "address" in receipt), (known, False))
+
+    def test_a_create_that_the_port_proved_is_called_ok_only_after_the_control_read(self):
+        made = PortResult("qualified_success", "exited", True, 10, 0, value={"address": "x" + ALIAS_SUFFIX}, item_id="A-1")
+        self.serve_with(self.Scripted(self.BOXES, made, self.ITEM_READ))
+        receipt, _ = self.create()
+        self.assertEqual((receipt["outcome"], receipt["item_id"], receipt["address"], receipt["mailbox"], receipt["change"]),
+                         ("ok", "A-1", "x" + ALIAS_SUFFIX, MAILBOX, "made"))
+        port = self.Scripted(self.BOXES, made, PortResult("qualified_success", "exited", True, 10, 0, value=dict(self.ITEM, alias=None)))
+        self.serve_with(port)
+        self.assertEqual(self.create()[0]["outcome"], "uncertain_write")
+
+    def test_a_write_the_port_says_was_not_started_changed_nothing(self):
+        refused = PortResult("unclassified", "spawn_failed", False, 0, 0, dispatch="not_started")
+        self.serve_with(self.Scripted(self.BOXES, refused))
+        receipt, _ = self.create()
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["change"]), ("unavailable", "upstream_unavailable", "none"))
+
+
+class Uncontained(AliasCase):
+    """The real runner never says a process was contained, so a step counts only when it is fully validated, and the last of a listing is."""
+
+    def setUp(self):
+        super().setUp()
+
+        class Runner:
+            def __init__(self, inner):
+                self.inner = inner
+
+            def run(self, spec):
+                return dataclasses.replace(self.inner.run(spec), contained=False)
+
+        self.server.core = self.new_core(runner=Runner(self.cli))
+        self.aliases(("A-1", "one" + ALIAS_SUFFIX, "enabled"))
+
+    def test_all_five_tools_work_with_a_runner_that_reports_no_containment(self):
+        for name, arguments, outcome in (("list_mailboxes", {}, "ok"), ("list_aliases", {}, "ok"), ("disable_alias", {"item_id": "A-1"}, "ok"),
+                                         ("enable_alias", {"item_id": "A-1"}, "ok"), ("create_alias", {"title": TITLE}, "ok")):
+            with self.subTest(tool=name):
+                receipt, _ = self.tool(name, dict(arguments, vault="work"))
+                self.assertEqual(receipt["outcome"], outcome)
+
+    def test_a_step_that_is_not_validated_is_still_upstream_unavailable(self):
+        self.cli.faults["mailboxes"] = failed()
+        self.assertEqual(self.tool("list_mailboxes", {"vault": "work"})[0]["code"], "upstream_unavailable")
+        self.cli.faults["list"] = failed()
+        self.assertEqual(self.tool("list_aliases", {"vault": "work"})[0]["code"], "upstream_unavailable")
 
 
 class AdapterRoles(AliasCase):
