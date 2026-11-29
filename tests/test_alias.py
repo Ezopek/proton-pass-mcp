@@ -20,19 +20,21 @@ from protonpass_tools import live
 from protonpass_tools.contracts import PortRequest, PortResult
 from protonpass_tools.pass_cli import ProcessOutcome
 from tests.support import EXE
-from tests.support.fake_community_cli import ALIAS_SUFFIX, seed_alias, seed_login
+from tests.support.fake_community_cli import ALIAS_SUFFIX, REVERSE_SUFFIX, seed_alias, seed_login
 from tests.test_server_tools import SESSION, ToolsCase, vault
 
 MAILBOX = "me@example.invalid"
 OTHER = "other@example.invalid"
 TITLE = "Synthetic shop 7c1d"
 PREFIX = "shop.zxcv-9"
+CONTACT = "friend@example.invalid"
 FLAGS = {"create": True, "update": True, "titles": True, "read": []}
 ALL_TOOLS = ("create_alias", "list_aliases", "list_mailboxes", "disable_alias", "enable_alias")
-SENTINELS = (MAILBOX, OTHER, TITLE, PREFIX, ALIAS_SUFFIX, "@")  # none of them is ever written to the audit log
+SENTINELS = (MAILBOX, OTHER, TITLE, PREFIX, ALIAS_SUFFIX, CONTACT, REVERSE_SUFFIX, "@")  # none of them is ever written to the audit log
 PAIR = "S-1/A-1"
 OPERATION = {"create_alias": "alias.create", "list_aliases": "alias.list", "list_mailboxes": "alias.mailboxes", "disable_alias": "alias.disable",
-             "enable_alias": "alias.enable"}
+             "enable_alias": "alias.enable", "create_alias_contact": "alias.contact_create",
+             "list_alias_contacts": "alias.contact_list", "set_alias_mailbox": "alias.set_mailbox"}
 UTC = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
 
