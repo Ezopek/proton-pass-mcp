@@ -4,7 +4,7 @@
 process-local selected read for an already-authorized consumer. No transport, tool schema, host registration or skill lives here, and
 this module has no CLI access and no process or network code. By default ``build_core`` returns a core with no port, no host identity and no
 capability contract, so it answers ``status`` and fails closed for every spawning operation. Only ``live_backend`` with the exact value
-``official-2.6.0`` or ``community-proton-cli-v5.1.0-ezop.3`` (the verified fork release, pinned by a code constant in ``live``) imports the
+``official-2.6.0`` or ``community-proton-cli-v5.6.0-ezop.1`` (the verified fork release, pinned by a code constant in ``live``) imports the
 host-boundary module ``live`` (lazily, in that one branch) and binds that backend's contract and port; ``status`` then reports operations
 as enabled when their contract is bound, which does not mean the binary or the session was verified.
 """
@@ -14,7 +14,7 @@ import logging
 from .core import Core
 
 LIVE_BACKEND_VALUE = "official-2.6.0"
-COMMUNITY_BACKEND_VALUE = "community-proton-cli-v5.1.0-ezop.3"  # the verified fork release of the community CLI (binary pinned in live.py)
+COMMUNITY_BACKEND_VALUE = "community-proton-cli-v5.6.0-ezop.1"  # the verified fork release of the community CLI (binary pinned in live.py)
 WARNING_TEXT = "live_backend not applied"
 NOTE_FIELD = "note.body"
 LOGGER = logging.getLogger("protonpass_tools")
@@ -25,7 +25,7 @@ def build_core(config_path, live_backend):
 
     Shared by every consumer and ``read_selected``. Fail closed: a missing or non-string locator means no usable config, and an
     absent, empty or non-string ``live_backend`` means disabled without a log record. Only exactly ``official-2.6.0`` or exactly
-    ``community-proton-cli-v5.1.0-ezop.3`` (its binary is pinned by a code constant; no other setting is read) imports the
+    ``community-proton-cli-v5.6.0-ezop.1`` (its binary is pinned by a code constant; no other setting is read) imports the
     host-boundary module ``live`` (lazily, in that one branch) and binds that backend's contract, host identity and port. Any other
     string, or any error while enabling, falls back to the fail-closed core with one fixed, valueless WARNING record.
     """

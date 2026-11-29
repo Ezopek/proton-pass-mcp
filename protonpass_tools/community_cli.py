@@ -1,7 +1,7 @@
 """Community proton-cli adapter: argv builders, strict parsers, the frames writer and the runner profile (offline, pure).
 
 This is the second backend behind the Core's execution port. It drives the community `proton pass ...` CLI of the verified fork release
-v5.1.0-ezop.3 (Ezopek/proton-cli; the binary is pinned by SHA-256 in ``live.COMMUNITY_PIN``) and nothing else; the official pass-cli
+v5.6.0-ezop.1 (Ezopek/proton-cli; the binary is pinned by SHA-256 in ``live.COMMUNITY_PIN``) and nothing else; the official pass-cli
 adapter (``pass_cli.py``) is untouched. Everything here follows the SOURCE READING of that release plus a few offline checks of the
 released binary (docs/COMMUNITY-BACKEND.md). Nothing here shows what the binary prints or accepts against an account: none was used.
 
@@ -390,9 +390,9 @@ def parse_item_list(stdout, request, contract, rich=False):
 
     ``complete`` says the producer's answer was the vault's whole active listing, as far as its own output can show. It is False when
     the producer marks the answer partial (has_more, limited, a non-zero skipped count: a row it could not read or open, or, in the
-    pinned release v5.1.0-ezop.3, a whole vault it could not read) or when the envelope's total disagrees with the rows that arrived.
+    pinned release v5.6.0-ezop.1, a whole vault it could not read) or when the envelope's total disagrees with the rows that arrived.
     An answer with no rows and none of those marks is a complete EMPTY listing: the producer's service/pass itemsFull no longer leaves
-    an unreadable vault out silently (fork commit e3d90373, in the pinned release); it counts it in `skipped`, which is omitted only
+    an unreadable vault out silently (fork commit 2c148a9e, in the pinned release); it counts it in `skipped`, which is omitted only
     when zero. This is a SOURCE reading of the tagged release plus the fake-CLI tests; no live account was involved."""
     doc = _envelope(stdout, "items", _LIST_ENVELOPE)
     records = tuple(_row(row, request, contract, rich) for row in doc["items"])
