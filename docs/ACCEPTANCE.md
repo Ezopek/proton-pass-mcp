@@ -612,7 +612,7 @@ env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-ses
 
    The plan is shown in the account's settings in the Proton Pass web app. **Operator:** when fewer than 3 aliases are left under the plan's limit, delete
    the old test aliases in the Proton Pass app before C1 (the server cannot, and whether an alias in the trash counts to the limit is not known, so
-   delete rather than trash). C1 stops at its first failed step, so a limit that is reached shows as a failed `create-alias`, never as a retry.
+   delete rather than trash). After deleting, **Operator:** count again with the first command above and tell the assistant the new number; C1 compares its final count with that last count. C1 stops at its first failed step, so a limit that is reached shows as a failed `create-alias`, never as a retry.
 3. Every `manage` call below is made with one shell variable and the times of `date +%s` before and after the step (2.5); `CALL` is the one of 5.1:
 
 ```sh
@@ -766,8 +766,8 @@ once, then `list_alias_contacts`.)
 **Look at, part 2:** the two results (`outcome`, `code`, `change`, `email`, `reverse_address`, `contacts`); the audit lines.
 **Pass, part 2:** `create_alias_contact` is `ok` / `none` with `change` `made`, the `email` is the correspondent's and a `reverse_address` comes back;
 `list_alias_contacts` shows exactly one contact, with that email and the same reverse address (and `blocked` false when it says). If the create is
-`uncertain_write`, do not repeat it: call `list_alias_contacts` first, and when no contact is listed the plan does not allow contacts: report that (it is a
-finding about the account, not about the server), disable the alias (part 4) and stop. The audit has one `create_alias_contact` line and one `list_alias_contacts` line.
+`uncertain_write`, do not repeat it: call `list_alias_contacts` first, and when no contact is listed the cause is unknown (the plan may not allow contacts, or the write failed for another reason): report that
+(it is a finding to look into, not a proven fact about the account), disable the alias (part 4) and stop. The audit has one `create_alias_contact` line and one `list_alias_contacts` line.
 
 **Run, part 3:** **Operator:** from the mailbox that the alias forwards to, write a **new** mail (not a reply) to the reverse address, with a subject only this run knows.
 The correspondent opens it.
