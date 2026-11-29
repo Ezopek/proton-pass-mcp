@@ -472,25 +472,22 @@ def _parse_alias_create(args, limits):
     return SimpleNamespace(names=(vault,), vault=vault, title=title, mailbox=mailbox, prefix=prefix)
 
 
-def _parse_alias_address(key):
+def _parse_alias_address(args, limits, key):
     """alias.contact_create (``email``, the correspondent's address: one token without white space, not starting with ``-``, with an ``@``
     inside) and alias.set_mailbox (``mailbox``, compared exactly with the account's verified mailboxes later): the alias's ``vault`` and
     ``item_id`` and that one address (and an optional reason)."""
-    def parse(args, limits):
-        _closed_dict(args, {"vault", "item_id", key, "reason"}, {"vault", "item_id", key})
-        _check_request_size(args, limits)
-        vault = _text(args["vault"], 1 << 20)
-        item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
-        address = _text(args[key], limits.title_query_bytes, 1)
-        if _has_control(item_id) or _has_control(address):
-            raise _Refuse(INVALID_REQUEST)
-        if key == "email" and (any(ch.isspace() for ch in address) or address.startswith("-") or "@" not in address[1:-1]):
-            raise _Refuse(INVALID_REQUEST)
-        if "reason" in args:
-            _text(args["reason"], 1 << 20)
-        return SimpleNamespace(names=(vault,), vault=vault, title=None, item_id=item_id, fields=None, address=address)
-
-    return parse
+    _closed_dict(args, {"vault", "item_id", key, "reason"}, {"vault", "item_id", key})
+    _check_request_size(args, limits)
+    vault = _text(args["vault"], 1 << 20)
+    item_id = _text(args["item_id"], limits.opaque_id_bytes, 1)
+    address = _text(args[key], limits.title_query_bytes, 1)
+    if _has_control(item_id) or _has_control(address):
+        raise _Refuse(INVALID_REQUEST)
+    if key == "email" and (any(ch.isspace() for ch in address) or address.startswith("-") or "@" not in address[1:-1]):
+        raise _Refuse(INVALID_REQUEST)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=(vault,), vault=vault, title=None, item_id=item_id, fields=None, address=address)
 
 
 def _parse_fill(args, limits):
@@ -525,7 +522,7 @@ _PARSERS = {"status": _parse_status, FILL: _parse_fill, "discover": _parse_disco
             "read.note": _parse_read_note, "trash.item": _parse_trash, "trash.restore": _parse_trash, TRASH_LIST: _parse_trash_list,
             "alias.create": _parse_alias_create, "alias.list": _parse_trash_list, "alias.mailboxes": _parse_trash_list,
             "alias.disable": _parse_trash, "alias.enable": _parse_trash, "alias.contact_list": _parse_trash,
-            "alias.contact_create": _parse_alias_address("email"), "alias.set_mailbox": _parse_alias_address("mailbox"),
+            "alias.contact_create": partial(_parse_alias_address, key="email"), "alias.set_mailbox": partial(_parse_alias_address, key="mailbox"),
             **{op: _parse_write(op) for op in WRITE_OPERATIONS if op not in ("trash.item", "trash.restore")}}
 _UNTITLED_PARSERS = {"read.login": partial(_parse_read, titled=False), "read.note": partial(_parse_read_note, titled=False)}
 
