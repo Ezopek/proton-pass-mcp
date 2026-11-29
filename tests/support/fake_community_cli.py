@@ -89,6 +89,7 @@ def seed_alias(share="S-1", item="A-1", address="seed1.word123@alias.example.inv
 
 LIST_KEYS = ("share_id", "item_id", "revision", "state", "type", "create_time", "modify_time", "name", "username", "email", "urls", "alias",
              "alias_status")
+REVERSE_SUFFIX = "@reverse.example.invalid"  # what Proton makes of a contact's reverse address: a made-up local part and this
 ALIAS_SUFFIX = ".word123@alias.example.invalid"  # the part Proton adds after a prefix (a synthetic domain)
 
 
@@ -116,6 +117,10 @@ class FakeCommunityCli:
         self.on_call = None  # callable(verb) run before each answer: a test changes the world between two steps of one tool call
         self.mailboxes = []  # `settings mailboxes list` rows: {"id", "email", "default", "verified", "aliases"}; add_mailbox fills it
         self.mailbox_extra = {}  # keys merged into the `settings mailboxes list` envelope (has_more, skipped, total ...)
+        self.contacts = {}  # (share, item) -> the `aliases contacts list` rows of that alias
+        self.contacts_paid = True  # False models a free plan: `aliases contacts create` is refused
+        self.contacts_hidden = False  # True: a create answers as made but the contact never shows in the list (the control read finds nothing)
+        self.contacts_extra = {}  # keys merged into the `aliases contacts list` envelope (has_more, skipped, total ...)
         self.alias_options_mailboxes = None  # the mailboxes `aliases create` picks from (the backend's own list); None: the same as `mailboxes`
 
     # -- fixtures -------------------------------------------------------------
@@ -142,6 +147,8 @@ class FakeCommunityCli:
         if argv[2:4] == ("settings", "mailboxes"):
             return "mailboxes"
         if argv[2:3] == ("aliases",) and len(argv) > 3:
+            if argv[3] == "contacts" and len(argv) > 4:
+                return "aliases-contacts-%s" % argv[4]
             return "aliases-%s" % argv[3]  # aliases-create, aliases-enable, aliases-disable
         if argv[2:3] == ("trash",) and len(argv) > 3:
             return "trash-%s" % argv[3]  # trash-list, trash-restore (trash-empty is recorded so a test can prove it was never asked for)
@@ -149,7 +156,8 @@ class FakeCommunityCli:
 
     def writes(self):
         return [call for call in self.calls if self.verb(call[0]) in (
-            "create", "update", "trash", "trash-restore", "delete", "trash-empty", "aliases-create", "aliases-enable", "aliases-disable")]
+            "create", "update", "trash", "trash-restore", "delete", "trash-empty", "aliases-create", "aliases-enable", "aliases-disable",
+            "aliases-contacts-create")]
 
     # -- ProcessRunner ------------------------------------------------------------
     def run(self, spec):
@@ -182,6 +190,10 @@ class FakeCommunityCli:
             return self._alias_create(argv)
         if verb in ("aliases-enable", "aliases-disable"):
             return self._alias_toggle(argv, verb == "aliases-enable")
+        if verb == "aliases-contacts-list":
+            return self._contacts_list(argv)
+        if verb == "aliases-contacts-create":
+            return self._contacts_create(argv)
         if verb == "trash":
             return self._trash(argv)
         if verb == "trash-list":
@@ -326,6 +338,45 @@ class FakeCommunityCli:
         return self._ok({"action": "created", "alias": address, "count": 1, "dry_run": False, "ids": ["%s/%s" % (share, item)],
                          "kind": "alias", "name": name})
 
+    def _contacts_list(self, argv):
+        """`aliases contacts list --limit=0 --output=json -- SHARE/ITEM`: the rows are the producer's AliasContact JSON (id, email,
+        reverse_alias, blocked, the counters, created); an item that is not an alias is refused, as `aliasOf` refuses it."""
+        pair = self._pair(argv)
+        doc = self.items.get(pair)
+        if doc is None or doc["type"] != "alias" or "--limit=0" not in argv:
+            return self._fail(1, b"not an alias")
+        rows = list(self.contacts.get(pair, []))
+        return self._ok(dict({"contacts": rows, "count": len(rows), "total": len(rows)}, **self.contacts_extra))
+
+    def _contacts_create(self, argv):
+        """`aliases contacts create --output=json -- SHARE/ITEM EMAIL`: the producer prints only the new contact's id (never the reverse
+        address, which goes to stderr) and the address asked for as the name."""
+        pair = self._pair(argv)
+        doc = self.items.get(pair)
+        email = argv[argv.index("--") + 2] if "--" in argv and len(argv) > argv.index("--") + 2 else None
+        if doc is None or doc["type"] != "alias" or email is None or not self.contacts_paid:
+            return self._fail(1, b"not an alias or not a paid plan")
+        rows = self.contacts.setdefault(pair, [])
+        number = sum(len(r) for r in self.contacts.values()) + 1
+        if not self.contacts_hidden:
+            rows.append({"id": number, "email": email, "reverse_alias": "rev%d%s" % (number, REVERSE_SUFFIX), "blocked": False,
+                         "forwarded": 0, "replied": 0, "blocked_in": 0, "created": 1700000000})
+        return self._ok({"action": "created", "count": 1, "dry_run": False, "ids": [str(number)], "kind": "contact", "name": email})
+
+    def _mailbox_set(self, argv):
+        """`items update --mailbox=ADDRESS --output=json -- SHARE/ITEM` on an alias: the mailbox is the FIRST of the backend's own list that
+        equals the text or contains it, and it replaces the alias's mailboxes; anything but an alias is refused."""
+        pair = self._pair(argv)
+        doc = self.items.get(pair)
+        wanted = self._option(argv, "mailbox")
+        offered = self.mailboxes if self.alias_options_mailboxes is None else self.alias_options_mailboxes
+        picked = next((box for box in offered if box["email"] == wanted or wanted in box["email"]), None)
+        if doc is None or doc["type"] != "alias" or picked is None or len(argv) != 8:
+            return self._fail(1, b"refused")
+        doc["alias_mailboxes"] = [picked["email"]]
+        doc["revision"] += 1
+        return self._ok({"action": "updated", "count": 1, "dry_run": False, "ids": ["%s/%s" % pair], "kind": "item"})
+
     def _alias_toggle(self, argv, enable):
         """`aliases enable|disable REF`: an item that is not an alias is refused (as the producer does), the status is the only change."""
         pair = self._pair(argv)
@@ -349,6 +400,8 @@ class FakeCommunityCli:
         return self._ok({"action": "trashed", "count": 1, "dry_run": False, "ids": ["%s/%s" % pair], "kind": "item"})
 
     def _update(self, argv, stdin):
+        if any(arg.startswith("--mailbox=") for arg in argv):
+            return self._mailbox_set(argv)
         frames = self._frames(argv, stdin)
         pair = self._pair(argv)
         doc = self.items.get(pair)
