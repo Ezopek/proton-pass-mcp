@@ -143,6 +143,11 @@ def _fields(selectors, minimum):
 
 
 _TRASH_PROPERTIES = dict(_READ_PROPERTIES, reason=_REASON)
+_ALIAS_ITEM_PROPERTIES = {"vault": _READ_PROPERTIES["vault"], "item_id": {"type": "string", "description": "the alias's item id, from list_aliases"},
+                          "reason": _REASON}
+_MAIL_NOTE = ("The trash does not stop an alias: an alias in the trash keeps forwarding mail. Only disabling it stops the mail. ")
+_ADDRESS_NOTE = ("The result shows the alias address and your mailbox's address; they are personal data, so use them only for what the "
+                 "user asked. ")
 
 # name -> description, input schema, runner(server, arguments) -> (receipt, vault, item_id[, more audit fields]), optional ``answers``: the
 # outcomes that are no error (default: ok only).
@@ -289,8 +294,8 @@ TOOLS = {
     "trash_item": {
         "description": "Move one saved item to the vault's trash. The trash is recoverable: trash_restore brings the item back with "
                        "everything in it, and trash_list shows what is in it. Nothing is deleted for good and this server cannot empty "
-                       "the trash. Acts on exactly the one item you name. " + _RECEIPT_NOTE + "Needs the vault's trash permission (see "
-                       "status).",
+                       "the trash. Acts on exactly the one item you name. " + _MAIL_NOTE + "To stop the mail of an email alias, use "
+                       "disable_alias, not this. " + _RECEIPT_NOTE + "Needs the vault's trash permission (see status).",
         "inputSchema": {"type": "object", "properties": _TRASH_PROPERTIES, "required": ["vault", "item_id"],
                         "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False},
@@ -314,6 +319,73 @@ TOOLS = {
         "run": _through_core("trash.restore"),
     },
 }
+
+
+TOOLS.update({
+    "create_alias": {
+        "description": "Create a new email alias in a vault: an address that forwards mail to one of the user's own mailboxes, so a "
+                       "website gets the alias and not the real address. title is the entry's name, for example the website the alias is "
+                       "for. The address is a prefix plus the domain Proton offers: leave prefix out and the server makes up a random one "
+                       "(10 characters of a to z and 0 to 9); if you give one it must be 1 to 40 characters of a to z, 0 to 9, dot, "
+                       "underscore and hyphen, and it must not tell who the user is. mailbox is optional: the exact address of one of the "
+                       "user's verified mailboxes, as list_mailboxes shows it; without it the account's default mailbox is used. A "
+                       "mailbox that is not listed or not verified is refused before anything is created, and so is one whose address is "
+                       "part of another mailbox's address (mailbox_not_unique). The new alias is enabled. " + _TITLE_NOTE + _ADDRESS_NOTE +
+                       _RECEIPT_NOTE + "The result carries item_id, address, mailbox and enabled. If it is uncertain_write, call "
+                       "list_aliases before you try again: a second create makes a second alias, and Proton limits how many there can "
+                       "be. This server cannot delete an alias for good. Needs the vault's create permission (see status).",
+        "inputSchema": {"type": "object",
+                        "properties": {"vault": _READ_PROPERTIES["vault"], "title": {"type": "string", "minLength": 1},
+                                       "mailbox": {"type": "string", "minLength": 1, "description": "optional: a verified mailbox "
+                                                   "address from list_mailboxes, written exactly"},
+                                       "prefix": {"type": "string", "pattern": "^[a-z0-9._-]{1,40}$", "description": "optional: the part "
+                                                  "before the @; default: random"},
+                                       "reason": _REASON},
+                        "required": ["vault", "title"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False},
+        "run": _create("alias.create"),
+    },
+    "list_aliases": {
+        "description": "List the email aliases of one vault: id, title, address and whether it is enabled, for each. Aliases in the trash are "
+                       "not listed (trash_list shows them without the address); an alias in the trash keeps forwarding mail. When "
+                       "complete is false the list may be missing items. " + _ADDRESS_NOTE + "Needs the vault's titles permission (see "
+                       "status).",
+        "inputSchema": {"type": "object", "properties": {"vault": _READ_PROPERTIES["vault"], "reason": _REASON},
+                        "required": ["vault"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _through_core("alias.list"),
+    },
+    "list_mailboxes": {
+        "description": "List the mailboxes an email alias can forward to: address, whether it is the default and whether it is verified. "
+                       "The mailboxes belong to the account, not to the vault; vault says which vault's permission applies. " +
+                       _ADDRESS_NOTE + "Needs the vault's titles permission (see status).",
+        "inputSchema": {"type": "object", "properties": {"vault": _READ_PROPERTIES["vault"], "reason": _REASON},
+                        "required": ["vault"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+        "run": _through_core("alias.mailboxes"),
+    },
+    "disable_alias": {
+        "description": "Stop an email alias: mail sent to it is no longer forwarded. This is the only way to stop its mail; " + _MAIL_NOTE +
+                       "enable_alias turns it on again. The item must be an alias that is not in the trash (restore it first with "
+                       "trash_restore); anything else is refused before anything changes. An alias that is already disabled is left as it "
+                       "is and the result says change none, so calling again is safe. " + _RECEIPT_NOTE + "Needs the vault's update "
+                       "permission (see status).",
+        "inputSchema": {"type": "object", "properties": _ALIAS_ITEM_PROPERTIES, "required": ["vault", "item_id"],
+                        "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True},
+        "run": _through_core("alias.disable"),
+    },
+    "enable_alias": {
+        "description": "Turn an email alias on again after disable_alias: mail sent to it is forwarded again. The item must be an alias "
+                       "that is not in the trash; anything else is refused before anything changes. An alias that is already enabled is "
+                       "left as it is and the result says change none, so calling again is safe. " + _RECEIPT_NOTE + "Needs the vault's "
+                       "update permission (see status).",
+        "inputSchema": {"type": "object", "properties": _ALIAS_ITEM_PROPERTIES, "required": ["vault", "item_id"],
+                        "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True},
+        "run": _through_core("alias.enable"),
+    },
+})
 
 
 def append_audit(path, record):

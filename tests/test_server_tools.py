@@ -85,7 +85,8 @@ class Listing(ToolsCase):
         tools = {t["name"]: t for t in self.server._tools_list()["tools"]}
         self.assertEqual(list(tools), [
             "status", "login", "search", "run_with_secret", "read_login", "read_note", "create_login", "create_note",
-            "update_login", "update_note", "trash_item", "trash_list", "trash_restore"])
+            "update_login", "update_note", "trash_item", "trash_list", "trash_restore", "create_alias", "list_aliases", "list_mailboxes",
+            "disable_alias", "enable_alias"])
         self.assertEqual(set(tools["search"]["inputSchema"]["properties"]),
                          {"vaults", "query", "mode", "type_filter", "states", "projection", "limit"})
         self.assertEqual(tools["search"]["inputSchema"]["required"], ["vaults", "projection", "limit"])

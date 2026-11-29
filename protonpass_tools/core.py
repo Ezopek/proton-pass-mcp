@@ -12,6 +12,7 @@ import logging
 import os
 import platform
 import re
+import secrets
 import stat
 import sys
 import threading
@@ -39,7 +40,13 @@ LIMIT_REASONS = ("matches_over_limit", "output_limit", "records_limit", "timeout
 WRITE_OPERATIONS = ("create.login", "create.note", "update.login", "update.note", "trash.item", "trash.restore")
 TRASH_LIST = "trash.list"
 FILL = "fill"  # browser login fill: called by the host-boundary handler with the page's real origin, never by the model
-OPERATIONS = ("status", "discover", "read.login", "read.note", TRASH_LIST, FILL) + WRITE_OPERATIONS
+# Email aliases. create needs the vault's `create` flag, disable and enable its `update` flag, and the two listings its `titles` flag: there is no
+# flag of their own. Nothing here removes an alias for good, adds a contact or changes the mailbox of an alias that exists.
+ALIAS_WRITES = frozenset({"alias.create", "alias.disable", "alias.enable"})
+ALIAS_OPERATIONS = ("alias.create", "alias.list", "alias.mailboxes", "alias.disable", "alias.enable")
+OPERATIONS = ("status", "discover", "read.login", "read.note", TRASH_LIST, FILL) + WRITE_OPERATIONS + ALIAS_OPERATIONS
+PREFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"  # the characters of a prefix this server makes up ...
+PREFIX_LENGTH = 10  # ... and how many
 MIN_OTP_VALIDITY_S = 4  # a TOTP code with less than this left when it is handed over is refused, not typed
 NOTE_SELECTOR = "note.body"  # the one fixed selector of read.note (Story 2.1) and of the note writes
 LOGIN_WRITE_SELECTORS = frozenset({"login.username", "login.email", "login.password"})  # the builtin login fields a write may name
@@ -72,11 +79,13 @@ SNAPSHOT_CHANGED = ("denied", "snapshot_changed", "none")
 OTP_EXPIRING = ("unavailable", "otp_expiring", "none")
 TITLE_MISMATCH = ("denied", "title_mismatch", "correct_request")
 TITLE_NOT_UNIQUE = ("denied", "title_not_unique", "contact_operator")
+MAILBOX_NOT_UNIQUE = ("denied", "mailbox_not_unique", "contact_operator")
 
 _KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _ID_CONTROL = ("Cc", "Cf", "Zl", "Zp")
 _REASON_CONTROL = ("Cc", "Cf", "Cs", "Zl", "Zp")
 _VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp"}
+_PREFIX = re.compile(r"[a-z0-9._-]{1,40}")  # a prefix the model names itself; the generated one is made of PREFIX_ALPHABET only
 _ORIGIN_AUTHORITY = re.compile(r"(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::(?P<port>[1-9][0-9]{0,4}))?")
 _DEFAULT_PORTS = {"http": "80", "https": "443"}
 
@@ -284,6 +293,11 @@ def fold_title(text):
     return unicodedata.normalize("NFKC", stripped.casefold())
 
 
+def new_prefix():
+    """A prefix of PREFIX_LENGTH characters of PREFIX_ALPHABET, each drawn separately from the operating system's source of randomness."""
+    return "".join(secrets.choice(PREFIX_ALPHABET) for _ in range(PREFIX_LENGTH))
+
+
 def _parse_status(args, limits):
     if not isinstance(args, dict) or args:
         raise _Refuse(INVALID_REQUEST)
@@ -436,6 +450,25 @@ def _parse_trash_list(args, limits):
     return SimpleNamespace(names=(vault,), vault=vault)
 
 
+def _parse_alias_create(args, limits):
+    """alias.create: ``vault`` and ``title`` (the entry's name: the rules of a login's title), optionally ``mailbox`` (an address, compared
+    exactly with the account's verified mailboxes later) and ``prefix`` (the part before the ``@``, [a-z0-9._-]{1,40}, else nothing is
+    asked of the backend). No domain, note or second mailbox exists to name."""
+    _closed_dict(args, {"vault", "title", "mailbox", "prefix", "reason"}, {"vault", "title"})
+    _check_request_size(args, limits, limits.write_request_bytes)
+    vault = _text(args["vault"], 1 << 20)
+    title = _text(args["title"], limits.write_request_bytes, 1)
+    mailbox = _text(args["mailbox"], limits.title_query_bytes, 1) if "mailbox" in args else None
+    prefix = args.get("prefix")
+    if _has_control(title) or (mailbox is not None and _has_control(mailbox)):
+        raise _Refuse(INVALID_REQUEST)
+    if "prefix" in args and (type(prefix) is not str or _PREFIX.fullmatch(prefix) is None):
+        raise _Refuse(INVALID_REQUEST)
+    if "reason" in args:
+        _text(args["reason"], 1 << 20)
+    return SimpleNamespace(names=(vault,), vault=vault, title=title, mailbox=mailbox, prefix=prefix)
+
+
 def _parse_fill(args, limits):
     """fill: built by the host-boundary handler, never taken from the model. ``origin`` is the page's real top-level origin in the form
     ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` and ``item_id`` (both optional) are the model's choice
@@ -466,6 +499,8 @@ def _parse_fill(args, limits):
 
 _PARSERS = {"status": _parse_status, FILL: _parse_fill, "discover": _parse_discover, "read.login": _parse_read,
             "read.note": _parse_read_note, "trash.item": _parse_trash, "trash.restore": _parse_trash, TRASH_LIST: _parse_trash_list,
+            "alias.create": _parse_alias_create, "alias.list": _parse_trash_list, "alias.mailboxes": _parse_trash_list,
+            "alias.disable": _parse_trash, "alias.enable": _parse_trash,
             **{op: _parse_write(op) for op in WRITE_OPERATIONS if op not in ("trash.item", "trash.restore")}}
 _UNTITLED_PARSERS = {"read.login": partial(_parse_read, titled=False), "read.note": partial(_parse_read_note, titled=False)}
 
@@ -513,7 +548,7 @@ class Core:
                                      refusal.limit_reached, reason=refusal.reason)
         except Exception:  # noqa: BLE001 - never leak exception text; fail closed
             receipt = self._decorate(_receipt(state["operation"], DISABLED, observed_at), state, observed_at, False)
-        if state["operation"] in WRITE_OPERATIONS:
+        if state["operation"] in WRITE_OPERATIONS or state["operation"] in ALIAS_WRITES:
             receipt.setdefault("change", "none")  # every refusal before a write process started provably changed nothing
         self._log(state, receipt, observed_at)
         return receipt
@@ -544,6 +579,8 @@ class Core:
             return self._discover(request, snapshot, contract, observed_at, state)
         if operation in WRITE_OPERATIONS:
             return self._write(operation, request, snapshot, contract, observed_at)
+        if operation in ALIAS_OPERATIONS:
+            return self._alias(operation, request, snapshot, contract, observed_at, state)
         if operation == TRASH_LIST:
             return self._trash_list(request, snapshot, contract, observed_at, state)
         if operation == FILL:
@@ -567,6 +604,8 @@ class Core:
             return vault.trash and vault.titles
         if operation == FILL:  # the vault's own settings; neither search, titles nor any read selector is involved
             return vault.fill and (vault.fill_otp or not getattr(request, "otp_granted", False))
+        if operation in ALIAS_OPERATIONS:  # the vault's existing flags: create for a new alias, update for the toggles, titles for the listings
+            return vault.create if operation == "alias.create" else vault.update if operation in ALIAS_WRITES else vault.titles
         if operation in WRITE_OPERATIONS:  # the vault's own independent write flag; no read, search or titles permission is involved
             if operation in ("trash.item", "trash.restore"):
                 return vault.trash
@@ -612,7 +651,9 @@ class Core:
                 operations["read.note"] = {"enabled": notes, "reason_required": False}
             for flag, names in ((vault.create, ("create.login", "create.note")), (vault.update, ("update.login", "update.note")),
                                 (vault.trash, ("trash.item", "trash.restore")), (vault.trash and vault.titles, (TRASH_LIST,)),
-                                (vault.fill, (FILL,)), (vault.fill and vault.fill_otp, ("fill.otp",))):
+                                (vault.fill, (FILL,)), (vault.fill and vault.fill_otp, ("fill.otp",)),
+                                (vault.create, ("alias.create",)), (vault.update, ("alias.disable", "alias.enable")),
+                                (vault.titles, ("alias.list", "alias.mailboxes"))):
                 for name in names:
                     if flag:
                         operations[name] = {"enabled": contract is not None and name in contract.operations, "reason_required": False}
@@ -921,26 +962,31 @@ class Core:
             port_request = PortRequest(contract, role, session.executable, session.directory,
                                        vault.share_id, request.item_id, operation, limits.item_stdout_bytes, limits.stderr_bytes,
                                        remaining, vault.vault_id, request.title, request.fields)
-            # From here the port has been called. Only a valid result that says dispatch == "not_started" proves nothing changed; an
-            # exception, a non-result or an unknown dispatch may follow a write that was already started, so each is unproved.
-            try:
-                result = self._port.execute(port_request)
-            except Exception:  # noqa: BLE001 - a port that raised may have started the write: unproved, never "no change"
-                return _receipt(operation, UNCERTAIN_WRITE, observed_at, change="unknown")
-            try:
-                if not self._sane(result) or result.dispatch not in ("started", "not_started"):
-                    return _receipt(operation, UNCERTAIN_WRITE, observed_at, change="unknown")  # not a write result: unproved
-                triple, change = self._write_triple(result, port_request, contract)
-                extra = {"change": change}
-                if triple is OK and creating and _opaque_id(result.item_id):
-                    # the id is what the CLI printed (syntax-checked); the vault is the one the create was REQUESTED for. The CLI proved
-                    # neither the share nor the vault of that id, so the binding is labelled as the request's, not as provider-proved.
-                    extra.update(item_id=result.item_id, vault=request.vault, binding="requested")
-                return _receipt(operation, triple, observed_at, **extra)
-            except Exception:  # noqa: BLE001 - a bug after dispatch must not claim "nothing changed"
-                return _receipt(operation, UNCERTAIN_WRITE, observed_at, change="unknown")
+            result, triple, change = self._dispatch_write(port_request, contract)
+            extra = {"change": change}
+            if triple is OK and creating and _opaque_id(result.item_id):
+                # the id is what the CLI printed (syntax-checked); the vault is the one the create was REQUESTED for. The CLI proved
+                # neither the share nor the vault of that id, so the binding is labelled as the request's, not as provider-proved.
+                extra.update(item_id=result.item_id, vault=request.vault, binding="requested")
+            return _receipt(operation, triple, observed_at, **extra)
         finally:
             release()
+
+    def _dispatch_write(self, port_request, contract):
+        """The one write-capable port call: (result, triple, change). From here the port has been called. Only a valid result that says
+        dispatch == "not_started" proves nothing changed; an exception, a non-result or an unknown dispatch may follow a write that was
+        already started, so each is unproved (the result is then None)."""
+        try:
+            result = self._port.execute(port_request)
+        except Exception:  # noqa: BLE001 - a port that raised may have started the write: unproved, never "no change"
+            return None, UNCERTAIN_WRITE, "unknown"
+        try:
+            if not self._sane(result) or result.dispatch not in ("started", "not_started"):
+                return None, UNCERTAIN_WRITE, "unknown"  # not a write result: unproved
+            triple, change = self._write_triple(result, port_request, contract)
+        except Exception:  # noqa: BLE001 - a bug after dispatch must not claim "nothing changed"
+            return None, UNCERTAIN_WRITE, "unknown"
+        return result, triple, change
 
     @staticmethod
     def _write_triple(result, port_request, contract):
@@ -956,6 +1002,150 @@ class Core:
                 if known is not None and known.proves_no_change:
                     return {"permission": PERMISSION_DENIED, "session": SESSION_UNAVAILABLE}.get(known.category, FAILED_REJECTED), "none"
         return UNCERTAIN_WRITE, "unknown"
+
+    # -- email aliases ------------------------------------------------------------------------------
+    def _alias(self, operation, request, snapshot, contract, observed_at, state):
+        """The five alias operations. Every one runs its steps under one concurrency slot and one deadline, the configuration is re-read
+        before each step (``_precheck``), and no write is ever retried. ``alias.create``: the account's mailboxes, the choice of one, the
+        create, then an `items get` of the new item that must show what was asked for. ``alias.disable`` / ``alias.enable``: an `items get`
+        of the item (it must be an active alias), then the write unless the alias is already in the state asked for. ``alias.list``: the
+        vault's active aliases. ``alias.mailboxes``: the account's mailboxes."""
+        limits = self._limits
+        deadline = state["t0"] + limits.wall_clock_s
+        session = snapshot.session
+        vault = snapshot.vaults[request.vault]
+        steps = SimpleNamespace(operation=operation, request=request, contract=contract, session=session, vault=vault, deadline=deadline,
+                                pair=(vault.vault_id, vault.share_id), bound=(session.directory, session.type, session.executable))
+        release = self._acquire(session.directory, deadline)
+        try:
+            if operation == "alias.create":
+                return self._alias_create(steps, observed_at)
+            if operation in ALIAS_WRITES:
+                return self._alias_toggle(steps, observed_at)
+            if operation == "alias.list":
+                return self._alias_list(steps, observed_at)
+            return _receipt(operation, OK, observed_at, vault=request.vault, mailboxes=[
+                {"email": box["email"], "default": box["default"], "verified": box["verified"]}
+                for box in self._alias_read(steps, "mailboxes", None, self._limits.metadata_stdout_bytes)])
+        finally:
+            release()
+
+    def _alias_request(self, steps, role, item_id, stdout_budget, title=None, fields=None):
+        remaining = self._precheck(steps.operation, steps.request, steps.request.vault, steps.pair, steps.bound, steps.contract,
+                                   steps.deadline)
+        session = steps.session
+        return PortRequest(steps.contract, role, session.executable, session.directory, steps.vault.share_id, item_id, steps.operation,
+                           stdout_budget, self._limits.stderr_bytes, remaining, steps.vault.vault_id, title, fields)
+
+    def _alias_read(self, steps, role, item_id, stdout_budget):
+        """One read step (the mailboxes, one item): its parsed value, or a refusal that changed nothing."""
+        port_request = self._alias_request(steps, role, item_id, stdout_budget)
+        try:
+            result = self._port.execute(port_request)
+        except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+            result = None
+        late = steps.deadline - time.monotonic() <= 0  # read before anything in the payload is trusted
+        if not self._sane(result):
+            raise _Refuse(UPSTREAM_UNAVAILABLE)
+        triple = self._read_triple(result, port_request, steps.contract, late, None)
+        if triple is not OK:
+            raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+        return result.value
+
+    def _alias_create(self, steps, observed_at):
+        request = steps.request
+        boxes = self._alias_read(steps, "mailboxes", None, self._limits.metadata_stdout_bytes)
+        mailbox = self._choose_mailbox(boxes, request.mailbox)
+        prefix = request.prefix if request.prefix is not None else new_prefix()
+        port_request = self._alias_request(steps, "alias_create", None, self._limits.item_stdout_bytes, request.title,
+                                           {"prefix": prefix, "mailbox": mailbox})
+        result, triple, change = self._dispatch_write(port_request, steps.contract)
+        if triple is not OK:
+            return _receipt(steps.operation, triple, observed_at, change=change)
+        item_id, address = result.item_id, result.value.get("address") if type(result.value) is dict else None
+        known = {"item_id": item_id, "vault": request.vault} if _opaque_id(item_id) else {}
+        try:
+            # the new item as the backend now holds it must be the alias that was asked for (the write itself is not repeated)
+            item = self._alias_read(steps, "alias_get", item_id, self._limits.item_stdout_bytes)
+            if type(address) is str and known and self._created_as_asked(item, address, mailbox):
+                return _receipt(steps.operation, OK, observed_at, change="made", address=address, mailbox=mailbox, enabled=True, **known)
+        except Exception:  # noqa: BLE001 - the write was started: any later failure leaves it unproved, never "nothing changed"
+            pass
+        return _receipt(steps.operation, UNCERTAIN_WRITE, observed_at, change="unknown", **known)
+
+    def _alias_toggle(self, steps, observed_at):
+        request, enable = steps.request, steps.operation == "alias.enable"
+        item = self._alias_read(steps, "alias_get", request.item_id, self._limits.item_stdout_bytes)
+        self._require_alias(item)
+        known = {"item_id": request.item_id, "vault": request.vault, "enabled": enable}
+        if item["alias_status"] == ("enabled" if enable else "disabled"):
+            return _receipt(steps.operation, OK, observed_at, change="none", **known)  # already so: nothing to write, safe to call again
+        port_request = self._alias_request(steps, "alias_enable" if enable else "alias_disable", request.item_id, self._limits.item_stdout_bytes)
+        _, triple, change = self._dispatch_write(port_request, steps.contract)
+        return _receipt(steps.operation, triple, observed_at, change=change, **(known if triple is OK else {}))
+
+    def _alias_list(self, steps, observed_at):
+        """The aliases of ONE vault (active ones: the backend's listing leaves the trash out), as ``search`` finds them: ``complete`` is the
+        listing's own, and the answer is cut at the result limit and then says so. A row that is not an alias is not part of the answer."""
+        request, limits = steps.request, self._limits
+        port_request = self._alias_request(steps, "discovery", None, limits.metadata_stdout_bytes)
+        try:
+            result = self._port.execute(port_request)
+        except Exception:  # noqa: BLE001 - a misbehaving port is an upstream failure, never raw text
+            result = None
+        late = steps.deadline - time.monotonic() <= 0
+        if not self._sane(result):
+            raise _Refuse(UPSTREAM_UNAVAILABLE)
+        verdict = self._judge(result, port_request, steps.contract, steps.pair, 0, True, ("active",), late)
+        if not verdict.ok:
+            raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
+        rows = sorted((record for record in verdict.records if record.item_type == "alias"), key=lambda record: record.id)
+        if not all(self._alias_row_fits(record) for record in rows):
+            raise _Refuse(SCHEMA_MISMATCH)  # no address, a status that is neither enabled nor disabled, or a row of the trash
+        cut = len(rows) > limits.result_limit
+        complete = not verdict.unknown and not cut
+        triple = OK if complete else RESOURCE_INCOMPLETE if cut else COVERAGE_UNKNOWN
+        items = [{"id": record.id, "title": record.title, "address": record.alias, "enabled": record.alias_status == "enabled",
+                  "state": record.state} for record in rows[:limits.result_limit]]
+        return _receipt(steps.operation, triple, observed_at, vault=request.vault, items=items, complete=complete)
+
+    @staticmethod
+    def _alias_row_fits(record):
+        return (type(record.alias) is str and record.alias != "" and record.alias_status in ("enabled", "disabled")
+                and record.state == "active")
+
+    @staticmethod
+    def _require_alias(item):
+        """The item a toggle is about must be an ACTIVE alias (anything else, a login or an alias in the trash, is refused before the write,
+        as for a trash) and its status must be one of the two the backend has."""
+        if type(item) is not dict:
+            raise _Refuse(SCHEMA_MISMATCH)
+        if item.get("type") != "alias" or item.get("state") != "active":
+            raise _Refuse(FIELD_MISSING)
+        if item.get("alias_status") not in ("enabled", "disabled"):
+            raise _Refuse(SCHEMA_MISMATCH)
+
+    @staticmethod
+    def _choose_mailbox(boxes, wanted):
+        """The one address the alias is to forward to, from the account's mailboxes (each {"email", "default", "verified"}), or a refusal
+        before anything is written. ``wanted`` must be byte for byte the address of a verified mailbox; with none given it is the one
+        mailbox marked default, which must be verified (the backend's own default is only "the first it offers"). The backend then picks a
+        mailbox by "equal to or containing" the text it is given, so an address that another mailbox's address contains is refused:
+        ``mailbox_not_unique``. Every listed mailbox counts for that, verified or not."""
+        matches = [box for box in boxes if (box["default"] if wanted is None else box["email"] == wanted)]
+        if not matches or (wanted is None and len(matches) > 1) or not all(box["verified"] for box in matches):
+            raise _Refuse(INVALID_REQUEST)
+        email = matches[0]["email"]
+        if sum(1 for box in boxes if email in box["email"]) != 1:
+            raise _Refuse(MAILBOX_NOT_UNIQUE)
+        return email
+
+    @staticmethod
+    def _created_as_asked(item, address, mailbox):
+        """The control read after a create: an alias, at the address the create printed, forwarding to exactly the one mailbox chosen, and
+        enabled."""
+        return (type(item) is dict and item.get("type") == "alias" and item.get("alias") == address
+                and item.get("alias_mailboxes") == (mailbox,) and item.get("alias_status") == "enabled")
 
     # -- trash listing ----------------------------------------------------------------------------
     def _trash_list(self, request, snapshot, contract, observed_at, state):
