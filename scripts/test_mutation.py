@@ -32,12 +32,16 @@ PYTHON = "/usr/bin/python3"
 BWRAP = "/usr/bin/bwrap"
 REQUIREMENTS = os.path.join(REPO, "scripts", "mutation-requirements.txt")
 
-# The decision code of stages 1 to 3: (part, module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
+# The decision code of stages 1 to 4: (part, module, class or None, functions). mutmut mutates whole files; only these functions are run and counted.
 # A part is what one CI job runs (``--part``, the matrix of .github/workflows/mutation.yml); the parts of core.py split its 1142 mutants into three
 # jobs of about the same size, the other parts are one module each. Every part must be in that matrix: a part that is not listed there is not run in CI.
 # secret_run: the arguments of run_with_secret (non-empty argv, the variable name, the time limit), the masking before the cut (``Capture``) and
 # the mapping of how the command ended to the result code. community_cli: the argv check of the trash verbs (one hand-named SHARE/ITEM, no filter,
-# no bulk option, no permanent delete) with the two builders that go through it; the write and trash permission checks are ``Core._allows``. The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
+# no bulk option, no permanent delete) with the two builders that go through it; the write and trash permission checks are ``Core._allows``.
+# core-alias: the decisions of the five alias tools (the arguments and the prefix check, the made-up prefix, the choice of the mailbox and the refusal of an
+# address another mailbox contains, the control read after a create, the check of the item a toggle acts on) and their steps. community_alias: the strict
+# readers of the alias answers, the three alias builders with the shape checks they go through, and the alias step planner of the adapter (the new branches
+# of ``argv_allowed`` are in the community_cli part). The process plumbing of child.py stays out of the run: process groups and time limits give mostly mutants that end by timeout.
 SCOPE = (
     ("browser_fill", "protonpass_tools.browser_fill", None, ("_result", "_parse", "_gate", "_inspect", "_write", "_clean", "fill_login", "_fill_login", "_fill_page")),
     ("core-checks", "protonpass_tools.core", None, ("url_origin", "_origins", "_read_title", "_parse_read", "_parse_read_note")),
@@ -48,6 +52,13 @@ SCOPE = (
     ("secret_run", "protonpass_tools.secret_run", None, ("_plain", "_timeout", "_size_ok", "parse_request", "conclude", "run_with_secret", "_read_operation")),
     ("community_cli", "protonpass_tools.community_cli", None, ("argv_allowed", "_option", "_is_ref", "_is_pair", "_built", "build_trash_argv", "build_restore_argv")),
     ("secret_run", "protonpass_tools.secret_run", "Capture", ("__init__", "feed", "finish", "_keep", "text")),
+    ("core-alias", "protonpass_tools.core", None, ("_parse_alias_create", "new_prefix")),
+    ("core-alias", "protonpass_tools.core", "Core", ("_alias", "_alias_request", "_alias_read", "_alias_create", "_alias_toggle", "_alias_list", "_alias_row_fits",
+                                                      "_require_alias", "_choose_mailbox", "_created_as_asked", "_dispatch_write")),
+    ("community_alias", "protonpass_tools.community_cli", None, ("_is_prefix", "_is_mailbox", "_alias_create_shape", "build_mailboxes_argv", "build_alias_create_argv",
+                                                                 "build_alias_toggle_argv", "parse_mailboxes", "parse_alias_item", "parse_alias_created", "parse_mutation",
+                                                                 "_row")),
+    ("community_alias", "protonpass_tools.community_cli", "CommunityAdapter", ("_plan_alias",)),
 )
 COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg")  # what scripts/test_offline.py binds, and the config
 SANDBOX_ENV = {"PATH": "/usr/bin", "HOME": "/nonexistent-home", "TMPDIR": "/scratch", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
@@ -139,7 +150,7 @@ def label(part):
 
 
 def report(counts, survivors, version):
-    lines = ["mutmut %s, forkserver mode, scope: the decision code of stages 1 to 3" % version, "",
+    lines = ["mutmut %s, forkserver mode, scope: the decision code of stages 1 to 4" % version, "",
              "| module | mutants | killed | timeout | survived | uncovered | other |", "|---|---|---|---|---|---|---|"]
     total = collections.Counter()
     for part, counter in counts.items():

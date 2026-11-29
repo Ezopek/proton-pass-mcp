@@ -6,7 +6,7 @@ checks of the released binary (2026-11-16, "Observed checks"), and the **live ob
 development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
 The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
-The server's tools are `status`, `login`, `search`, `run_with_secret`, `read_login` and `read_note` (the Core's discover and read operations; `run_with_secret` is a read followed by a command); the other operations below (create, update, trash, ...) are operations of the Core that the backend implements, not server tools.
+The server has eighteen tools (see the README): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
@@ -113,6 +113,35 @@ operator has already logged in (the server never logs in; the CLI writes its own
   with their rule word in front unless they are the default rule; the Core keeps only default-rule addresses with an explicit `http` or `https`
   scheme (`core.url_origin`). The contract identity is unchanged (as for the trash operations); the official backend binds none of this.
 
+- alias.create, alias.list, alias.mailboxes, alias.disable, alias.enable (the vault's `create`, `titles`, `titles`, `update`, `update` flags; no flag of
+  their own; source reading of the tag, not observed live). Each is a sequence of the steps below under one concurrency slot, and each step is preceded by the
+  vault check and a new reading of the configuration. The server relies on exactly these commands and fields:
+
+  | Step | Argv (values only as `--option=value`) | What is read from the answer |
+  |---|---|---|
+  | `mailboxes` | `pass settings mailboxes list --limit=0 --output=json` | `mailboxes[]` with `id` (int), `email`, `default`, `verified` (bool), optionally `pending`, `aliases`; `count` equal to the rows; any `has_more`, `limited`, `skipped` or a `total` that differs makes the answer malformed. Only `email`, `default` and `verified` are kept. |
+  | `alias_create` | `pass aliases create --vault=SHARE --prefix=PREFIX --mailbox=EMAIL --name=TITLE --output=json` | The producer's result object: `action` `created`, `count` 1, `dry_run` false, one `SHARE/ITEM` in `ids` of the requested share, and `alias` (the full address) at the top level, longer than and starting with the prefix that was sent. |
+  | `alias_get` | the existing `items get --output=json -- SHARE/ITEM` | `type`, `state`, `alias`, `alias_status` (`enabled` or `disabled`) and `alias_mailboxes` (a list of mailbox addresses); the rest of the item is not copied. |
+  | `alias_enable` / `alias_disable` | `pass aliases enable\|disable --output=json -- SHARE/ITEM` | `action` `enabled` or `disabled`, `count` 1, `dry_run` false, `ids` the requested pair. |
+  | `alias.list` | the existing `items list --vault=SHARE --limit=0 --output=json` | Rows of type `alias` with `alias` and `alias_status`. The row parser keeps both values as printed for alias rows and never judges them (`search` shares it); `list_aliases` refuses a row without an address or with another status word (`schema_mismatch`). |
+
+  `aliases create` has no shape for `--suffix`, `--note` or a second `--mailbox`: the domain is the first suffix Proton offers, and the address is the prefix
+  plus that suffix. The prefix is 1 to 40 characters of `[a-z0-9._-]`, chosen by the server (10 characters of `a-z0-9`) or given by the model. The mailbox
+  `--mailbox=` is always present and is an address taken from the answer of `settings mailboxes list` (no white space, not starting with `-`). The backend
+  picks a mailbox by "equal to or containing" the text it is given (`service/pass/alias.go`, `pickMailbox`), from the list of `alias/options`, which is not the
+  list of `settings mailboxes list`; the server therefore refuses an address that another listed mailbox contains (`mailbox_not_unique`) and checks the new
+  alias with an `items get` (the one mailbox it was asked for, `enabled`, the printed address) before it says `ok`. `aliases list`, the contacts, the change of
+  an alias's mailbox, the other `settings` verbs and every deletion have no argv shape. `trash_item` works on an alias as on any item and does **not** stop its mail.
+  Enabling and disabling are the producer's `ui.Enabled` and `ui.Disabled` (cost Ordinary: no question for a typed reference).
+
+  **What to check on a backend update** (the three shapes are tied to the pinned release): run `aliases create`, `settings mailboxes list` and `aliases
+  enable|disable` on a dedicated test account and compare with the table above: that `--limit=0` still lists every mailbox and no `has_more` / `skipped` key
+  appears for a complete list; that the `mailboxes` rows still have `email`, `default` and `verified`; that the create result still carries `alias` at the top level
+  next to `ids`, and that `items get` still prints `alias`, `alias_status` and `alias_mailboxes` as a list of addresses; that `pickMailbox` still takes the first
+  equal-or-containing address (if it ever matches by id or by exact text only, `mailbox_not_unique` can go); and that the suffix Proton offers first is a domain of
+  the user's choosing (if the account has a custom or premium domain, it may be that one). Until that is done the tools report `schema_mismatch` or
+  `upstream_unavailable` rather than guess.
+
 ## Limits and exposures (do not skip)
 
 - The TITLE travels in argv (`--name=`, visible to the same user's `ps`; the producer has no frame for it and it is what search shows).
@@ -135,7 +164,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   The binary may differ; the parsers are closed and fail closed.
 - Discovery completeness is a source reading (see above), trashed items are invisible to it, and `vault_id` is verified by `vaults list` per
   call (an extra process). Not proved: that a built binary behaves as its source reads; a hidden-item rule outside the listing code;
-  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the Core's way back (the server exposes no tool for them) (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
+  pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the Core's way back (`trash_list` and `trash_restore` are the server's tools for them) (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
 - `contained` is always False for the real runner (as for the official backend), so refusals other than a validated success surface as
   `upstream_unavailable`.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
