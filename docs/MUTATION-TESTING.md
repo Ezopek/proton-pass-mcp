@@ -64,7 +64,8 @@ kind of `bwrap` sandbox as `scripts/test_offline.py` (no network, read-only syst
 what the hook only observes. The tool needs no network during the run.
 
 `tests/test_static_imports.py` is left out of the run (`--ignore` in `setup.cfg`): it checks the import boundaries of the sources, which a
-mutant copy of the sources does not break meaningfully. It still runs in the gate.
+mutant copy of the sources does not break meaningfully. `tests/test_backend_watch.py` is left out the same way: it tests `scripts/` and a workflow file, which
+the copy does not hold and the run does not mutate. Both still run in the gate.
 
 ## Classifying survivors
 
