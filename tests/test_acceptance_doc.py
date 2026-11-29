@@ -20,15 +20,18 @@ class Procedure(unittest.TestCase):
     def setUpClass(cls):
         with open(DOC, encoding="utf-8") as handle:
             cls.text = handle.read()
-        cls.sections = {m.group(1): m.group(0) for m in re.finditer(r"^### ([TARB]\d+)\b.*?(?=^#{2,3} |\Z)", cls.text, re.M | re.S)}
+        cls.sections = {m.group(1): m.group(0) for m in re.finditer(r"^### ([TARBC]\d+)\b.*?(?=^#{2,3} |\Z)", cls.text, re.M | re.S)}
         cls.a7 = re.search(r"^## 4\. A7.*?(?=^## )", cls.text, re.M | re.S).group(0)  # up to the next section, not to the end of the file
 
     def test_the_procedure_has_a_section_for_every_step_asked_for_and_none_for_the_logout(self):
-        self.assertEqual(sorted(self.sections), ["A2", "A3", "A4", "A5", "A6", "B1", "B2", "R1", "T1", "T10", "T11", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
+        self.assertEqual(sorted(self.sections), ["A2", "A3", "A4", "A5", "A6", "B1", "B2", "C1", "C2", "C4", "C5", "R1", "T1", "T10", "T11", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
         self.assertIn("## 4. A7 - two parallel logins", self.text)
         self.assertIn("## 5. Stage 2:", self.text)
         self.assertIn("## 6. Stage 3:", self.text)
+        self.assertIn("## 7. Stage 4:", self.text)
+        self.assertIn("## 8. After the run", self.text)
         self.assertNotIn("B3", self.sections)  # B3 is the offline and process tests: the procedure points to them and scans for it in B1
+        self.assertNotIn("C3", self.sections)  # C3 is the offline suite: the procedure names its files
         self.assertNotIn("A7", self.sections)  # A7 is section 4 and is not repeated in stage 2
         self.assertNotIn("A1", self.sections)  # A1 is the gate
 
@@ -121,12 +124,12 @@ class Procedure(unittest.TestCase):
         import acceptance.cli as cli
 
         parser = cli._build()
-        manage = re.findall(r"^\$MANAGE (b1|b2|cleanup)((?: --tag \$TAG)?)\s*> (/path/to/test-state/[a-z0-9-]+\.json)$", self.text, re.M)
-        self.assertEqual([m[0] for m in manage], ["b1", "cleanup", "b2"])
+        manage = re.findall(r"^\$MANAGE (b1|b2|cleanup|c1|c2)((?: --tag \$TAG)?)\s*> (/path/to/test-state/[a-z0-9-]+\.json)$", self.text, re.M)
+        self.assertEqual([m[0] for m in manage], ["b1", "cleanup", "b2", "c1", "c2"])
         for scenario, tag, _ in manage:
             args = parser.parse_args(["manage", scenario, "--config", "/c", "--work-dir", "/w", "--audit-log", "/a"] + (["--tag", "t"] if tag else []))
             self.assertEqual(args.scenario, scenario)
-        for name in re.findall(r"/path/to/test-state/(b[12](?:-cleanup)?\.json)", self.text):
+        for name in re.findall(r"/path/to/test-state/([bc][12](?:-cleanup)?\.json)", self.text):
             self.assertIn("> /path/to/test-state/" + name, self.text)  # a file a scan reads is one a step wrote
         controls = re.findall(r"acceptance control (--type .*)$", self.text, re.M)
         self.assertEqual(len(controls), 3)
@@ -137,7 +140,7 @@ class Procedure(unittest.TestCase):
 
     def test_the_result_files_are_written_where_the_scans_look(self):
         calls = [line for line in self.text.splitlines() if line.startswith("$CALL ")]
-        self.assertEqual(len(calls), 12)
+        self.assertEqual(len(calls), 14)
         for line in calls:
             self.assertRegex(line, r"> /path/to/test-state/[a-z0-9-]+\.json$")
         for name in re.findall(r"(?:ps|a[2-4])-[a-z0-9-]+\.(?:json|txt)", self.text):  # every file a scan names is one a step wrote

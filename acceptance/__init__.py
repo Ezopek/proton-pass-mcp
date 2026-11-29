@@ -37,6 +37,12 @@ MANAGED_NOTE = "SYNTH-ACCEPT-MNOTE-70c2b4d8a6"  # the body the note is created w
 MANAGED_NOTE_UPDATED = "SYNTH-ACCEPT-MNOTE2-d93f15e7b2"  # the body the update puts in its place
 MANAGED_LOGIN_TITLE = "Acceptance managed login"  # followed by the tag of the run
 MANAGED_NOTE_TITLE = "Acceptance managed note"
+# Stage 4 (C1, C2). Synthetic like the rest: the title carries the tag of the run, the two addresses belong to no mailbox. The address of the
+# alias itself and the account's mailbox come from the account, so they are never constants: ``manage`` keeps them in the process and prints
+# the alias's address only, because C4 needs it.
+ALIAS_TITLE = "Acceptance alias"  # followed by the tag of the run
+ALIAS_CORRESPONDENT = "acceptance.correspondent@example.invalid"  # the address C2 asks a contact for, on the vault that refuses it
+UNLISTED_MAILBOX = "acceptance.unlisted@example.invalid"  # an address that is none of the account's mailboxes
 
 
 def origin(port):

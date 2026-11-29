@@ -1,4 +1,5 @@
-"""B1 and B2 (stage 3): the management tools through a real server, in one scripted run each. Pure: the sessions are given (``cli``).
+"""B1 and B2 (stage 3) and C1 and C2 (stage 4): the management and alias tools through a real server, in one scripted run each. Pure: the
+sessions (and, for C1, the audit text) are given (``cli``).
 
 The run takes the field values from ``acceptance/__init__.py``, so no command line, result or transcript holds one, and the item title
 it reads with comes from a ``search`` result, not from a constant. It compares each value it reads with the constant inside this process and
@@ -7,11 +8,14 @@ prints receipts with the value removed and a yes or no in its place. It stops at
 """
 
 import json
+import re
 
-from . import (MANAGED_LOGIN_TITLE, MANAGED_NOTE, MANAGED_NOTE_TITLE, MANAGED_NOTE_UPDATED, MANAGED_PASSWORD, MANAGED_PASSWORD_UPDATED,
-               MANAGED_USERNAME, OTHER_VAULT, SECRET, VAULT, WEATHER_TITLE)
+from . import (ALIAS_CORRESPONDENT, ALIAS_TITLE, MANAGED_LOGIN_TITLE, MANAGED_NOTE, MANAGED_NOTE_TITLE, MANAGED_NOTE_UPDATED, MANAGED_PASSWORD,
+               MANAGED_PASSWORD_UPDATED, MANAGED_USERNAME, OTHER_VAULT, SECRET, UNLISTED_MAILBOX, VAULT, WEATHER_TITLE)
 
 REFUSED = ("denied", "scope_denied")
+NOT_LISTED = ("denied", "invalid_request")  # a mailbox that is none of the account's: refused before anything is written
+ADDRESS = re.compile(r"[a-z0-9]{10}\.[^@\s]+@[^@\s]+")  # the server's random prefix, then what Proton adds, then the domain Proton offers
 
 
 def titles(tag):
@@ -28,6 +32,7 @@ class Run:
         self.ok = True
         self.ids = {}
         self.login_state = None
+        self.calls, self.alias_state, self.mailbox = 0, None, None  # C1: the calls made, the alias's state, the default mailbox's address
 
     def step(self, name, receipt, passed, **extra):
         record = {"step": name, "outcome": receipt.get("outcome"), "code": receipt.get("code")}
@@ -212,6 +217,182 @@ def _b2_calls(item_id):
             ("trash-item", "trash_item", {"vault": OTHER_VAULT, "item_id": item_id}),
             ("trash-list", "trash_list", {"vault": OTHER_VAULT}),
             ("trash-restore", "trash_restore", {"vault": OTHER_VAULT, "item_id": item_id})]
+
+
+def alias_title(tag):
+    """The title of the alias of the run ``tag``."""
+    return "%s %s" % (ALIAS_TITLE, tag)
+
+
+def _listed(receipt, item_id):
+    """The one row of a ``list_aliases`` answer with the id ``item_id``, or None (no such row, two, or an answer that is not complete)."""
+    items = receipt.get("items")
+    rows = [row for row in items if isinstance(row, dict) and row.get("id") == item_id] if isinstance(items, list) else []
+    return rows[0] if _is(receipt) and receipt.get("complete") is True and len(rows) == 1 else None
+
+
+def _counted(run, session, tool, arguments):
+    run.calls += 1
+    return session.call(tool, arguments)
+
+
+def _list_step(run, session, name, expected, count=None):
+    """One ``list_aliases``: the alias of the run is in it once, with its title and address, and in the state ``expected``; with ``count`` the
+    vault holds that many aliases (nothing but the run's own was created); without it the count is the one the run starts from."""
+    receipt = _counted(run, session, "list_aliases", {"vault": VAULT})
+    row = _listed(receipt, expected.get("id"))
+    held = len(receipt["items"]) if isinstance(receipt.get("items"), list) else None
+    same = row is not None and all(row.get(key) == value for key, value in expected.items()) and row.get("enabled") in (True, False)
+    run.step(name, receipt, same and (count is None or held == count), aliases=held, listed_once=row is not None,
+             as_expected=same)
+    return held if run.steps[-1]["pass"] else None
+
+
+def _toggle_step(run, session, name, tool, item_id, enabled):
+    receipt = _counted(run, session, tool, {"vault": VAULT, "item_id": item_id})
+    done = _is(receipt, change="made") and receipt.get("item_id") == item_id and receipt.get("enabled") is enabled
+    run.step(name, receipt, done)
+    run.alias_state = ("enabled" if enabled else "disabled") if done else "unknown"
+    return done
+
+
+def run_c1(open_session, tag, audit_text):
+    """C1: list_mailboxes, the count of aliases, create_alias with neither mailbox nor prefix, the listing, disable, the listing, enable, the
+    listing, set_alias_mailbox with the default mailbox, and a control listing from a second server process; then the audit lines the run
+    added. At most one alias is created and nothing is retried. ``audit_text`` returns the audit log's whole text ("" when there is none yet).
+    Returns the verdict as a dict; it holds the alias's address (C4 needs it) and never the mailbox's."""
+    run = Run(open_session)
+    title, before = alias_title(tag), audit_text()
+    session = open_session()
+    try:
+        _c1_through_set_mailbox(run, session, title)
+    finally:
+        session.close()
+    if run.ok:
+        control = open_session()
+        try:
+            _list_step(run, control, "control-list-aliases", {"id": run.ids["alias"], "title": title, "address": run.ids["address"], "enabled": True},
+                       run.ids["count"])
+        finally:
+            control.close()
+    _c1_audit(run, before, audit_text(), title)
+    return run.verdict(tag=tag, title=title, alias_id=run.ids.get("alias"), address=run.ids.get("address"),
+                       left={"alias": run.ids.get("alias"), "state": run.alias_state})
+
+
+def _c1_through_set_mailbox(run, session, title):
+    receipt = _counted(run, session, "list_mailboxes", {"vault": VAULT})
+    boxes = receipt.get("mailboxes")
+    defaults = [box for box in boxes if isinstance(box, dict) and box.get("default") is True] if isinstance(boxes, list) else []
+    ok = _is(receipt) and len(defaults) == 1 and defaults[0].get("verified") is True and isinstance(defaults[0].get("email"), str)
+    if not run.step("list-mailboxes", receipt, ok, mailboxes=len(boxes) if isinstance(boxes, list) else None, one_verified_default=ok):
+        return
+    mailbox = run.mailbox = defaults[0]["email"]
+    count = None
+    receipt = _counted(run, session, "list_aliases", {"vault": VAULT})
+    items = receipt.get("items")
+    if run.step("list-aliases-before", receipt, _is(receipt) and receipt.get("complete") is True and isinstance(items, list),
+                aliases=len(items) if isinstance(items, list) else None):
+        count = len(items)
+    if count is None:
+        return
+    receipt = _counted(run, session, "create_alias", {"vault": VAULT, "title": title})
+    address = receipt.get("address")
+    shaped = isinstance(address, str) and ADDRESS.fullmatch(address) is not None
+    created = (_is(receipt, change="made") and isinstance(receipt.get("item_id"), str) and receipt.get("enabled") is True and shaped
+               and receipt.get("mailbox") == mailbox)
+    run.step("create-alias", receipt, created, address_shape=shaped, mailbox_is_default=receipt.get("mailbox") == mailbox)
+    if isinstance(receipt.get("item_id"), str):
+        run.ids["alias"], run.alias_state = receipt["item_id"], "enabled" if created else "unknown"
+    if not created:
+        return
+    run.ids.update(address=address, count=count + 1)
+    expected = {"id": run.ids["alias"], "title": title, "address": address}
+    if _list_step(run, session, "list-aliases-after-create", dict(expected, enabled=True), count + 1) is None:
+        return
+    if not (_toggle_step(run, session, "disable-alias", "disable_alias", run.ids["alias"], False)
+            and _list_step(run, session, "list-aliases-after-disable", dict(expected, enabled=False), count + 1) is not None
+            and _toggle_step(run, session, "enable-alias", "enable_alias", run.ids["alias"], True)
+            and _list_step(run, session, "list-aliases-after-enable", dict(expected, enabled=True), count + 1) is not None):
+        return
+    receipt = _counted(run, session, "set_alias_mailbox", {"vault": VAULT, "item_id": run.ids["alias"], "mailbox": mailbox})
+    run.step("set-alias-mailbox-default", receipt, _is(receipt, change="none") and receipt.get("mailbox") == mailbox,
+             mailbox_is_default=receipt.get("mailbox") == mailbox)
+
+
+def _c1_audit(run, before, after, title):
+    """The audit lines the run added: one per call, each ``ok`` for the vault of the run, and none holding the title, the alias's address, the
+    mailbox or any ``@``."""
+    added = after[len(before):] if after.startswith(before) else None
+    lines = added.splitlines() if added is not None else []
+    records = []
+    for line in lines:
+        try:
+            records.append(json.loads(line))
+        except ValueError:
+            records.append(None)
+    clean = added is not None and "@" not in added and not any(text in added for text in (title, run.ids.get("address"), run.mailbox) if text)
+    ok = (clean and len(lines) == run.calls
+          and all(isinstance(r, dict) and (r.get("vault"), r.get("outcome"), r.get("code")) == (VAULT, "ok", "none") for r in records))
+    run.step("audit-lines", {}, ok, lines=len(lines), calls=run.calls, no_address_title_or_mailbox=clean)
+
+
+def _c2_calls(item_id):
+    title = alias_title("refused")
+    return [("create-alias", "create_alias", {"vault": OTHER_VAULT, "title": title}),
+            ("list-aliases", "list_aliases", {"vault": OTHER_VAULT}),
+            ("list-mailboxes", "list_mailboxes", {"vault": OTHER_VAULT}),
+            ("disable-alias", "disable_alias", {"vault": OTHER_VAULT, "item_id": item_id}),
+            ("enable-alias", "enable_alias", {"vault": OTHER_VAULT, "item_id": item_id}),
+            ("create-alias-contact", "create_alias_contact", {"vault": OTHER_VAULT, "item_id": item_id, "email": ALIAS_CORRESPONDENT}),
+            ("list-alias-contacts", "list_alias_contacts", {"vault": OTHER_VAULT, "item_id": item_id}),
+            ("set-alias-mailbox", "set_alias_mailbox", {"vault": OTHER_VAULT, "item_id": item_id, "mailbox": UNLISTED_MAILBOX})]
+
+
+def _aliases(session, vault):
+    receipt = session.call("list_aliases", {"vault": vault})
+    items = receipt.get("items")
+    ok = _is(receipt) and receipt.get("complete") is True and isinstance(items, list)
+    return receipt, sorted((row.get("id"), row.get("enabled")) for row in items) if ok else None
+
+
+def run_c2(open_session):
+    """C2: each of the eight alias tools aimed at the second vault, which has no ``create``, ``update`` or ``titles``: refused, and the listing
+    of that vault is the same before and after; then ``create_alias`` with a mailbox that is none of the account's, on the first vault: refused
+    before anything is written, and its alias list is the same before and after. Returns the verdict as a dict."""
+    run = Run(open_session)
+    session = open_session()
+    try:
+        receipt, before = _listing(session, OTHER_VAULT)
+        run.step("listing-before", receipt, bool(before), items=len(before or ()))
+        if before and _c2_refused(run, session, before[0][0]):
+            receipt, after = _listing(session, OTHER_VAULT)
+            run.step("listing-after", receipt, after == before, same_as_before=after == before)
+            _c2_unlisted(run, session)
+    finally:
+        session.close()
+    return run.verdict()
+
+
+def _c2_refused(run, session, item_id):
+    for name, tool, arguments in _c2_calls(item_id):
+        answer = session.call(tool, arguments)
+        if not run.step(name, answer, (answer.get("outcome"), answer.get("code")) == REFUSED
+                        and answer.get("change", "none") == "none" and "item_id" not in answer):
+            return False  # a call that was not refused may have changed the vault: nothing more is aimed at it
+    return True
+
+
+def _c2_unlisted(run, session):
+    receipt, before = _aliases(session, VAULT)
+    if not run.step("aliases-before", receipt, before is not None, aliases=len(before or ())):
+        return
+    answer = session.call("create_alias", {"vault": VAULT, "title": alias_title("refused"), "mailbox": UNLISTED_MAILBOX})
+    if not run.step("create-alias-unlisted-mailbox", answer, (answer.get("outcome"), answer.get("code")) == NOT_LISTED
+                    and answer.get("change", "none") == "none" and "item_id" not in answer):
+        return
+    receipt, after = _aliases(session, VAULT)
+    run.step("aliases-after", receipt, after == before, same_as_before=after == before)
 
 
 def run_cleanup(open_session, tag):

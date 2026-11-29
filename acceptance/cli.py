@@ -11,9 +11,12 @@ from . import (CODE_PORT, NOTE_BODY, NOTE_TITLE, OTHER_PORT, OTHER_SECRET, OTHER
 
 
 READABLE = ["login.password", "login.username", "note.body"]  # what the synthetic vault lets a read or run_with_secret use (stage 2)
-MANAGE_SCENARIOS = ("b1", "b2", "cleanup")
+MANAGE_SCENARIOS = ("b1", "b2", "cleanup", "c1", "c2")
 TAG = re.compile(r"[A-Za-z0-9-]{1,32}")
-VALUE_FREE_TOOLS = ("status", "search", "run_with_secret")  # what ``call`` may run: none of them returns a secret value to the caller
+# What ``call`` may run: none of them returns a secret value to the caller. The four alias tools are the ones C4 and the exit step need after C1;
+# their results hold addresses, which are personal data and not secrets. ``create_alias`` and the contact tools are not here: C1 makes the one
+# alias a run is allowed.
+VALUE_FREE_TOOLS = ("status", "search", "run_with_secret", "list_aliases", "list_mailboxes", "disable_alias", "enable_alias")
 
 
 def build_config(executable, session_dir, vault_id, share_id, other=None):
@@ -93,13 +96,14 @@ def _build():
     p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
     p.add_argument("tool", choices=VALUE_FREE_TOOLS)
     p.add_argument("arguments", nargs="?", default="{}", help="the tool's arguments as one JSON object")
-    p = sub.add_parser("manage", help="B1, B2: the management tools through a fresh server process, as one scripted run (JSON verdict)")
-    p.add_argument("scenario", choices=MANAGE_SCENARIOS, help="b1: the full path; b2: the vault without write permissions; cleanup: trash B1's items")
+    p = sub.add_parser("manage", help="B1, B2, C1, C2: the management and alias tools through a fresh server process, as one scripted run (JSON verdict)")
+    p.add_argument("scenario", choices=MANAGE_SCENARIOS, help="b1: the full path; b2: the vault without write permissions; cleanup: trash B1's items; "
+                   "c1: the alias path (creates one alias); c2: the alias tools refused")
     p.add_argument("--config", required=True, help="the test configuration")
     p.add_argument("--work-dir", required=True, help="a private directory: the servers' home and working directory")
     p.add_argument("--audit-log", required=True)
     p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
-    p.add_argument("--tag", help="b1 and cleanup: the run's tag, letters, digits and dashes (it ends the titles of the items B1 creates)")
+    p.add_argument("--tag", help="b1, c1 and cleanup: the run's tag, letters, digits and dashes (it ends the titles of the items B1 and C1 create)")
     p = sub.add_parser("control", help="B1, B2: compare the backend's own item JSON on standard input with the synthetic values (no value printed)")
     p.add_argument("--type", dest="kind", choices=("login", "note"), required=True)
     p.add_argument("--state", choices=("active", "trashed"), required=True)
@@ -196,10 +200,10 @@ def _call(args, session_factory=None):
 
 
 def _manage(args, session_factory=None):
-    """B1, B2, cleanup: ``manage.run_*`` over fresh server processes. The result carries no value, so it is printed whole."""
+    """B1, B2, C1, C2, cleanup: ``manage.run_*`` over fresh server processes. The result carries no value, so it is printed whole."""
     from . import manage, process
 
-    if args.scenario != "b2" and not (args.tag and TAG.fullmatch(args.tag)):
+    if args.scenario in ("b1", "c1", "cleanup") and not (args.tag and TAG.fullmatch(args.tag)):
         print("--tag is needed: 1 to 32 letters, digits and dashes")
         return 2
     session_factory = session_factory or process.ServerSession
@@ -215,8 +219,16 @@ def _manage(args, session_factory=None):
             raise
         return session
 
+    def audit_text():
+        try:
+            with open(audit_log, encoding="utf-8") as handle:
+                return handle.read()
+        except FileNotFoundError:
+            return ""  # no server has written a line yet
+
     verdict = {"b1": lambda: manage.run_b1(open_session, args.tag), "b2": lambda: manage.run_b2(open_session),
-               "cleanup": lambda: manage.run_cleanup(open_session, args.tag)}[args.scenario]()
+               "cleanup": lambda: manage.run_cleanup(open_session, args.tag), "c2": lambda: manage.run_c2(open_session),
+               "c1": lambda: manage.run_c1(open_session, args.tag, audit_text)}[args.scenario]()
     print(manage.render(verdict))
     return 0 if verdict["passed"] else 1
 
