@@ -487,7 +487,7 @@ def _parse_alias_address(args, limits, key):
         raise _Refuse(INVALID_REQUEST)
     if "reason" in args:
         _text(args["reason"], 1 << 20)
-    return SimpleNamespace(names=(vault,), vault=vault, title=None, item_id=item_id, fields=None, address=address)
+    return SimpleNamespace(names=(vault,), vault=vault, item_id=item_id, address=address)
 
 
 def _parse_fill(args, limits):
