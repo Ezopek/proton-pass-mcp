@@ -657,7 +657,7 @@ class Registration(HarnessCase):
 
     def test_the_pin_is_the_code_constant_of_the_record_and_a_leftover_operator_hash_is_never_read_or_used(self):
         self.assertEqual(live.COMMUNITY_PIN, self.RECORD_PIN)
-        self.assertNotEqual(live.COMMUNITY_PIN, "7cb3efd4d65058f2d8c9edd327b03cdef4321c947dec215ca53114aa29958259")  # the archive is not the pin
+        self.assertNotEqual(live.COMMUNITY_PIN, "d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b")  # the archive is not the pin
         leftover = "ab" * 32
         ops, _ = self.operations({"live_backend": self.ON, "community_cli_sha256": leftover})
         self.assertEqual((ops["create.login"], ops["update.login"]), (True, True))
