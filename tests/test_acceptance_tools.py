@@ -337,7 +337,8 @@ class Commands(Workdir):
         for arguments in ("[1]", "x", "5", "null"):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(acceptance_cli.main(base + ["status", arguments], hooks={"session_factory": never}), 2)
-        self.assertEqual(acceptance_cli.VALUE_FREE_TOOLS, ("status", "search", "run_with_secret"))
+        self.assertEqual(acceptance_cli.VALUE_FREE_TOOLS,
+                         ("status", "search", "run_with_secret", "list_aliases", "list_mailboxes", "disable_alias", "enable_alias"))
 
     def test_call_closes_the_session_when_the_call_fails(self):
         closed = []

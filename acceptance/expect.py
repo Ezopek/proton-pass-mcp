@@ -29,5 +29,8 @@ EXPECT = {
     "B1-gone": (("not_found", "none"),),  # the same search for a trashed item: not in the active listing
     "B1-read": (OK,),  # a read with the item_id and the exact title the search gave; the value is compared, never printed
     "B2": (("denied", "scope_denied"),),  # a management tool aimed at the vault that has no create, update or trash: refused, nothing changed
+    "C1": (OK,),  # every call of the alias path; a create, a disable and an enable say change made, the mailbox change to the default says none
+    "C2": (("denied", "scope_denied"),),  # an alias tool aimed at the vault that has no create, update or titles: refused, nothing changed
+    "C2-unlisted": (("denied", "invalid_request"),),  # create_alias with a mailbox that is none of the account's: refused before anything is written
     "A7": (OK,),  # each of the two parallel calls, and each call of the sequential round after them
 }

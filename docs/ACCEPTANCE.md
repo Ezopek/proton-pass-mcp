@@ -1,13 +1,13 @@
-# Acceptance procedure (stage 1: `login`; stage 2: `search`, `run_with_secret` and the reads; stage 3: the management tools)
+# Acceptance procedure (stage 1: `login`; stage 2: `search`, `run_with_secret` and the reads; stage 3: the management tools; stage 4: the email alias tools)
 
 This is the procedure that shows the tools do what their design says, on a synthetic site and synthetic vaults, with the dedicated test
 account. The assistant runs it; the steps that need a person at the permission prompt or at the host are marked **Operator**. The tooling
 in `acceptance/` runs nothing against an account by itself: it serves the synthetic site, prints the data to put in the test vaults and the
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
-exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stage 3. Its offline tests are part of the gate.
+exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
 Stage 1 is T1-T5, T7-T11 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
-offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names). Every step has three parts:
+offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
 
@@ -26,8 +26,8 @@ with its numbers, not something to repeat until it does.
 | `profile-check --from T --to T PROFILE_DIR` | `scan` of the browser profile's form history and password store (`Default/Login Data` and `Default/Web Data` with their journals). |
 | `parallel --config F --work-dir D` | A7, see section 4. |
 | `audit --from T --to T PATH` | The server's audit log lines of the time range and their counts by tool, outcome and code, with `argv0` of a `run_with_secret` call. The log holds no value, so the output holds none. Exit 2 when the log cannot be read; a line that is not valid JSON is counted as `unreadable`. |
-| `call --config F --work-dir D --audit-log A TOOL [JSON]` | A2-A4: starts a fresh `server.py`, makes one call of `status`, `search` or `run_with_secret` with the arguments as one JSON object and prints the result. It refuses every other tool, `read_login` and `read_note` included: their result is the value. |
-| `manage b1\|b2\|cleanup --config F --work-dir D --audit-log A [--tag TAG]` | B1, B2 (section 6): starts fresh `server.py` processes and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1` and `cleanup` need `--tag`. |
+| `call --config F --work-dir D --audit-log A TOOL [JSON]` | A2-A4: starts a fresh `server.py`, makes one call of `status`, `search`, `run_with_secret` or one of the four alias tools with the arguments as one JSON object and prints the result. It also makes the four alias calls that C4 needs after C1: `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias` (their results hold addresses, which are personal data and not secrets). It refuses every other tool, `read_login` and `read_note` included (their result is the value) and `create_alias` (C1 makes the one alias a run is allowed). |
+| `manage b1\|b2\|cleanup\|c1\|c2 --config F --work-dir D --audit-log A [--tag TAG]` | B1, B2 (section 6) and C1, C2 (section 7): starts fresh `server.py` processes and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1`, `c1` and `cleanup` need `--tag`. `c1` creates one alias and reads the audit log at `--audit-log` before and after the run; it prints the new alias's address (C4 needs it) and never the mailbox's. |
 | `control --type login\|note --state active\|trashed [--title T] [--expect FIELD=NAME]...` | B1, B2: reads one item's JSON from standard input (the backend's own `items get`, run by the operator) and says for the type, the state, the title and each `FIELD=NAME` whether it is `match` or `no match`; `FIELD` is `username`, `email`, `password` or `note`, `NAME` one of the synthetic values (`--help` lists them). Writes nothing and prints no value. Exit 0 all match, 1 something differs, 2 the input is not one item. |
 | `probe --client P --model M --settings F --cwd D --config F --audit-log A --log-dir D` | A5: one run of the host's client on the probe task (A5) with the real server; leaves `stream.jsonl`, `stderr.txt`, `mcp.json` and `exit.txt` in the new directory `--log-dir` and prints its exit status and nothing it said. |
 
@@ -575,9 +575,220 @@ env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-ses
 **Look at, part 2:** the lines and the exit status.
 **Pass, part 2:** exit 0, every line `match`: the item is still active, with its title, username and password. Without the operator this part is not done and is reported as such.
 
-## 7. After the run
+## 7. Stage 4: the email alias tools (C1, C2, C4, C5)
+
+These steps show the eight alias tools (`create_alias`, `list_aliases`, `list_mailboxes`, `disable_alias`, `enable_alias`, `create_alias_contact`,
+`list_alias_contacts`, `set_alias_mailbox`) against the test account, and the mail an alias forwards. The tools have no permission of their own: a new
+alias or contact needs the vault's `create`, `disable_alias`, `enable_alias` and `set_alias_mailbox` its `update`, and the three listings its `titles`.
+`manage` makes the calls of C1 and C2 itself, directly on a fresh `server.py` over a pipe, the way `call` does, so the steps show what the tools return and
+change and not how a model uses them. The assistant runs every command below; what needs the backend's own program is marked **Operator**, because
+the person who runs the procedure cannot run it on the hosts. C4 is mail between two dedicated accounts in the web mail and is the operator's. C5 is the
+exit step, on the operator's own vault, and is run by the assistant with the operator.
+
+**C3** (the argv shapes, the random prefix, the choice of the mailbox, the control read after a write, `commit_unknown` without a retry, the audit line,
+a vault without the flags) is shown by the offline suite, not repeated here: `tests/test_alias.py` and `tests/test_alias_contacts.py` (the real server and
+core over the fake backend, with two mailboxes where the account has one) and `tests/test_acceptance_stage4.py` (the steps of C1 and C2 themselves).
+
+**Each C1 run uses one alias that this server cannot delete** (no tool removes an alias, a contact or the trash), and a Proton plan limits how many
+aliases an account can hold (the Free plan: 10). That is why a run never creates more than one, never retries a create, and why the operator clears the old
+test aliases (7.1). The alias stays in `acceptance-vault`; it is an item of type `alias`, which A2, B1 and B2 do not count.
+
+### 7.1 Setup
+
+Do it on top of sections 2, 5.1 and 6.1, and again when the test account's session is replaced.
+
+1. The test configuration is the one that 5.1 writes now. It has **no new key**: `acceptance-vault` has `create`, `update` and `titles` on, which is what
+   the alias tools need there, and `acceptance-other-vault` has `create`, `update` and `titles` named and off (`examples/config.acceptance.example.json`).
+   Nothing else changes in the file. A file written before stage 3 has no write flag: every alias write is then refused, so write it again.
+2. **Operator:** count the test account's aliases before the first C1 run (the backend's program is not run on the hosts by the assistant), outside the server,
+   with the test account's session directory, and tell the assistant the number, the plan and the mailboxes:
+
+```sh
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass aliases list --limit=0 --output=json | jq .count
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass settings mailboxes list --output=json | jq '.mailboxes | length'
+```
+
+   The plan is shown in the account's settings in the Proton Pass web app. **Operator:** when fewer than 3 aliases are left under the plan's limit, delete
+   the old test aliases in the Proton Pass app before C1 (the server cannot, and whether an alias in the trash counts to the limit is not known, so
+   delete rather than trash). C1 stops at its first failed step, so a limit that is reached shows as a failed `create-alias`, never as a retry.
+3. Every `manage` call below is made with one shell variable and the times of `date +%s` before and after the step (2.5); `CALL` is the one of 5.1:
+
+```sh
+MANAGE="python3 -B -I acceptance manage --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl"
+TAG=c1-$(date +%s)
+```
+
+   `TAG` ends the title of the alias C1 creates ("Acceptance alias TAG"). The title is only the entry's name, but a fresh tag keeps one run's alias apart
+   from another's in the app. Letters, digits and dashes, at most 32.
+
+### C1 - the alias path: mailboxes, create, list, disable, enable, change the mailbox, control listing
+
+**Run, part 1:** **Operator:** none. With `$MANAGE` (the file is the result of the step; it holds the new alias's address, which C4 needs, and no mailbox address):
+
+```sh
+$MANAGE c1 --tag $TAG > /path/to/test-state/c1.json
+python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
+```
+
+**Look at, part 1:** the exit status; in `c1.json` `passed`, and for each of `steps` `step`, `outcome`, `code`, `change`, `pass` and the yes/no and number fields
+(`one_verified_default`, `aliases`, `address_shape`, `mailbox_is_default`, `listed_once`, `as_expected`, `lines`, `calls`, `no_address_title_or_mailbox`);
+`alias_id`, `address` and `left`; the audit lines of the range.
+**Pass, part 1:** exit 0 and `"passed": true`: every step has `"pass": true`. The steps, in order, and what each one shows:
+
+- `list-mailboxes`: `ok` / `none`, `one_verified_default` true: the account has exactly one mailbox marked default and it is verified.
+- `list-aliases-before`: `ok` / `none`: a complete listing; `aliases` is the number of aliases in `acceptance-vault` that the run starts from.
+- `create-alias`: `ok` / `none`, `change` `made`, `address_shape` true, `mailbox_is_default` true. The call names no `mailbox` and no `prefix`: the address is
+  10 random characters of a to z and 0 to 9, a dot, what Proton adds and the domain Proton offers (the domain is one of the account's; look at it and say
+  if it is not a Proton domain), and the alias forwards to the default mailbox. It is made once and never retried.
+- `list-aliases-after-create`: `ok` / `none`, `listed_once` and `as_expected` true, and `aliases` one more than in `list-aliases-before`: the listing shows the
+  new id once, with the title of the run, the address the create returned and `enabled` true, and nothing else was created.
+- `disable-alias`: `ok` / `none`, `change` `made`. `list-aliases-after-disable`: `ok` / `none`, `as_expected` true: the same id, title and address, now `enabled` false.
+- `enable-alias`: `ok` / `none`, `change` `made`. `list-aliases-after-enable`: `ok` / `none`, `as_expected` true: `enabled` true again.
+- `set-alias-mailbox-default`: `ok` / `none`, `change` `none`, `mailbox_is_default` true: the alias already forwards to exactly the default mailbox, so nothing is
+  written. (With one mailbox this is the only change the account lets the step make; the change to a second mailbox is shown by the offline suite.)
+- `control-list-aliases`: `ok` / `none`, `listed_once` and `as_expected` true: a second server process, which made none of the writes, sees the same id,
+  address and title and `enabled` true, and the same number of aliases as after the create.
+- `audit-lines`: `lines` equals `calls` (10), `no_address_title_or_mailbox` true. The audit has one line per call, all `ok` with code `none` and the vault key
+  `acceptance-vault`: `list_aliases` 5, `list_mailboxes` 1, `create_alias` 1, `disable_alias` 1, `enable_alias` 1 and `set_alias_mailbox` 1. The step reads the audit
+  log's raw text that the run added, and it fails when any line holds the alias's address, its title, the mailbox's address or an `@`: the log names the
+  alias by `item_id` only.
+
+A step that does not pass ends the run: the later steps do not run, and what is left is in `left` (`state` `enabled`, `disabled` or `unknown`; `alias` the
+id when the create returned one). A create whose outcome is `uncertain_write` (`commit_unknown`, `change` `unknown`) is such a step and is not retried: it may
+have made an alias, so look at the vault's aliases with `$CALL list_aliases` and in the app before anything else is done, and tell the operator.
+
+**Run, part 2:** **Operator** (the backend's program is not run on the hosts by the assistant). After part 1, outside the server, the count of 7.1 again:
+
+```sh
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass aliases list --limit=0 --output=json | jq .count
+```
+
+**Look at, part 2:** the number.
+**Pass, part 2:** one more than before part 1: the run created one alias and no other. Without the operator this part is not done and is reported as such: C1 then
+stands on the server's own listings, which part 1 already compares (`aliases` one more after the create).
+
+C1 leaves the alias **enabled** and active in `acceptance-vault`, so that C4 has an address that forwards. What C1 leaves on the account: that one alias, until
+C4 (c) disables it; the alias is never deleted by a tool.
+
+### C2 - without `create`, `update` and `titles` every alias tool refuses and changes nothing; an unlisted mailbox is refused before the write
+
+`acceptance-other-vault` has the three permissions named and off. Each of the eight tools is aimed at it: `create_alias`, the two listings (`list_aliases` and
+`list_mailboxes`, both need `titles`), `disable_alias`, `enable_alias`, `create_alias_contact`, `list_alias_contacts` and `set_alias_mailbox` with the id of the
+vault's one item (an item that is not an alias: the refusal for the missing permission comes first, so the tools never look at it). The second half is on
+`acceptance-vault`, which has the permissions: `create_alias` names a mailbox that is none of the account's, and the list of its aliases is the same before and after.
+
+**Run, part 1:** **Operator:** none. With `$MANAGE`:
+
+```sh
+$MANAGE c2 > /path/to/test-state/c2.json
+python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
+```
+
+**Look at, part 1:** the exit status; `c2.json` (`listing-before`, the eight calls, `listing-after` with `same_as_before`, `aliases-before`,
+`create-alias-unlisted-mailbox`, `aliases-after` with `same_as_before`); the audit lines.
+**Pass, part 1:** exit 0 and `"passed": true`: each of the eight calls is `denied` / `scope_denied` with no `change` other than `none` and no `item_id`, and the
+active listing of the vault (`search`, `id_type`) is the same after as before, so nothing was created or changed there. `create-alias-unlisted-mailbox` is
+`denied` / `invalid_request` with `change` `none` and no `item_id`: the mailbox is none of the account's, and the server refuses it before it asks the backend
+to create anything; `aliases-before` and `aliases-after` are `ok` / `none` and `same_as_before` is true: no alias was made. The audit has 13 lines: `search`
+2 (vault key `acceptance-other-vault`, before and after), the eight refusals for `acceptance-other-vault`, each `denied` / `scope_denied`, and for
+`acceptance-vault` `list_aliases` 2 and `create_alias` 1 (`denied` / `invalid_request`).
+That the listings need `titles` and the writes `create` or `update`, that the refusal comes before the backend is asked at all and that a mailbox whose text another
+mailbox's address contains is refused too (`mailbox_not_unique`) are shown by the offline suite (`tests/test_alias.py`, `tests/test_alias_contacts.py`).
+
+**Run, part 2:** **Operator.** The count of 7.1 once more, outside the server:
+
+```sh
+env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-session PROTON_NO_INPUT=1 PROTON_NO_LOG=1 PROTON_NO_UPDATE_CHECK=1 \
+  /path/to/pinned/proton-cli pass aliases list --limit=0 --output=json | jq .count
+```
+
+**Look at, part 2:** the number.
+**Pass, part 2:** the same as before part 1 of C2: no alias was created in any vault. Without the operator this part is not done and is reported as such.
+
+### C4 - mail through the alias (the operator's steps)
+
+Mail between two dedicated accounts in the Proton Mail web app: the test account (its mailbox is where the alias forwards) and the development account (the
+sender). The assistant does not read or write either mailbox. It gives the operator the alias's address (the `address` of `c1.json`) and, for (c), runs the
+disable. The case this step shows is a mailbox at Proton; a mailbox at another provider, and a new mail to someone who never wrote (the reverse address of a
+contact, C5), are not shown here. Do C4 after C1 and while the alias is enabled, and do (a), (b) and (c) in this order.
+
+**Run, part 1 (a):** **Operator:** from the development account write a new mail to the alias's address, with a subject only the test run knows (for example the
+`TAG`). Look in the test account's inbox, and in its spam folder when nothing arrives. Note how many minutes it took.
+**Look at, part 1:** the test account's mailbox; the arrival time.
+**Pass, part 1:** the mail arrives in the test account's mailbox (inbox).
+
+**Run, part 2 (b):** **Operator:** in the test account reply to that mail with the web app's Reply (the From field shows the real address and Proton replaces it
+before sending). In the development account open the reply and look at its full headers ("View headers" in the message's menu).
+**Look at, part 2:** the From, Reply-To and Sender headers of the reply, and the whole header block for the test account's own address.
+**Pass, part 2:** From is the alias's address; Reply-To and Sender are absent or are the alias's address; the test account's own address is in none of the three.
+Say what the headers hold apart from them; do not copy the test account's address into any file.
+
+**Run, part 3 (c):** **Operator:** none for the call; the assistant disables the alias with `$CALL` (`ALIAS_ITEM_ID` is the `alias_id` of `c1.json`), and
+then **Operator:** from the development account write a second new mail to the same address, with another subject, and watch the test account's inbox and spam
+for at least 10 minutes and at least three times as long as (a) took (note both times).
+
+```sh
+$CALL disable_alias '{"vault":"acceptance-vault","item_id":"ALIAS_ITEM_ID"}' > /path/to/test-state/c4-disable.json
+$CALL list_aliases '{"vault":"acceptance-vault"}' > /path/to/test-state/c4-aliases.json
+```
+
+**Look at, part 3:** `c4-disable.json` (`outcome`, `code`, `change`, `enabled`), the row of the alias in `c4-aliases.json` (`enabled`), the test account's mailbox, the audit
+lines of the range.
+**Pass, part 3:** `c4-disable.json` is `ok` / `none` with `change` `made` and `enabled` false (or `change` `none` when the alias was already disabled), the alias's row in
+`c4-aliases.json` has `enabled` false, and the second mail does not arrive in the inbox or in spam within the time given. A mail that has not arrived proves
+little when the wait was short: say how long it was, and the time of (a). The audit has one line for each of the two calls (`disable_alias` and `list_aliases`),
+no address and no title.
+
+What C4 leaves: the alias, **disabled** (the server turns it on again with `enable_alias`, never removes it), and two mails in the two accounts. The operator
+deletes the alias in the Proton Pass app when clearing the test aliases (7.1).
+
+### C5 - contacts and the exit step: one alias and one contact on the operator's own vault
+
+Contacts need a paid Proton plan (the operator's account is on Proton Family; the test account is likely Free, so the contact tools are not run against it).
+The step is run by the assistant **with the operator**, in a client session on the operator's host that has the real server registered, on the vault of the
+operator's own that the host's configuration gives the alias tools (`OPERATOR_VAULT` below; this repository never holds its name). It is bounded: **one alias
+and one contact**, nothing else is created, and the step is run once. The host's rules (which tools it allows without a prompt) are the operator's and are
+not changed here: **Operator:** answer any prompt for an alias tool yes and say that you did.
+
+**Run, part 1:** **Operator:** name the address that the contact is for (an address that you control and can open: the correspondent) and confirm the plan is
+paid. In a fresh client session ask: "In OPERATOR_VAULT create one new email alias titled 'Alias exit check TAG' and tell me its address and item id." Then ask it to
+list the vault's aliases. The assistant notes the times with `date +%s`.
+**Look at, part 1:** the model's two answers; the audit lines of the range.
+**Pass, part 1:** the model called `create_alias` once, without a `mailbox` or a `prefix`, and the result is `ok` / `none` with `change` `made`, an `item_id` and an
+`address`; `list_aliases` lists that id once with the title, the address and `enabled` true. The audit has one `create_alias` line and one `list_aliases` line, each
+`ok` / `none` for the vault's key, and no address or title in any line (`audit` prints the lines).
+
+**Run, part 2:** ask: "Create a contact on that alias for CORRESPONDENT_ADDRESS, then list the alias's contacts and tell me the reverse address." (`create_alias_contact`
+once, then `list_alias_contacts`.)
+**Look at, part 2:** the two results (`outcome`, `code`, `change`, `email`, `reverse_address`, `contacts`); the audit lines.
+**Pass, part 2:** `create_alias_contact` is `ok` / `none` with `change` `made`, the `email` is the correspondent's and a `reverse_address` comes back;
+`list_alias_contacts` shows exactly one contact, with that email and the same reverse address (and `blocked` false when it says). If the create is
+`uncertain_write`, do not repeat it: call `list_alias_contacts` first, and when no contact is listed the plan does not allow contacts: report that (it is a
+finding about the account, not about the server), disable the alias (part 4) and stop. The audit has one `create_alias_contact` line and one `list_alias_contacts` line.
+
+**Run, part 3:** **Operator:** from the mailbox that the alias forwards to, write a **new** mail (not a reply) to the reverse address, with a subject only this run knows.
+The correspondent opens it.
+**Look at, part 3:** the message the correspondent received, its From and its full headers.
+**Pass, part 3:** the correspondent sees the mail from the alias's address (From is the alias) and the operator's own mailbox address is in none of From,
+Reply-To and Sender. A mail written to the correspondent's real address instead of the reverse address leaves from the real mailbox: that is a mistake of the
+step, not a finding; send it again to the reverse address.
+
+**Run, part 4:** ask the model to disable the alias and list the vault's aliases again (`disable_alias`, `list_aliases`).
+**Look at, part 4:** the two results and the audit lines.
+**Pass, part 4:** `disable_alias` is `ok` / `none` with `change` `made` and `enabled` false, and `list_aliases` shows the alias with `enabled` false. The audit for the
+whole step holds one line per call, each `ok` / `none`: `create_alias` 1, `create_alias_contact` 1, `list_alias_contacts` 1, `disable_alias` 1 and `list_aliases` 2.
+
+What C5 leaves on the account: **one disabled alias** ("Alias exit check TAG") **and its one contact**. The server cannot delete either, or block or allow the
+contact; **Operator:** delete them in the Proton Pass app when the operator no longer wants them. No second alias is made by this step; to run it again the operator
+decides, since each run adds one more alias to the account's limit.
+
+## 8. After the run
 
 Stop the site, close the test browser, remove the second login for origin A if it is still there, and keep the outputs that matter
 (the `state` after each step, the scan results, the A7 JSON, the result files and audit summaries of A2-A4, the counts of A5, `b1.json`,
-`b1-cleanup.json` and `b2.json`, the operator's `control` lines). None of them holds a value. B1 leaves its two items in the trash of
-`acceptance-vault` (6, B1 part 4).
+`b1-cleanup.json`, `b2.json`, `c1.json`, `c2.json`, `c4-disable.json` and `c4-aliases.json`, the operator's `control` lines and counts). None of them holds a value;
+`c1.json` and `c4-aliases.json` hold the test alias's address (the dedicated test account's), and none holds a mailbox address, an alias title apart from the one of the run, or a value. B1 leaves its two items in the trash of
+`acceptance-vault` (6, B1 part 4); C1 leaves one alias there, disabled after C4 (7, C1 and C4), which only the operator can delete.
