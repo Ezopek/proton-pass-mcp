@@ -1,9 +1,9 @@
-# Community proton-cli backend (pinned release v5.1.0-ezop.3, contract v3)
+# Community proton-cli backend (pinned release v5.6.0-ezop.1, contract v3)
 
 The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
-checks of the released binary (2026-11-16, "Observed checks"), and the **live observations** of the same date against the dedicated Proton
-development account ("Live observations"). Statements marked "source" below were written before the live run and were not rewritten;
+checks of the released binary (2026-11-29, "Observed checks"), and the **live observations** against the dedicated Proton
+development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, the acceptance round of this release still to be recorded). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
 The MCP server (`server.py`, see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see the README): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
@@ -11,19 +11,19 @@ The live observations below were made on a dedicated Proton development account 
 
 ## What it drives
 
-The community `proton pass ...` CLI of the verified fork release **`v5.1.0-ezop.3`** of Ezopek/proton-cli (tag commit
-`836797df66881a4f55e7024435ac86e263aba8e4`), linux/x86_64 only. It is identified by one code constant, `live.COMMUNITY_PIN`: the SHA-256 of
-the **raw** release asset `proton-cli_linux_amd64`, `5d1ed64644b1be47bef5dfec56c63015fe79dfcffd1e90c1e42c28c331777366`. Provenance: the line
-`asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.1.0-ezop.3.md` on branch `ezop` of Ezopek/proton-cli
-(landed in commit `9ecc90093e480c54d34e326cd27fbf8ad333ba66`; record file SHA-256
-`0df3ff5b697005142dd9617d96292869fd72e5f5ee62125c438266a55a4aa1fe`; `status: verified`). The pin is NOT the digest of the
+The community `proton pass ...` CLI of the verified fork release **`v5.6.0-ezop.1`** of Ezopek/proton-cli (tag commit
+`fc2d2f484ae0a76e32683c6531a14b0034eea60b`), linux/x86_64 only. It is identified by one code constant, `live.COMMUNITY_PIN`: the SHA-256 of
+the **raw** release asset `proton-cli_linux_amd64`, `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29`. Provenance: the line
+`asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.6.0-ezop.1.md` on branch `ezop` of Ezopek/proton-cli
+(landed in commit `b231ee225e6ce602b4e73ca5a640941f666a8953`; record file SHA-256
+`475d32dc5070610a8a77fcd1d6568b9af4c7a34e15d6165337329a8e66a4fbd3`; `status: verified`). The pin is NOT the digest of the
 `.tar.gz` archive (`7cb3efd4...8259`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
 (v5.1.0 `03f5c25` plus `candidate.patch`) is history; no instruction here uses it.
 
 ## Enabling
 
 The server always builds its core for this backend: `server.py` calls `build_core(config_path, COMMUNITY_BACKEND_VALUE)`, where
-`COMMUNITY_BACKEND_VALUE` is `community-proton-cli-v5.1.0-ezop.3`. There is no server option or configuration key that selects another
+`COMMUNITY_BACKEND_VALUE` is `community-proton-cli-v5.6.0-ezop.1`. There is no server option or configuration key that selects another
 backend or that names the binary by a hash. The configuration file (`--config`, default `~/.config/proton-pass-mcp/config.json`) names the
 executable in `session.executable`; a missing or invalid file fails closed (`capability_disabled`) and every permission is off until the file
 turns it on. Every call checks the
@@ -45,7 +45,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   contract only (the official contract is unchanged). `coverage.complete` is true, and `not_found` / unique `found` are real, only when the
   answer is NOT marked partial: no `has_more`, no `limited`, no non-zero `skipped`, and a `total` equal to the rows. **An answer with no rows and
   none of those marks is a complete empty listing** (the earlier contract v2, for the unpinned scratch build, called every empty answer unknown; that is history). Reason
-  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, fork commit `e3d90373`, in the tag): a vault whose share keys or
+  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, fork commit `2c148a9e`, in the tag): a vault whose share keys or
   item pages cannot be read is no longer left out silently; it is counted in `skipped` (kind vault, which hides), and `skipped` is omitted from the
   envelope only when zero. So an unreadable vault is a non-zero `skipped`, hence `incomplete/coverage_unknown` with the rows seen still shown.
   A malformed envelope is refused (`schema_mismatch`), and a row of another share is a scope failure (`scope_denied`), empty or not.
@@ -183,33 +183,39 @@ operator has already logged in (the server never logs in; the CLI writes its own
   `upstream_unavailable`.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
 
-## Observed checks of the released binary (2026-11-16, no account)
+## Observed checks of the released binary (2026-11-29, no account)
 
-Binary: asset `proton-cli_linux_amd64` of release `v5.1.0-ezop.3`, downloaded with `gh release download` into a new empty directory;
-SHA-256 `5d1ed64644b1be47bef5dfec56c63015fe79dfcffd1e90c1e42c28c331777366` = `live.COMMUNITY_PIN` (checked before it was run). Each command ran
-under `bwrap --unshare-all --clearenv` with a tmpfs synthetic `HOME`, stdin from `/dev/null`, no network and no user runtime directory
-(so no session, keyring or D-Bus). Observed, with the binary's own words:
+Binary: asset `proton-cli_linux_amd64` of release `v5.6.0-ezop.1`, downloaded from the fork release into a new empty directory;
+SHA-256 `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29` = `checksums.txt` = the record = `live.COMMUNITY_PIN`. The commands ran
+with an empty temporary `HOME` and stdin from `/dev/null` (no session; the network was not cut off). Observed, with the binary's own words:
 
 | Command | Observed |
 |---|---|
-| `proton --version` | `proton version 5.1.0-ezop.3`, exit 0 (the string `live.COMMUNITY_HOST` carries) |
-| `proton pass --help` | lists `items`, `trash`, `vaults`, ..., exit 0 |
-| `proton pass items create --help`, `... items update --help` | list `--secret-frames string` ("reads the password, the note, the username and the email from standard input as length-prefixed frames"), exit 0 |
-| `proton pass trash list --help` | lists `--vault string` ("Match only this vault, by name or ID"), exit 0 |
-| `proton pass trash restore --help`, `... items trash --help` | print usage, exit 0 |
-| `proton pass vaults list --output=json`, `... items list --vault=S-1 --limit=0 --output=json`, `... trash list --vault=S-1 --output=json` | no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
+| `go version -m` | `go1.27.4`; `golang.org/x/crypto v0.59.0`, `golang.org/x/net v0.62.0`; `-X github.com/roman-16/proton-cli/internal/cli.version=5.6.0-ezop.1` |
+| `govulncheck -mode=binary` | No vulnerabilities found |
+| `proton --version` | `proton version 5.6.0-ezop.1`, exit 0 (the string `live.COMMUNITY_HOST` carries); `proton version` also prints `Go: go1.27.4`, `Platform: linux/amd64`, `Revision: fc2d2f484ae0` |
+| `--help` of `pass vaults list`, `pass items list\|get\|totp\|trash\|create\|update`, `pass trash list\|restore`, `pass aliases list\|create\|enable\|disable`, `pass aliases contacts list\|create`, `pass settings mailboxes list` | print usage, exit 0 |
+| `pass items create --help`, `pass items update --help` | list `--secret-frames string` ("Read the password, the note, the username and the email from standard input as length-prefixed frames, byte for byte; - is stdin"), exit 0 |
+| `pass items update --help` | lists `--mailbox stringArray` ("Replace where mail to it arrives (alias, repeatable)") |
+| `pass aliases create --help` | lists `--mailbox` and `--vault` |
+| `pass trash list --help`, `pass items list --help`, `pass items trash --help`, `pass aliases list --help` | list `--vault string` ("Match only this vault, by name or ID") |
+| `--help` of `vaults list`, `items list` (default 50), `trash list`, `aliases list`, `aliases contacts list`, `settings mailboxes list` | list `--limit int` |
+| `pass vaults list`, `pass items list --vault=S-1 --limit=0`, `pass trash list --vault=S-1`, `pass aliases list`, `pass settings mailboxes list` (each with `--output=json`) | no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
 
 These show that the flags the adapter binds exist in the release and that a missing session ends non-zero with an empty stdout (the
 adapter treats that as `upstream_unavailable`, never as an answer). They show nothing about any JSON the binary prints for an account.
-They are recorded here, not as a test, because a test would need the binary on the machine that runs the suite.
+They are recorded here, not as a test, because a test would need the binary on the machine that runs the suite. The same checks of the
+earlier release `v5.1.0-ezop.3` (2026-11-16) gave the same results for the commands that release was checked with.
 
-## Live observations (2026-11-16, dedicated development account)
+## Live observations (2026-11-16, dedicated development account, release v5.1.0-ezop.3)
+
+This is the run that the acceptance round of v5.6.0-ezop.1 replays (see "Live observations of v5.6.0-ezop.1" below). Everything in this section describes the earlier release `v5.1.0-ezop.3` and is kept as history.
 
 Evidence class: observed against the dedicated Proton development account, through the product, with the released binary. Not a source
 reading, not an offline test. Account address, vault/share/item ids, session files and raw CLI output are deliberately not recorded here.
 
 **Invocation.** The real entry `build_core(config_path, backend)` with the backend value
-`community-proton-cli-v5.1.0-ezop.3` (the call `server.py` makes today), the downloaded release asset (SHA-256 `5d1ed646...7366` = `live.COMMUNITY_PIN`; the pin
+`community-proton-cli-v5.1.0-ezop.3` (the call `server.py` made then), the downloaded release asset (SHA-256 `5d1ed646...7366` = the pin of that release; the pin
 check ran on every call and passed), its own configuration file, and a task-private `HOME`/`XDG_CONFIG_HOME` (mode 0700) as the session
 directory. Run outside the offline guards (the live call needs the network). Nothing was installed or activated anywhere. At the end the
 session was logged out and its directory removed; the fixtures below were left in the account.
@@ -266,13 +272,20 @@ confirmed for the zero-skipped case, and the trashed item was absent from the de
 - One account, one session, one day. This is qualification of the adopted journey on synthetic data, not production readiness or
   activation.
 
+## Live observations of v5.6.0-ezop.1 (dedicated development account)
+
+Not yet recorded. The acceptance round on the test account (the session written by 5.1.0 first, then the replay of the section above and the
+steps T2, A7, A2, A3, A4, B1, B2, C1, C2 of [ACCEPTANCE.md](ACCEPTANCE.md), then the rollback try) is the evidence for this release; its
+results are written here, with the date, once the round has run. Until then the contract of this release is a source reading plus the
+offline tests and the account-free checks above.
+
 ## The weekly check
 
 The workflow `.github/workflows/backend-watch.yml` runs every Monday and on request (`workflow_dispatch`); it has no pull request or push
 trigger. It reads the pinned fork release, its upstream base and the SHA-256 from the code (`COMMUNITY_BACKEND_VALUE`, `live.COMMUNITY_HOST`,
 `live.COMMUNITY_PIN`), downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
 nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the base (for the pin
-above `v5.1.0`) with the latest release of `roman-16/proton-cli`; "newer" means a higher version. The decision code is
+above `v5.6.0`) with the latest release of `roman-16/proton-cli`; "newer" means a higher version. The decision code is
 `scripts/backend_watch.py`, tested offline by `tests/test_backend_watch.py`.
 
 It reports through one issue of this repository with the fixed title "Pinned backend: newer release or known vulnerability" (no label). When
