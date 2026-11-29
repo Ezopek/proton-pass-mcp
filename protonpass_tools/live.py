@@ -81,12 +81,12 @@ def make_port(runner_factory=None):
     return LivePort(runner_factory or new_runner)
 
 
-# -- the community proton-cli backend (the verified fork release v5.1.0-ezop.3; offline-tested only) -------------------------------
-# Enabled only by the setting live_backend = community-proton-cli-v5.1.0-ezop.3. The binary is named by a code constant, not by the
+# -- the community proton-cli backend (the verified fork release v5.6.0-ezop.1; offline-tested only) -------------------------------
+# Enabled only by the setting live_backend = community-proton-cli-v5.6.0-ezop.1. The binary is named by a code constant, not by the
 # operator: COMMUNITY_PIN is the SHA-256 of the raw linux/amd64 release asset `proton-cli_linux_amd64`, copied from the line
-# `asset.proton-cli_linux_amd64:` of the immutable verification record fork/verification/v5.1.0-ezop.3.md (Ezopek/proton-cli, branch
-# `ezop`, landed in commit 9ecc90093e480c54d34e326cd27fbf8ad333ba66, record file SHA-256
-# 0df3ff5b697005142dd9617d96292869fd72e5f5ee62125c438266a55a4aa1fe, status verified, tag commit 836797df66881a4f55e7024435ac86e263aba8e4).
+# `asset.proton-cli_linux_amd64:` of the immutable verification record fork/verification/v5.6.0-ezop.1.md (Ezopek/proton-cli, branch
+# `ezop`, landed in commit b231ee225e6ce602b4e73ca5a640941f666a8953, record file SHA-256
+# 475d32dc5070610a8a77fcd1d6568b9af4c7a34e15d6165337329a8e66a4fbd3, status verified, tag commit fc2d2f484ae0a76e32683c6531a14b0034eea60b).
 # It is NOT the digest of the .tar.gz archive. The runner hashes the configured file on every run and refuses a different one. A new
 # release is a new verified record, a new constant and a contract review in a reviewed change; no operator-supplied digest exists.
 # There are no error classes, so every failed write start is an unproved write. Unlike the official contract it binds update.login and
@@ -104,15 +104,15 @@ def make_port(runner_factory=None):
 # answers the vault's whole collection in one answer (kit/page.go) and the listing drops every trashed item before it prints
 # (service/pass fetchItems: State != Active is skipped unless the caller asks for the trash, which `items list` does not), so the state
 # map is covered for "active" only and a request for "trashed" stays unknown. A row the producer cannot read, a folder it cannot open
-# and, since the fork's commit e3d90373 (service/pass itemsFull), a vault whose keys or items it cannot read, are all counted in the
+# and, since the fork's commit 2c148a9e (service/pass itemsFull), a vault whose keys or items it cannot read, are all counted in the
 # envelope's `skipped` (omitted when zero), so an empty answer with no `skipped`, no `has_more`/`limited` and a consistent total IS a
 # complete empty listing (community_cli.parse_item_list). What this does not prove: that the built binary behaves as its source reads
 # against a live account, and any hidden-item rule outside the listing code. `restrictions_proved` is therefore a claim about the
 # listing code read, with that exact reach, and is not the official contract's (which stays unproved).
-COMMUNITY_PIN = "5d1ed64644b1be47bef5dfec56c63015fe79dfcffd1e90c1e42c28c331777366"
-COMMUNITY_HOST = HostIdentity("proton-cli", "5.1.0-ezop.3")  # `proton --version` prints "proton version 5.1.0-ezop.3"
+COMMUNITY_PIN = "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29"
+COMMUNITY_HOST = HostIdentity("proton-cli", "5.6.0-ezop.1")  # `proton --version` prints "proton version 5.6.0-ezop.1"
 COMMUNITY_CONTRACT = CapabilityContract(
-    contract_id="community-proton-cli-v5.1.0-ezop.3-v3",
+    contract_id="community-proton-cli-v5.6.0-ezop.1-v3",
     session_types=frozenset({"user"}),
     host_pin=COMMUNITY_HOST,
     platform_pin=("linux", "x86_64"),

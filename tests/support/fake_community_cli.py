@@ -1,6 +1,6 @@
 """HARNESS ONLY: a fake community proton-cli (`proton pass ...`) as a ProcessRunner, for the community adapter tests.
 
-It follows the SOURCE READING of the verified fork release proton-cli v5.1.0-ezop.3 (tag commit 836797df66881a4f55e7024435ac86e263aba8e4):
+It follows the SOURCE READING of the verified fork release proton-cli v5.6.0-ezop.1 (tag commit fc2d2f484ae0a76e32683c6531a14b0034eea60b):
 the JSON envelopes of `vaults list` and `items list`, the
 FullItem object of `items get`, the result object of create/update, the frame reader of `--secret-frames=-` and the refusal of a
 password for an item that has none. It is not the real binary: nothing here shows what the binary prints or accepts against an account.
@@ -107,7 +107,7 @@ class FakeCommunityCli:
         self.trash_list_extra = {}  # the same for `trash list`
         self.list_extra = {}  # keys merged into the `items list` envelope (skipped, has_more, limited, total ...) to model producer states
         self.permanent_deletes = []  # (share, item) of any `items delete` or `trash empty` that reached the fake: the adapter must never send one
-        # Models service/pass itemsFull as READ in the pinned release (fork commit e3d90373): a vault whose share keys or item pages cannot
+        # Models service/pass itemsFull as READ in the pinned release (fork commit 2c148a9e): a vault whose share keys or item pages cannot
         # be fetched is left out of the rows AND counted, so `items list --vault=SHARE` and `trash list --vault=SHARE` answer no rows
         # with exit 0 and `skipped` = the number of such vaults. No account was used; this reproduces the source, not an observation.
         self.unreadable_shares = set()

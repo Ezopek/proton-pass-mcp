@@ -1,7 +1,7 @@
 """User-visible title search (`discover` mode `title_contains`) and reversible item removal (`trash.item`) over the community backend.
 
 HARNESS ONLY. The real Core, the real community adapter and the real contract constants run over the fake community CLI of
-tests/support/fake_community_cli.py, which follows the SOURCE READING of the pinned release v5.1.0-ezop.3. Calls that model the user's
+tests/support/fake_community_cli.py, which follows the SOURCE READING of the pinned release v5.6.0-ezop.1. Calls that model the user's
 journey go through the tool handlers of tests/support/tool_table.py. Nothing here shows what a built CLI prints or does;
 no account, network or credential is involved. Every secret-looking value is synthetic.
 """
@@ -276,7 +276,7 @@ class Search(Case):
         self.assertEqual(triple(self.tool("protonpass_discover", mode="title_contains", vaults=["work"], projection="id_type_title", query="bank", limit=10)), FOUND)
 
     def test_a_vault_the_producer_counts_as_skipped_is_never_reported_absent_or_complete_in_any_mode(self):
-        # Reproduces (from the pinned release's SOURCE, service/pass itemsFull, fork commit e3d90373) a vault that holds items but cannot
+        # Reproduces (from the pinned release's SOURCE, service/pass itemsFull, fork commit 2c148a9e) a vault that holds items but cannot
         # be read: no rows, exit 0, and `skipped` counts the vault. A non-zero skipped count is a partial answer, so no mode may call
         # it complete, and none may say not_found.
         self.fill(30, BANKS)

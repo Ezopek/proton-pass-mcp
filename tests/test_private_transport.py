@@ -1,7 +1,7 @@
 """Username and email travel on the private secret-frames channel, never in argv (community backend, create and update).
 
 HARNESS ONLY. The real Core and the real community adapter run over tests/support/fake_community_cli.py, which models the SOURCE of the
-pinned release v5.1.0-ezop.3 (frames may carry email, note, password and username). The producer's own Go tests
+pinned release v5.6.0-ezop.1 (frames may carry email, note, password and username). The producer's own Go tests
 are in the fork tree; this file holds the plugin side. Every value is synthetic: a username or email can itself be an API secret,
 so the sentinels below stand for exactly that.
 """

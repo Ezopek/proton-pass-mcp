@@ -70,9 +70,9 @@ class Contract(unittest.TestCase):
             self.assertIn(name, live.COMMUNITY_CONTRACT.operations)
             self.assertNotIn(name, live.CONTRACT.operations)
             self.assertIn(name, OPERATIONS)
-        self.assertEqual(live.COMMUNITY_CONTRACT.contract_id, "community-proton-cli-v5.1.0-ezop.3-v3")
+        self.assertEqual(live.COMMUNITY_CONTRACT.contract_id, "community-proton-cli-v5.6.0-ezop.1-v3")
         self.assertEqual(live.COMMUNITY_CONTRACT.covered_states, frozenset({"active"}))
-        self.assertEqual(protonpass_tools.COMMUNITY_BACKEND_VALUE, "community-proton-cli-v5.1.0-ezop.3")
+        self.assertEqual(protonpass_tools.COMMUNITY_BACKEND_VALUE, "community-proton-cli-v5.6.0-ezop.1")
 
     def test_no_permanent_deletion_operation_exists(self):
         self.assertFalse([name for name in OPERATIONS if "delete" in name or "empty" in name])

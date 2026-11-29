@@ -1,7 +1,7 @@
-"""The community proton-cli backend (`live_backend` = community-proton-cli-v5.1.0-ezop.3) through the real Core and the real adapter over a
+"""The community proton-cli backend (`live_backend` = community-proton-cli-v5.6.0-ezop.1) through the real Core and the real adapter over a
 fake CLI process runner.
 
-HARNESS ONLY. The fake follows the source reading of the pinned release v5.1.0-ezop.3 (see tests/support/fake_community_cli.py); nothing
+HARNESS ONLY. The fake follows the source reading of the pinned release v5.6.0-ezop.1 (see tests/support/fake_community_cli.py); nothing
 here shows what the released CLI prints, accepts or preserves against an account, and no account, session or network is involved. The official backend's
 tests (test_adapter, test_note, test_read, test_write, test_live) are unchanged and still pin that backend.
 """
@@ -637,8 +637,8 @@ class Registration(HarnessCase):
         status = json.loads(ctx.tools["protonpass_status"]["handler"]({}))
         return {name: info["enabled"] for name, info in status["scope"]["work"]["operations"].items()}, ctx
 
-    ON = "community-proton-cli-v5.1.0-ezop.3"
-    RECORD_PIN = "5d1ed64644b1be47bef5dfec56c63015fe79dfcffd1e90c1e42c28c331777366"  # fork/verification/v5.1.0-ezop.3.md, the raw binary
+    ON = "community-proton-cli-v5.6.0-ezop.1"
+    RECORD_PIN = "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29"  # fork/verification/v5.6.0-ezop.1.md, the raw binary
 
     def test_the_community_backend_needs_its_exact_setting_and_no_other(self):
         for settings, enabled in (({"live_backend": self.ON}, True), ({"live_backend": self.ON + " "}, False),

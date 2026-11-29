@@ -12,9 +12,9 @@ from protonpass_tools import COMMUNITY_BACKEND_VALUE, live
 from scripts import backend_watch as watch
 from tests.support import guards
 
-TAG, BASE, SHA = "v5.1.0-ezop.3", "v5.1.0", "a" * 64
+TAG, BASE, SHA = "v5.6.0-ezop.1", "v5.6.0", "a" * 64
 PIN = (TAG, BASE, SHA)
-NOTES = "https://example.test/releases/tag/v5.6.0"
+NOTES = "https://example.test/releases/tag/v5.7.0"
 CONFIG = '{"config":{"protocol_version":"v1.0.0","scanner_name":"govulncheck","scan_mode":"binary"}}\n'
 CLEAN = CONFIG + '{"progress":{"message":"Scanning your binary for known vulnerabilities..."}}\n{"osv":{"id":"GO-2026-0001","aliases":["CVE-2026-0001"]}}\n'
 FINDING = (CLEAN + '{"osv":{"id":"GO-2026-0042","aliases":["CVE-2026-0042","GHSA-aaaa-bbbb-cccc"]}}\n'
@@ -53,37 +53,37 @@ class RunCase(unittest.TestCase):
 
 class DecidePaths(RunCase):
     def test_clean_and_base_equal_to_latest_creates_nothing(self):
-        self.assertEqual(self.decide("v5.1.0", CLEAN, False), (0, "none\n", ""))
+        self.assertEqual(self.decide("v5.6.0", CLEAN, False), (0, "none\n", ""))
         self.assertFalse(os.path.exists(self.path("body.md")))
 
     def test_clean_and_base_equal_to_latest_closes_an_open_issue(self):
-        self.assertEqual(self.decide("v5.1.0", CLEAN, True), (0, "close\n", ""))
+        self.assertEqual(self.decide("v5.6.0", CLEAN, True), (0, "close\n", ""))
         self.assertFalse(os.path.exists(self.path("body.md")))
 
     def test_a_latest_release_older_than_the_base_is_not_newer(self):
-        self.assertEqual(self.decide("v5.0.9", CLEAN, True)[1], "close\n")
+        self.assertEqual(self.decide("v5.5.9", CLEAN, True)[1], "close\n")
         self.assertEqual(self.decide("v4.9.9", CLEAN, False)[1], "none\n")
 
     def test_newer_means_a_higher_version_not_a_different_string(self):
-        self.assertEqual(self.decide("v5.1.1", CLEAN, False)[1], "create\n")
+        self.assertEqual(self.decide("v5.6.1", CLEAN, False)[1], "create\n")
         self.assertEqual(self.decide("v5.10.0", CLEAN, False)[1], "create\n")  # 10 > 1, which a string comparison gets wrong
         self.assertEqual(self.decide("v6.0.0", CLEAN, False)[1], "create\n")
-        self.assertEqual(self.decide("5.1.0", CLEAN, False)[1], "none\n")  # the same version without the v
+        self.assertEqual(self.decide("5.6.0", CLEAN, False)[1], "none\n")  # the same version without the v
 
     def test_an_older_base_creates_the_issue_with_both_versions_and_the_notes_link(self):
-        code, out, err = self.decide("v5.6.0", CLEAN, False)
+        code, out, err = self.decide("v5.7.0", CLEAN, False)
         self.assertEqual((code, out, err), (0, "create\n", ""))
         text = self.body()
-        for expected in ("`v5.1.0-ezop.3`", "Ezopek/proton-cli", "`v5.1.0`", "roman-16/proton-cli", "`v5.6.0`", "newer than the base",
+        for expected in ("`v5.6.0-ezop.1`", "Ezopek/proton-cli", "`v5.6.0`", "roman-16/proton-cli", "`v5.7.0`", "newer than the base",
                          "(%s)" % NOTES, "`govulncheck -mode=binary`): none", "COMMUNITY-BACKEND.md", "https://example.test/runs/1"):
             self.assertIn(expected, text)
 
     def test_an_older_base_updates_the_open_issue(self):
-        self.assertEqual(self.decide("v5.6.0", CLEAN, True)[1], "update\n")
-        self.assertIn("`v5.6.0`", self.body())
+        self.assertEqual(self.decide("v5.7.0", CLEAN, True)[1], "update\n")
+        self.assertIn("`v5.7.0`", self.body())
 
     def test_a_canned_finding_with_a_current_base_creates_the_issue_with_ids_and_aliases(self):
-        self.assertEqual(self.decide("v5.1.0", FINDING, False)[1], "create\n")
+        self.assertEqual(self.decide("v5.6.0", FINDING, False)[1], "create\n")
         text = self.body()
         self.assertIn("not newer than the base", text)
         self.assertIn("`GO-2026-0042` (CVE-2026-0042, GHSA-aaaa-bbbb-cccc)", text)
@@ -93,14 +93,14 @@ class DecidePaths(RunCase):
         self.assertLess(text.index("GO-2026-0007"), text.index("GO-2026-0042"))
 
     def test_a_canned_finding_updates_the_open_issue_and_both_findings_together_with_a_newer_release(self):
-        self.assertEqual(self.decide("v5.1.0", FINDING, True)[1], "update\n")
         self.assertEqual(self.decide("v5.6.0", FINDING, True)[1], "update\n")
+        self.assertEqual(self.decide("v5.7.0", FINDING, True)[1], "update\n")
         text = self.body()
         self.assertIn("newer than the base", text)
         self.assertIn("GO-2026-0042", text)
 
     def test_the_run_link_is_optional(self):
-        self.decide("v5.6.0", CLEAN, False, run_url="")
+        self.decide("v5.7.0", CLEAN, False, run_url="")
         self.assertNotIn("Checked by", self.body())
 
 
@@ -113,22 +113,22 @@ class UnusableInputs(RunCase):
         return err
 
     def test_output_of_a_scan_that_did_not_run_is_not_a_clean_scan(self):
-        self.assertIn("did not run", self.assert_fails("v5.1.0", ""))
-        self.assertIn("did not run", self.assert_fails("v5.1.0", '{"progress":{"message":"x"}}\n'))
+        self.assertIn("did not run", self.assert_fails("v5.6.0", ""))
+        self.assertIn("did not run", self.assert_fails("v5.6.0", '{"progress":{"message":"x"}}\n'))
 
     def test_output_that_is_not_json_or_has_a_broken_finding_fails(self):
-        self.assertIn("not JSON", self.assert_fails("v5.1.0", CONFIG + "Scanning...\n"))
-        self.assertIn("without an osv id", self.assert_fails("v5.1.0", CONFIG + '{"finding":{}}\n'))
-        self.assertIn("without an osv id", self.assert_fails("v5.1.0", CONFIG + '{"finding":{"osv":""}}\n'))
-        self.assertIn("not an object", self.assert_fails("v5.1.0", CONFIG + "[1]\n"))
+        self.assertIn("not JSON", self.assert_fails("v5.6.0", CONFIG + "Scanning...\n"))
+        self.assertIn("without an osv id", self.assert_fails("v5.6.0", CONFIG + '{"finding":{}}\n'))
+        self.assertIn("without an osv id", self.assert_fails("v5.6.0", CONFIG + '{"finding":{"osv":""}}\n'))
+        self.assertIn("not an object", self.assert_fails("v5.6.0", CONFIG + "[1]\n"))
 
     def test_a_latest_tag_that_is_not_a_version_fails(self):
-        for latest in ("", "latest", "v5.1", "v5.1.0-rc1", "v5.6.0-ezop.1"):
+        for latest in ("", "latest", "v5.6", "v5.6.0-rc1", "v5.6.0-ezop.1"):
             self.assertIn("vX.Y.Z", self.assert_fails(latest, CLEAN))
 
     def test_a_missing_govulncheck_file_fails(self):
         out, err = io.StringIO(), io.StringIO()
-        args = ["decide", "--latest-tag", "v5.6.0", "--latest-url", NOTES, "--govulncheck", self.path("missing.json"),
+        args = ["decide", "--latest-tag", "v5.7.0", "--latest-url", NOTES, "--govulncheck", self.path("missing.json"),
                 "--issue-open", "false", "--body-file", self.path("body.md")]
         self.assertEqual(watch.run(args, out, err, PIN), 1)
         self.assertEqual(out.getvalue(), "")
@@ -136,25 +136,25 @@ class UnusableInputs(RunCase):
 
     def test_a_usage_error_exits_with_2(self):
         with self.assertRaises(SystemExit) as raised:
-            watch.run(["decide", "--latest-tag", "v5.6.0"], io.StringIO(), io.StringIO(), PIN)
+            watch.run(["decide", "--latest-tag", "v5.7.0"], io.StringIO(), io.StringIO(), PIN)
         self.assertEqual(raised.exception.code, 2)
 
 
 class PinAndVerify(RunCase):
     def test_the_pin_is_read_from_what_the_code_records(self):
-        self.assertEqual(watch.recorded_pin(), ("v" + live.COMMUNITY_HOST.version, "v5.1.0", live.COMMUNITY_PIN))
+        self.assertEqual(watch.recorded_pin(), ("v" + live.COMMUNITY_HOST.version, "v5.6.0", live.COMMUNITY_PIN))
         self.assertEqual(COMMUNITY_BACKEND_VALUE, watch.BACKEND_PREFIX + watch.recorded_pin()[0])
         out = io.StringIO()
         self.assertEqual(watch.run(["pin"], out, io.StringIO()), 0)
         self.assertEqual(out.getvalue(), "tag=%s\nbase=%s\nsha256=%s\nfork=Ezopek/proton-cli\nupstream=roman-16/proton-cli\n" % watch.recorded_pin())
 
     def test_pins_that_disagree_or_are_malformed_are_refused(self):
-        self.assertEqual(watch.pin_of("community-proton-cli-v5.1.0-ezop.3", "5.1.0-ezop.3", SHA), PIN)
+        self.assertEqual(watch.pin_of("community-proton-cli-v5.6.0-ezop.1", "5.6.0-ezop.1", SHA), PIN)
         for value, version, sha in (("official-2.6.0", "2.6.0", SHA),
-                                    ("community-proton-cli-v5.1.0", "5.1.0", SHA),
-                                    ("community-proton-cli-v5.1.0-ezop.3", "5.1.0-ezop.4", SHA),
-                                    ("community-proton-cli-v5.1.0-ezop.3", "5.1.0-ezop.3", "A" * 64),
-                                    ("community-proton-cli-v5.1.0-ezop.3", "5.1.0-ezop.3", "abc")):
+                                    ("community-proton-cli-v5.6.0", "5.6.0", SHA),
+                                    ("community-proton-cli-v5.6.0-ezop.1", "5.6.0-ezop.2", SHA),
+                                    ("community-proton-cli-v5.6.0-ezop.1", "5.6.0-ezop.1", "A" * 64),
+                                    ("community-proton-cli-v5.6.0-ezop.1", "5.6.0-ezop.1", "abc")):
             with self.assertRaises(watch.Unusable):
                 watch.pin_of(value, version, sha)
 
