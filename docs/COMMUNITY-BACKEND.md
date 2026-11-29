@@ -17,7 +17,7 @@ the **raw** release asset `proton-cli_linux_amd64`, `def97a2929ed86dc78e768c220b
 `asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.6.0-ezop.1.md` on branch `ezop` of Ezopek/proton-cli
 (landed in commit `b231ee225e6ce602b4e73ca5a640941f666a8953`; record file SHA-256
 `475d32dc5070610a8a77fcd1d6568b9af4c7a34e15d6165337329a8e66a4fbd3`; `status: verified`). The pin is NOT the digest of the
-`.tar.gz` archive (`d9444d96...ab59b`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
+`.tar.gz` archive (`d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
 (v5.1.0 `03f5c25` plus `candidate.patch`) is history; no instruction here uses it.
 
 ## Enabling
