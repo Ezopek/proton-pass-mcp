@@ -1,7 +1,7 @@
 """Stdio MCP server for Proton Pass: JSON-RPC 2.0 over stdin/stdout, standard library only (no SDK, no network).
 
 Run it with the system Python in isolated mode:
-``/usr/bin/python3 -B -I /path/to/server.py [--config FILE] [--audit-log FILE] [--cdp-endpoint HOST:PORT]``.
+``/usr/bin/python3 -B -I /path/to/server.py [--config FILE] [--audit-log FILE] [--cdp-endpoint HOST:PORT] [--browser-user-data-dir DIR]``.
 
 One JSON message per line in each direction. The server answers ``initialize``, ``ping``, ``tools/list`` and ``tools/call``; a message
 without an ``id`` is a notification and gets no reply. Nothing but JSON-RPC messages is written to stdout.
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # isolated mode 
 
 from protonpass_tools import COMMUNITY_BACKEND_VALUE, build_core  # noqa: E402
 from protonpass_tools.browser_fill import fill_login  # noqa: E402
-from protonpass_tools.cdp import DEFAULT_ENDPOINT, make_open_page, parse_endpoint  # noqa: E402
+from protonpass_tools.cdp import DEFAULT_ENDPOINT, default_user_data_dir, make_open_page, parse_endpoint  # noqa: E402
 from protonpass_tools.child import run_child  # noqa: E402
 from protonpass_tools.contracts import ITEM_TYPES, LOGIN_SELECTORS, SELECTORS, STATES, Limits  # noqa: E402
 from protonpass_tools.core import (  # noqa: E402
@@ -171,7 +171,7 @@ TOOLS = {
                        "title, copied exactly. A candidate listed without a title key cannot be chosen: tell the user. The tab must "
                        "be the only open tab with that origin: close any other. When you have finished the work, close the tab you opened: "
                        "left-over tabs with the same origin make the next call fail with ambiguous_tab. Never type a password or a "
-                       "code yourself.",
+                       "code yourself. When a page asks for a sign-in, call login instead of asking the user for the password.",
         "inputSchema": {"type": "object",
                         "properties": {"origin": {"type": "string", "description": "scheme://host[:port] of the open login page"},
                                        "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"},
@@ -577,14 +577,25 @@ def main(argv=None, stdin=None, stdout=None):
     parser = argparse.ArgumentParser(prog="server.py", description="Stdio MCP server for Proton Pass.")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="operator configuration file (default: %(default)s)")
     parser.add_argument("--audit-log", default=DEFAULT_AUDIT_LOG, help="audit log file (default: %(default)s)")
-    parser.add_argument("--cdp-endpoint", default=DEFAULT_ENDPOINT, type=_endpoint,
-                        help="DevTools endpoint of the browser, host:port (default: %(default)s)")
+    parser.add_argument("--cdp-endpoint", type=_endpoint,
+                        help="DevTools endpoint of the browser, host:port; turns off the DevToolsActivePort lookup "
+                             "(default: the DevToolsActivePort file of the Chrome Stable profile directory, then %s)" % DEFAULT_ENDPOINT)
+    parser.add_argument("--browser-user-data-dir", metavar="DIR",
+                        help="user-data directory whose DevToolsActivePort file names the browser (Edge, Brave, Beta, Chromium; "
+                             "default: Chrome Stable)")
     opts = parser.parse_args(argv)
+    if opts.cdp_endpoint and opts.browser_user_data_dir:
+        parser.error("--browser-user-data-dir cannot be combined with --cdp-endpoint")
+    if opts.cdp_endpoint:
+        open_page = make_open_page(opts.cdp_endpoint)
+    else:
+        data_dir = os.path.abspath(os.path.expanduser(opts.browser_user_data_dir)) if opts.browser_user_data_dir else default_user_data_dir()
+        open_page = make_open_page(user_data_dir=data_dir)
     config_path = os.path.abspath(os.path.expanduser(opts.config))
     audit_path = os.path.abspath(os.path.expanduser(opts.audit_log))
     try:
         serve(sys.stdin.buffer if stdin is None else stdin, sys.stdout.buffer if stdout is None else stdout, config_path, audit_path,
-              make_open_page(opts.cdp_endpoint))
+              open_page)
     except BrokenPipeError:
         pass
     return 0
