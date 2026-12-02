@@ -247,8 +247,8 @@ CLEAR_JS = r"""function (plan) {/*CODE_RULES*/
     var ac = acOf(el);
     if (el.type === "password" || /(^|\s)(current-password|new-password|one-time-code)(\s|$)/.test(ac)) return true;  // also a "show password" text field
     if (/(^|\s)(username|email)(\s|$)/.test(ac)) return false;  // the inspection takes these for the identifier, which is kept
-    // the same rules the inspection chooses by; of the boxes only real single-character ones (a lone field of a later form is not a box)
-    return shortCode(el) || namedCode(el) || (boxMember(el) && el.maxLength === 1);
+    // the same rules the inspection chooses by, except the boxes: those are cleared only when the inspection tracked them (st.boxes), never by shape
+    return shortCode(el) || namedCode(el);
   }
   function scan(into) {
     tracked.forEach(function (el) { if (el && into.indexOf(el) < 0) into.push(el); });
