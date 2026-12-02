@@ -4,7 +4,7 @@ import json
 import unittest
 
 from acceptance import CODE_PORT, NOTE_BODY, OTHER_PORT, OTHER_SECRET, PASSWORD, PORT, SECRET, SEED, USERNAME, origin, totp
-from acceptance.site import KEY, VARIANTS, Site
+from acceptance.site import CODE_SHAPES, FIELD_NAMES, KEY, VARIANTS, Site
 from urllib.parse import urlencode
 
 NOW = 1_700_000_000
@@ -218,3 +218,82 @@ class FieldRecords(unittest.TestCase):
     def test_an_unknown_host_header_falls_back_to_origin_a(self):
         for headers in ({}, {"Host": "localhost"}, {"Host": "127.0.0.1:9"}):
             self.assertIn("%s/sink" % origin(OTHER_PORT), self.site.handle("GET", "/crossaction", headers)[2].decode())
+
+
+class CodeShapes(unittest.TestCase):
+    """T12: the page of each code-field shape and how the site checks a code posted from it."""
+
+    def setUp(self):
+        self.site = Site(now=lambda: NOW)
+
+    def page(self, variant):
+        return self.site.handle("GET", "/" + variant, HOST_C)[2].decode()
+
+    def test_every_shape_is_a_variant_with_a_form_and_the_watch_script(self):
+        self.assertEqual(set(CODE_SHAPES) - {"otp"}, set(VARIANTS) - {"plain", "otp", "crossaction", "drift", "inject"})
+        for variant in CODE_SHAPES:
+            body = self.page(variant)
+            self.assertIn("<form", body)
+            self.assertIn("/__field?variant=%s&name=" % variant, body)
+
+    def test_the_shapes_have_the_attributes_the_table_of_t12_names(self):
+        self.assertIn('name="otp" type="text">', self.page("otpstep"))
+        self.assertNotIn("maxlength", self.page("otpstep"))
+        self.assertNotIn("autocomplete", self.page("otpstep"))
+        withings = self.page("otpwithings")
+        for part in ('name="totp_code"', 'id="totp_code"', 'autocomplete="off"', 'name="csrf_token"', 'name="trusted_device"'):
+            self.assertIn(part, withings)
+        self.assertNotIn("maxlength", withings)
+        self.assertNotIn("inputmode", withings)
+        self.assertIn('name="totp" type="password"', self.page("otpmasked"))
+        self.assertIn('name="username"', self.page("otpmasked"))
+        self.assertIn('name="recovery_code"', self.page("otprecovery"))
+        self.assertIn('inputmode="numeric"', self.page("otprecovery"))
+        self.assertIn('name="sms_code"', self.page("otpsms"))
+        self.assertIn('name="code" type="text">', self.page("otpweak"))
+        self.assertIn('maxlength="64"', self.page("otplong"))
+        self.assertEqual(self.page("otptwo").count("<input"), 2)
+        self.assertEqual(self.page("otpboxes").count('maxlength="1"'), 6)
+        self.assertEqual(self.page("otpboxes8").count('maxlength="1"'), 8)
+        self.assertEqual(self.page("otpboxesoc").count('autocomplete="one-time-code"'), 6)
+
+    def test_the_steps_of_the_code_alone_have_no_username_or_password_field_and_otpmasked_has_both(self):
+        for variant, (_, _, alone) in CODE_SHAPES.items():
+            body = self.page(variant)
+            self.assertEqual('name="username"' not in body and 'name="password"' not in body, alone, variant)
+
+    def test_the_cross_shape_posts_to_the_sink_of_the_other_origin_and_the_others_to_themselves(self):
+        self.assertIn('action="%s/sink"' % origin(PORT), self.page("otpcross"))
+        for variant in CODE_SHAPES:
+            if variant != "otpcross":
+                self.assertIn('action="/%s"' % variant, self.page(variant))
+
+    def test_a_code_alone_is_accepted_from_its_field_and_nothing_else_is_asked_for(self):
+        code = totp.totp(KEY, NOW)
+        for variant, names in (("otpstep", ("otp",)), ("otpwithings", ("totp_code",)), ("otpweak", ("code",)), ("otpboxes", None), ("otpboxesoc", None)):
+            self.site.handle("POST", "/__reset", HOST_C)
+            fields = dict(zip(names, [code])) if names else {"digit%d" % (i + 1): c for i, c in enumerate(code)}
+            status, head, _ = post(self.site, "/" + variant, fields, HOST_C)
+            self.assertEqual(status, 303, variant)
+            self.assertIn("AUTHENTICATED", self.site.handle("GET", "/%s/home" % variant, dict(HOST_C, Cookie=cookie_of(head)))[2].decode())
+            self.assertEqual(json.loads(self.site.handle("GET", "/__attempts")[2])[0]["code_ok"], True, variant)
+
+    def test_a_wrong_code_or_a_wrong_box_count_is_refused(self):
+        wrong = "000000" if totp.totp(KEY, NOW) != "000000" else "000001"
+        self.assertEqual(post(self.site, "/otpstep", {"otp": wrong}, HOST_C)[0], 200)
+        self.assertEqual(post(self.site, "/otpstep", {}, HOST_C)[0], 200)
+        eight = {"digit%d" % (i + 1): c for i, c in enumerate(totp.totp(KEY, NOW))}
+        self.assertEqual(post(self.site, "/otpboxes8", eight, HOST_C)[0], 200)  # eight boxes need eight characters
+        self.assertEqual(post(self.site, "/otpboxes", dict(eight, digit1="12"), HOST_C)[0], 200)  # a box holds one
+
+    def test_otpmasked_needs_the_username_the_password_and_the_code(self):
+        code = totp.totp(KEY, NOW)
+        self.assertEqual(post(self.site, "/otpmasked", {"totp": code}, HOST_C)[0], 200)
+        self.assertEqual(post(self.site, "/otpmasked", dict(good(), totp=code), HOST_C)[0], 303)
+
+    def test_every_code_field_name_may_be_reported_and_the_records_hold_no_value(self):
+        for name in FIELD_NAMES:
+            self.site.handle("GET", "/__field?variant=otpboxes&name=%s&length=1" % name)
+        self.assertEqual(len(json.loads(self.site.handle("GET", "/__fields")[2])), len(FIELD_NAMES))
+        self.site.handle("GET", "/__field?variant=otpboxes&name=trusted_device&length=2")
+        self.assertEqual(len(json.loads(self.site.handle("GET", "/__fields")[2])), len(FIELD_NAMES))
