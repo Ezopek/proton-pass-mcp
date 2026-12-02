@@ -264,15 +264,18 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*//*DOM*/
   }
   function inList(list) { return function (w) { return list.indexOf(w) >= 0; }; }
   // from the anchor up, ancestor by ancestor (a shadow host counts), the first level with exactly one candidate after the anchor: an explicit
-  // type=submit one, else one with a sign-in word and no excluded word. Two or more at a level end the search.
+  // type=submit one, else one with a sign-in word; a control with an excluded word never counts. Two or more at a level end the search.
   function findButton(anchor) {
     for (var level = up(anchor); level && level !== document.documentElement && level !== document; level = up(level)) {
       if (level.nodeType !== 1) continue;
-      var cands = controls.filter(function (c) { return inside(level, c) && usable(c) && after(anchor, c); });
+      // a control with an excluded word (Google, register, show, ...) is no candidate, whatever its type
+      var cands = controls.filter(function (c) {
+        return inside(level, c) && usable(c) && after(anchor, c) && !wordsOf(c).some(inList(EXCLUDED));
+      });
       var submits = cands.filter(function (c) { return (c.getAttribute("type") || "").toLowerCase() === "submit"; });
       if (submits.length === 1) return { button: submits[0], region: level };
       if (submits.length > 1) return null;
-      var wordy = cands.filter(function (c) { var w = wordsOf(c); return w.some(inList(WORDS)) && !w.some(inList(EXCLUDED)); });
+      var wordy = cands.filter(function (c) { var w = wordsOf(c); return w.some(inList(WORDS)); });
       if (wordy.length === 1) return { button: wordy[0], region: level };
       if (wordy.length > 1) return null;
     }
@@ -534,10 +537,10 @@ class Wrote:
 def _enter(page, started):
     """The trusted Enter on the field the write script focused. False (nothing sent) when the write call has used up its time; the 4 s code margin
     of the Core does not change. A CDP error is the caller's: the key may have arrived."""
-    left = WRITE_TIMEOUT_S - (time.monotonic() - started)
-    if left <= 0:
+    if WRITE_TIMEOUT_S - (time.monotonic() - started) <= 0:
         return False
     for kind in ("keyDown", "keyUp"):
+        left = max(WRITE_TIMEOUT_S - (time.monotonic() - started), 0.1)  # each key gets what is left of the write budget
         key = {"type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13}
         if kind == "keyDown":
             key["text"] = "\r"

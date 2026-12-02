@@ -173,6 +173,10 @@ class PageScripts(unittest.TestCase):
         self.assertLess(write.index("if (!sameAction()) { moved = true; return; }"), write.index("setter.call(el"))
         self.assertLess(write.index("usable(st.button)"), write.index("st.button.click()"))
 
+    def test_an_excluded_word_removes_a_control_before_the_explicit_submit_rule(self):
+        find = bf.INSPECT_JS[bf.INSPECT_JS.index("function findButton"):]
+        self.assertLess(find.index("!wordsOf(c).some(inList(EXCLUDED))"), find.index('=== "submit"'))
+
     def test_the_button_words_are_english_only_and_whole_words(self):
         for word in ("login", "signin", "continue", "next", "verify", "confirm", "google", "register", "forgot", "show", "hide", "delete"):
             self.assertIn('"%s"' % word, bf.INSPECT_JS)
