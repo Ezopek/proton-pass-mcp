@@ -720,3 +720,7 @@ class CodeFieldRules(unittest.TestCase):
     def test_the_write_script_types_nothing_unless_the_box_count_is_the_code_length(self):
         self.assertIn("g.length === plan.values[kinds[i]].length", bf.WRITE_JS)
         self.assertLess(bf.WRITE_JS.index("if (!whole()) return { code: \"form\" };"), bf.WRITE_JS.index("setter.call(el"))
+
+    def test_a_single_one_time_code_field_that_belongs_to_a_row_of_boxes_selects_the_row(self):
+        self.assertIn("groups.filter(function (g) { return g.indexOf(coded[0]) >= 0; })", bf.INSPECT_JS)
+        self.assertIn("if (own.length === 1) pick(own); else otp = coded[0];", bf.INSPECT_JS)

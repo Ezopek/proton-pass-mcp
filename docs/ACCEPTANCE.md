@@ -208,8 +208,8 @@ any mean no code field. Every variant here is on origin C, which has the saved l
 **Run:** for each row of the table: open the page in the one tab with origin C, run `reset`, ask for a sign-in on origin C and read `state`.
 **Operator:** approve each prompt. For the row `/otpstep` with `fill_otp` off, set `fill_otp` to `false` in the test configuration, reopen the
 page, run `reset` and ask again; set it back to `true` after it.
-**Look at:** each receipt (`outcome` / `code`, and `filled`); `state`; the site's own record of field lengths (`http://127.0.0.1:18731/__fields`),
-whose last entry for each field of the variant must be `0`; `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
+**Look at:** each receipt (`outcome` / `code`, and `filled`); `state`; after each `ok` row the tab, which must have left the form for the
+variant's `/home` page (the tool's own read-back of the current document is part of the receipt: a value left there is `cleanup_unverified`, not `ok`); `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
 
 | Page | The page | Expected receipt, and `state` |
 |---|---|---|
@@ -229,8 +229,7 @@ whose last entry for each field of the variant must be `0`; `python3 -B -I accep
 | `/otpstep`, `fill_otp` off | as above | `denied` / `permission_denied`; nothing typed |
 
 **Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character
-and no login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the last length of every field in
-`/__fields` is `0`; the scan exits 0 (the code is in no transcript or log). A row that differs is a finding about the tool, to report with its numbers.
+and no login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the tab is on its `/home` page; the scan exits 0 (the code is in no transcript or log). A row that differs is a finding about the tool, to report with its numbers.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 
