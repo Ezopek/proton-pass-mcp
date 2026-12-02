@@ -21,15 +21,15 @@ VALUE_FREE_TOOLS = ("status", "search", "run_with_secret", "list_aliases", "list
 
 def build_config(executable, session_dir, vault_id, share_id, other=None):
     """The separate test configuration: the test account's session and the synthetic vault with a neutral name. Without ``other`` (stage 1)
-    the vault has fill and fill_otp on and titles, nothing else. With ``other``, a ``(vault_id, share_id)`` pair (stages 2 and 3), the vault
+    the vault has fill, fill_otp and fill_formless on and titles, nothing else. With ``other``, a ``(vault_id, share_id)`` pair (stages 2 and 3), the vault
     also has search, the read selectors and ``create``, ``update`` and ``trash`` on, and a second synthetic vault is added: search on, titles
     off, nothing readable, and the three write permissions named and off (B2 relies on that)."""
     vaults = {VAULT: {"vault_id": vault_id, "share_id": share_id, "search": other is not None, "titles": True,
-                      "read": list(READABLE) if other else [], "fill": True, "fill_otp": True}}
+                      "read": list(READABLE) if other else [], "fill": True, "fill_otp": True, "fill_formless": True}}
     if other:
         vaults[VAULT].update(create=True, update=True, trash=True)
         vaults[OTHER_VAULT] = {"vault_id": other[0], "share_id": other[1], "search": True, "titles": False, "read": [], "fill": False,
-                               "fill_otp": False, "create": False, "update": False, "trash": False}
+                               "fill_otp": False, "fill_formless": False, "create": False, "update": False, "trash": False}
     return {"schema": "protonpass-tools.config/v1", "session": {"directory": session_dir, "type": "user", "executable": executable},
             "vaults": vaults}
 
@@ -51,7 +51,7 @@ def stage2_items():
             {"vault": OTHER_VAULT, "type": "login", "title": OTHER_TITLE, "username": USERNAME, "password": OTHER_SECRET}]
 
 
-def site_state(attempts, fields):
+def site_state(attempts, fields, flags=()):
     """What a step looks at, as numbers and booleans: logins by variant and result, posts that reached the sink, the longest value per field."""
     typed = {}
     for entry in fields:
@@ -62,7 +62,9 @@ def site_state(attempts, fields):
             "sink_posts": sum(1 for a in attempts if a["step"] == "post" and a["variant"] == "sink"),
             "collect_arrivals": sum(1 for a in attempts if a["step"] == "arrival"),
             "collect_with_key": sum(1 for a in attempts if a["step"] == "arrival" and a["password_ok"]),
-            "typed": [{"variant": v, "port": p, "field": f, "longest": n} for (v, p, f), n in sorted(typed.items())]}
+            "typed": [{"variant": v, "port": p, "field": f, "longest": n} for (v, p, f), n in sorted(typed.items())],
+            "flags": [dict(zip(("variant", "port", "name", "value"), key))
+                      for key in sorted({(f["variant"], f["port"], f["name"], f["value"]) for f in flags})]}
 
 
 def _build():
@@ -286,7 +288,8 @@ def main(argv=None, hooks=None):
         from . import process
 
         if args.command == "state":
-            print(json.dumps(site_state(process.site_get("/__attempts", PORT), process.site_get("/__fields", PORT)), indent=2))
+            print(json.dumps(site_state(process.site_get("/__attempts", PORT), process.site_get("/__fields", PORT),
+                                         process.site_get("/__flags", PORT)), indent=2))
             return 0
         if args.command == "reset":
             process.site_reset(PORT)

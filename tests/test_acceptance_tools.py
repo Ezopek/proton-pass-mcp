@@ -141,6 +141,7 @@ class Configuration(unittest.TestCase):
         self.assertEqual(VAULT, "acceptance-vault")
         vault = config["vaults"][VAULT]
         self.assertEqual((vault["fill"], vault["fill_otp"], vault["titles"], vault["search"], vault["read"]), (True, True, True, False, []))
+        self.assertTrue(vault["fill_formless"])
 
     def test_the_stage_2_configuration_adds_search_the_read_selectors_and_a_second_vault_that_has_no_titles_and_reads_nothing(self):
         config = build_config("/opt/example/bin/proton-cli", "/opt/example/acceptance-session", "v1", "s1", other=("v2", "s2"))
@@ -166,7 +167,8 @@ class Configuration(unittest.TestCase):
                                                "example-share-id", other=("example-other-vault-id", "example-other-share-id")))
         snapshot = load_config(EXAMPLE)
         self.assertEqual(list(snapshot.vaults), [VAULT, OTHER_VAULT])
-        self.assertTrue(snapshot.vaults[VAULT].fill and snapshot.vaults[VAULT].fill_otp)
+        self.assertTrue(snapshot.vaults[VAULT].fill and snapshot.vaults[VAULT].fill_otp and snapshot.vaults[VAULT].fill_formless)
+        self.assertFalse(snapshot.vaults[OTHER_VAULT].fill_formless)
         self.assertEqual(set(snapshot.vaults[VAULT].read), {"login.password", "login.username", "note.body"})
         self.assertEqual((snapshot.vaults[OTHER_VAULT].read, snapshot.vaults[OTHER_VAULT].titles, snapshot.vaults[OTHER_VAULT].search),
                          ((), False, True))
@@ -210,9 +212,13 @@ class State(unittest.TestCase):
         self.assertEqual([(l["variant"], l["authenticated"]) for l in state["logins"]], [("plain", True), ("otp", False)])
         self.assertEqual(state["typed"], [{"variant": "plain", "port": PORT, "field": "password", "longest": 12}])
 
+    def test_the_flags_a_page_script_recorded_are_listed_once_each(self):
+        flag = {"variant": "nfenter", "port": PORT, "name": "enter_trusted", "value": True}
+        self.assertEqual(site_state([], [], [flag, flag])["flags"], [flag])
+
     def test_an_untouched_site_shows_nothing(self):
         self.assertEqual(site_state([], []), {"logins": [], "authenticated": 0, "sink_posts": 0, "collect_arrivals": 0, "collect_with_key": 0,
-                                              "typed": []})
+                                              "typed": [], "flags": []})
 
     def test_the_arrivals_at_the_collect_address_and_those_that_carried_the_key_are_counted(self):
         arrival = {"variant": "post", "step": "arrival", "port": OTHER_PORT, "username_ok": False, "code_ok": None, "authenticated": False}

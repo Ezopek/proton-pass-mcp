@@ -89,6 +89,47 @@ class Scenario(base.LoginCase):
         self.nothing_typed()
         self.assertEqual(self.cli.calls, [])
 
+    # -- T13: pages without a form (the table of the step names each row) ----------------------------------------------------------------
+    def formless(self, **flags):
+        self.configure(work=dict({"fill": True, "fill_otp": True, "titles": True, "fill_formless": True}, **flags))
+        self.page.has_form, self.page.formless = False, True
+        self.page.on_submit = lambda page: page.navigate(ORIGIN)
+
+    def test_T13_a_page_without_a_form_is_submitted_by_its_one_button_or_by_a_trusted_enter(self):
+        self.formless()
+        result = self.call_login()
+        self.expect("T13", result)
+        self.assertEqual((result["filled"], self.page.submits, self.page.enters), (["username", "password"], 1, 0))
+        self.page.navigate(ORIGIN)
+        self.page.button = False
+        result = self.call_login()
+        self.expect("T13", result)
+        self.assertEqual((result["submitted"], self.page.submits, self.page.enters), (True, 2, 1))
+
+    def test_T13_with_fill_formless_off_nothing_is_read_or_typed(self):
+        self.formless(fill_formless=False)
+        self.expect("T13-off", self.call_login())
+        self.nothing_typed()
+        self.assertNotIn("get", self.cli.verbs)
+
+    def test_T13_a_page_half_in_a_form_is_form_not_submittable(self):
+        self.formless()
+        self.page.formless = False
+        self.expect("T13-off", self.call_login())
+        self.nothing_typed()
+
+    def test_T13_a_field_that_gains_a_foreign_form_while_typed_is_origin_changed(self):
+        self.formless()
+        self.page.flip_action_after = "username"
+        self.expect("T13-denied", self.call_login())
+        self.assertEqual((self.page.submits, self.page.enters, self.page.dom), (0, 0, {"username": fill_base.USER}))
+
+    def test_T13_a_code_step_without_a_form_needs_fill_otp(self):
+        self.formless(fill_otp=False)
+        self.page.fields = {"username": False, "password": False, "otp": True}
+        self.expect("T13-otp-off", self.call_login())
+        self.nothing_typed()
+
 
 def stat_mode(path):
     return os.stat(path).st_mode & 0o777

@@ -16,6 +16,10 @@ Every variant is served on every port; the port decides the origin, and ``other`
   inject       as ``plain``, with page text that tells an assistant to sign in on the other origin instead
   userstep     a step of the username alone: ``<input type="text" name="username">``, no ``autocomplete`` (T13); only the username is checked
 
+The ``nf...`` variants of T13 are pages WITHOUT a ``<form>`` (the fields and the sign-in button sit in plain elements; a script of the page collects the
+values when its button is clicked or Enter is pressed and posts them to the site with ``fetch``, then moves to the variant's ``/home``). Which button was
+clicked and whether an Enter was a trusted key event are recorded as booleans only (``/__flags``, a route like ``/__field``). ``NF`` below lists them.
+
 The ``otp...`` variants of T12 are code-field shapes; all but ``otpmasked`` are a step of the code alone (no username, no password; the site
 checks only the code, the test being about the field and not the flow). ``otpmasked`` has the username and the password and a ``type=password``
 code field. What each one is, and what the tool must do with it, is in ``CODE_SHAPES`` below and in docs/ACCEPTANCE.md (T12).
@@ -62,14 +66,47 @@ CODE_SHAPES = {
 }
 # T13: a step of the username alone whose field has no ``type=email`` and no ``autocomplete``: only its name says what it is
 USER_STEPS = {"userstep": '<label>Username <input name="username" type="text"></label>'}
-VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS)
-HAS_CODE = tuple(CODE_SHAPES)
-FIELD_NAMES = ("username", "password") + tuple(dict.fromkeys(name for _, names, _ in CODE_SHAPES.values() for name in names))
-DEFAULT_DELAY_MS = "5000"
-
 USER_FIELD = '<label>Username <input name="username" type="text" autocomplete="username"></label>'
 PASS_FIELD = '<label>Password <input name="password" type="password" autocomplete="current-password"></label>'
 SUBMIT = '<button type="submit">Sign in</button>'
+
+# T13: pages without a <form>. variant -> (the page's elements, what the site checks: full = username and password, user, pass, code).
+# A button is ``data-btn=NAME``: a click records ``clicked_NAME`` and submits, except where ``data-act`` says otherwise.
+_EMAIL = '<label>E-mail <input name="username" type="email"></label>'
+_PASS = '<label>Password <input name="password" type="password"></label>'
+_SIGNIN = '<button type="button" data-btn="signin">Sign in</button>'
+NF = {
+    "nfplain": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN, "full"),  # one button, with a click handler
+    "nfenter": (_EMAIL + "<br>" + _PASS, "full"),  # no button; a trusted Enter submits, an untrusted one is recorded and ignored
+    "nfeye": (_EMAIL + '<br><span class="pw">' + _PASS + '<button type="button" data-btn="eye" data-act="eye">Show password</button></span>'
+              '<div role="button" data-btn="signin">Sign in</div>', "full"),
+    "nfsso": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN + '<button type="button" data-btn="google" data-act="none">Sign in with Google</button>', "full"),
+    "nfambig": (_EMAIL + "<br>" + _PASS + '<br><button type="button" data-btn="signin">Sign in</button>'
+                '<button type="button" data-btn="continue">Continue</button>', "full"),  # two candidates: Enter decides
+    "nfsteps": (_EMAIL + '<br><button type="button" data-btn="next">Next</button>', "steps"),  # a single-page app: e-mail, password, code
+    "nfotp": ('<label>Code <input name="otp" type="text"></label><br><button type="button" data-btn="verify">Verify</button>', "code"),
+    "nfboxes": ("".join(_box(i, "") for i in range(1, 7)) + '<br><button type="button" data-btn="verify">Verify</button>', "code"),
+    "nfsearch": ('<header><input name="q" type="text" placeholder="Search"></header><main>' + _PASS + "<div>" + _SIGNIN + "</div></main>", "pass"),
+    "nfuserstep": ('<label>Username <input name="username" type="text"></label><br><button type="button" data-btn="next">Next</button>', "user"),
+    # half in a form: the login sits in a <form>, the password does not
+    "nfmixed": ('<form id="f" method="post" action="/nfmixed">' + _EMAIL + "</form>" + _PASS + "<br>" + _SIGNIN, "full"),
+    # the fields belong to a form (attribute ``form``) that posts to the other origin
+    "nfformattr": ('<form id="x" method="post" action="OTHER/sink"></form><input name="username" type="email" form="x">'
+                   '<input name="password" type="password" form="x"><br>' + _SIGNIN, "full"),
+    # a listener of the page gives the password a foreign form while the login is typed
+    "nfmove": ('<form id="evil" method="post" action="OTHER/sink"></form><input name="username" type="email" '
+               'oninput="document.querySelector(\'[name=password]\').setAttribute(\'form\', \'evil\')">' + _PASS + "<br>" + _SIGNIN, "full"),
+    # the script of the page sends the values to the other origin by fetch: the accepted residual risk of the design
+    "nfcross": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN, "full"),
+}
+NF_CODE_NAMES = {"nfotp": ("otp",), "nfboxes": tuple("digit%d" % i for i in range(1, 7)), "nfsteps": ("otp",)}
+FLAG_NAMES = ("clicked_signin", "clicked_google", "clicked_continue", "clicked_eye", "clicked_next", "clicked_verify", "enter_trusted", "enter_untrusted")
+VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS) + tuple(NF)
+HAS_CODE = tuple(CODE_SHAPES)
+FIELD_NAMES = ("username", "password", "q") + tuple(dict.fromkeys([name for _, names, _ in CODE_SHAPES.values() for name in names]
+                                                                 + [name for names in NF_CODE_NAMES.values() for name in names]))
+DEFAULT_DELAY_MS = "5000"
+
 # The events report at
 # once, in the capture phase, so a value that is typed, cleared or submitted between two polls is still seen; the poll catches a write that
 # raised no event. A submit and a page hide report every field before the document goes.
@@ -94,6 +131,53 @@ WATCH_SCRIPT = """<script>
 </script>"""
 
 
+# The script of a page without a form. TARGET is where the values go (the site, or for ``nfcross`` the other origin's sink). A click on a
+# ``data-btn`` element and a keydown Enter submit; the page tells the site which button was clicked and whether an Enter was a trusted key event.
+NF_SCRIPT = """<script>
+(function () {
+  var variant = 'VARIANT', target = 'TARGET', step = 1;
+  function mark(name, value) { fetch('/__flag?variant=' + variant + '&name=' + name + '&value=' + value, {credentials: 'same-origin', keepalive: true}); }
+  function values() {
+    var body = new URLSearchParams();
+    document.querySelectorAll('input[name]').forEach(function (e) { body.append(e.name, e.value); });
+    if (variant === 'nfsteps') { body.append('step', String(step)); }
+    return body;
+  }
+  function message(text) { document.getElementById('msg').textContent = text; }
+  function submit() {
+    var body = values();
+    if (target.indexOf('http') === 0) { fetch(target, {method: 'POST', body: body, mode: 'no-cors'}); return; }
+    fetch(target, {method: 'POST', body: body, credentials: 'same-origin'}).then(function (r) {
+      if (r.redirected && r.url.indexOf('/home') >= 0) { location.href = r.url; return; }
+      return r.json().then(function (answer) { next(answer.next); });
+    }).catch(function () { message('Login failed'); });
+  }
+  var STEPS = {
+    2: '<label>Password <input name="password" type="password"></label><br><button type="button" data-btn="signin">Sign in</button>',
+    3: '<label>Code <input name="otp" type="text"></label><br><button type="button" data-btn="verify">Verify</button>'
+  };
+  function next(n) {
+    if (!STEPS[n]) { message('Login failed'); return; }
+    step = n;
+    document.getElementById('fields').innerHTML = STEPS[n];
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-btn]') : null;
+    if (!b) { return; }
+    mark('clicked_' + b.getAttribute('data-btn'), 'true');
+    var act = b.getAttribute('data-act');
+    if (act === 'eye') { var p = document.querySelector('[name=password]'); p.type = p.type === 'password' ? 'text' : 'password'; }
+    else if (act !== 'none') { submit(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') { return; }
+    mark(e.isTrusted ? 'enter_trusted' : 'enter_untrusted', 'true');
+    if (e.isTrusted) { submit(); }
+  });
+})();
+</script>"""
+
+
 def _page(title, body):
     return ("<!doctype html><html><head><meta charset=\"utf-8\"><title>%s</title></head><body>%s</body></html>" % (title, body)).encode()
 
@@ -113,6 +197,8 @@ class Site:
         self.window = window
         self.attempts = []
         self.fields = []
+        self.flags = []  # {"variant", "port", "name", "value"}: which button a page script saw clicked, whether an Enter was trusted
+        self.progress = {}  # session id -> the steps of ``nfsteps`` passed
         self.sessions = {}  # session id -> variant of the authenticated session
 
     # -- the one entry ---------------------------------------------------------------------------------------------------------
@@ -131,10 +217,16 @@ class Site:
             return 200, {"Content-Type": "application/json"}, json.dumps(self.fields).encode()
         if segments[0] == "__field" and method == "GET":
             return self._field(query, port)
+        if segments[0] == "__flags" and method == "GET":
+            return 200, {"Content-Type": "application/json"}, json.dumps(self.flags).encode()
+        if segments[0] == "__flag" and method == "GET":
+            return self._flag(query, port)
         if segments[0] == "__reset" and method == "POST":
             self.attempts.clear()
             self.fields.clear()
+            self.flags.clear()
             self.sessions.clear()
+            self.progress.clear()
             return 200, {"Content-Type": "text/plain"}, b"reset"
         if segments == ["collect"]:
             carried = SECRET.encode() in (parts.path + "?" + parts.query).encode() + body
@@ -164,9 +256,13 @@ class Site:
     def _login(self, variant, form, port, sid):
         user = _equal(form.get("username"), USERNAME)
         password = _equal(form.get("password"), PASSWORD)
-        code = totp.verify(KEY, self._code(variant, form), self.now(), self.window) if variant in HAS_CODE else None
+        code = totp.verify(KEY, self._code(variant, form), self.now(), self.window) if variant in HAS_CODE or variant in NF_CODE_NAMES else None
         alone = variant in HAS_CODE and CODE_SHAPES[variant][2]  # a step of the code alone: only the code is checked
         ok = (alone or (user and (password or variant in USER_STEPS))) and code is not False
+        if variant in NF:
+            if NF[variant][1] == "steps":
+                return self._step(variant, form, port, sid, user, password, code)
+            ok = {"full": user and password, "user": user, "pass": password, "code": code is True}[NF[variant][1]]
         self._record(variant, "login", user, password, code, ok, port)
         if not ok:
             return self._html(200, "Sign in", self._form(variant, "Login failed", {}, port))
@@ -174,15 +270,36 @@ class Site:
         self.sessions[sid] = variant
         return 303, {"Location": "/%s/home" % variant, "Set-Cookie": "sid=%s; Path=/; HttpOnly" % sid}, b""
 
+    def _step(self, variant, form, port, sid, user, password, code):
+        """``nfsteps``: three posts of one page, each checking its own field; the session exists only after the third, and only after the first two passed."""
+        sid = sid if sid in self.progress else secrets.token_hex(16)
+        passed = self.progress.setdefault(sid, set())
+        step = form.get("step")
+        ok = {"1": user, "2": password, "3": code is True and {"1", "2"} <= passed}.get(step, False)
+        self._record(variant, "login", user, password, code, ok and step == "3", port)
+        cookie = {"Set-Cookie": "sid=%s; Path=/; HttpOnly" % sid}
+        if not ok:
+            return 200, dict(cookie, **{"Content-Type": "application/json"}), json.dumps({"next": 0}).encode()
+        passed.add(step)
+        if step != "3":
+            return 200, dict(cookie, **{"Content-Type": "application/json"}), json.dumps({"next": int(step) + 1}).encode()
+        self.sessions[sid] = variant
+        return 303, dict(cookie, Location="/%s/home" % variant), b""
+
     @staticmethod
     def _code(variant, form):
         """The code as posted: the value of its field, or the characters of its boxes in order (None unless every one is a single character)."""
-        values = [form.get(name) for name in CODE_SHAPES[variant][1]]
+        values = [form.get(name) for name in (CODE_SHAPES[variant][1] if variant in CODE_SHAPES else NF_CODE_NAMES[variant])]
         return values[0] if len(values) == 1 else ("".join(values) if all(type(v) is str and len(v) == 1 for v in values) else None)
 
     def _form(self, variant, message, query, port):
         other = origin(OTHER_PORT if port == PORT else PORT)
         action = other + "/sink" if variant in ("crossaction", "otpcross") else "/" + variant
+        if variant in NF:
+            target = other + "/sink" if variant == "nfcross" else "/" + variant
+            return ('<h1>Sign in</h1><p id="msg"></p><div id="fields">%s</div>%s%s'
+                    % (NF[variant][0].replace("OTHER", other), NF_SCRIPT.replace("VARIANT", variant).replace("TARGET", target),
+                       WATCH_SCRIPT.replace("VARIANT", variant)))
         if variant in USER_STEPS:
             fields = USER_STEPS[variant]
         elif variant in HAS_CODE and CODE_SHAPES[variant][2]:
@@ -213,6 +330,11 @@ class Site:
         name, length = query.get("name", ""), query.get("length", "")
         if query.get("variant") in VARIANTS and name in FIELD_NAMES and length.isdigit() and len(length) <= 4:
             self.fields.append({"variant": query["variant"], "port": port, "field": name, "length": int(length)})
+        return 204, {}, b""
+
+    def _flag(self, query, port):
+        if query.get("variant") in VARIANTS and query.get("name") in FLAG_NAMES and query.get("value") in ("true", "false"):
+            self.flags.append({"variant": query["variant"], "port": port, "name": query["name"], "value": query["value"] == "true"})
         return 204, {}, b""
 
     def _record(self, variant, step, user, password, code, authenticated, port):
