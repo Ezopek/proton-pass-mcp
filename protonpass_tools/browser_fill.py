@@ -63,8 +63,45 @@ UNCERTAIN = ("uncertain_write", "commit_unknown", "contact_operator")
 CLEANUP_UNVERIFIED = ("uncertain_write", "cleanup_unverified", "contact_operator")  # after the first write only: the fields' state is unknown
 OK = ("ok", "none", "none")
 
+# The code-field rules, ONE text: it is pasted into INSPECT_JS (which chooses the field to fill) and into the ``secretish`` check of CLEAR_JS
+# (which must see everything the inspection could have filled). The functions read one input element and nothing else.
+CODE_RULES_JS = r"""
+  function acOf(el) { return (el.getAttribute("autocomplete") || "").toLowerCase(); }
+  function hasCodeHint(el) { return acOf(el).indexOf("one-time-code") >= 0; }
+  function numericHint(el) { return el.inputMode === "numeric" || el.type === "tel" || el.type === "number" || /\d|0-9/.test(el.pattern || ""); }
+  function textLike(el) { return el.type === "text" || el.type === "tel" || el.type === "number"; }
+  // a name or id is cut into tokens at anything but a letter or digit and at a change of case (otpCode -> otp, code); letter/digit is no boundary (2fa)
+  function nameTokens(text) {
+    return text.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  }
+  // "strong": a name that says one-time code; "weak": code, passcode, token, pin; "": neither, or an excluded kind of code (backup, sms, ...)
+  function nameClass(el) {
+    var strong = false, weak = false, attrs = [el.getAttribute("name"), el.getAttribute("id")];
+    for (var i = 0; i < attrs.length; i++) {
+      var tokens = nameTokens(attrs[i] || ""), joined = tokens.join("");
+      var has = function (list) { return list.some(function (w) { return tokens.indexOf(w) >= 0; }); };
+      var inside = function (list) { return list.some(function (w) { return joined.indexOf(w) >= 0; }); };
+      if (inside(["backup", "recovery", "sms", "email", "mail", "phone", "tel", "postal", "zip", "promo", "coupon", "captcha"])) return "";
+      if (has(["otp", "totp", "2fa", "tfa", "mfa", "twofa"]) ||
+          inside(["onetimecode", "twofactor", "twofa", "authcode", "verificationcode", "otpcode", "otpattempt"])) strong = true;
+      else if (has(["code", "passcode", "token", "pin"])) weak = true;
+    }
+    return strong ? "strong" : weak ? "weak" : "";
+  }
+  function lengthOk(el) { return el.maxLength === -1 || (el.maxLength >= 4 && el.maxLength <= 10); }
+  // a masked field that names itself a one-time code is the code and never the account password
+  function maskedCode(el) { return el.type === "password" && !hasCodeHint(el) && nameClass(el) === "strong"; }
+  // what one field must look like for each rule: a short numeric field, a code name (strong, or weak: no numeric hint needed), a single-digit box
+  function shortCode(el) { return textLike(el) && el.maxLength >= 4 && el.maxLength <= 10 && numericHint(el); }
+  function namedCode(el) { return lengthOk(el) && (maskedCode(el) || (textLike(el) && nameClass(el) !== "")); }
+  function boxMember(el) {
+    var coded = hasCodeHint(el);
+    return (textLike(el) || (coded && el.type === "password")) && (el.maxLength === 1 || el.maxLength === -1) && (coded || numericHint(el));
+  }
+"""
+
 # -- page scripts: static text, run as function declarations in the isolated world (arguments travel as CDP argument values) -----------
-INSPECT_JS = r"""function (nonce) {
+INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   var st = { nonce: nonce, els: {} };
   globalThis.__ppFill = st;
   function visible(el) {
@@ -83,10 +120,10 @@ INSPECT_JS = r"""function (nonce) {
     }
   })(document);
   var vis = inputs.filter(visible);
-  function ac(el) { return (el.getAttribute("autocomplete") || "").toLowerCase(); }
-  var coded = vis.filter(function (el) { return ac(el).indexOf("one-time-code") >= 0; });
-  // an input that declares itself a one-time code is never the password, even when it is masked
-  var passwords = vis.filter(function (el) { return el.type === "password" && coded.indexOf(el) < 0; });
+  function ac(el) { return acOf(el); }
+  var coded = vis.filter(hasCodeHint);
+  // an input that declares itself a one-time code, or a masked one whose name does, is never the password
+  var passwords = vis.filter(function (el) { return el.type === "password" && coded.indexOf(el) < 0 && !maskedCode(el); });
   var pass = passwords.length === 1 ? passwords[0] : null;
   var texts = vis.filter(function (el) { return el !== pass && coded.indexOf(el) < 0 && (el.type === "text" || el.type === "email"); });
   // the username is chosen first, so a short numeric account-number field is a username and not a code
@@ -101,20 +138,42 @@ INSPECT_JS = r"""function (nonce) {
     var named2 = texts.filter(function (el) { return el.type === "email" || /(^|\s)(username|email)(\s|$)/.test(ac(el)); });
     if (named2.length === 1) user = named2[0];
   }
-  var otp = null;
+  function later(el) { return el !== pass && el !== user && (!pass || (pass.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)); }
+  // groups of single-digit boxes: 6 or 8 visible boxes in a row, in one form, with no other input between them
+  var runs = [], run = [];
+  function flush() { if (run.length) runs.push(run); run = []; }
+  inputs.forEach(function (el) {
+    if (el.type === "hidden") return;
+    var ok = visible(el) && later(el) && boxMember(el);
+    if (ok && run.length && run[0].form !== el.form) flush();
+    if (ok) run.push(el); else flush();
+  });
+  flush();
+  var groups = runs.filter(function (r) { return r.length === 6 || r.length === 8; });
+  // the rules in order; the first one that finds a candidate decides, and two or more candidates in it mean no code at all
+  var otp = null, boxes = null;
+  function pick(list) { if (list.length === 1) { boxes = list[0]; otp = boxes[0]; } }
   if (coded.length === 1) {
     otp = coded[0];
-  } else if (!coded.length) {
-    var shorts = vis.filter(function (el) {
-      return el !== pass && el !== user && (!pass || (pass.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) &&
-        (el.type === "text" || el.type === "tel" || el.type === "number") && el.maxLength >= 4 && el.maxLength <= 10 &&
-        (el.inputMode === "numeric" || el.type === "tel" || el.type === "number" || /\d|0-9/.test(el.pattern || ""));
-    });
-    if (shorts.length === 1) otp = shorts[0];
+  } else if (coded.length > 1) {
+    pick(groups.filter(function (g) { return g.length === coded.length && g.every(function (el) { return coded.indexOf(el) >= 0; }); }));
+  } else {
+    var shorts = vis.filter(function (el) { return later(el) && shortCode(el); });
+    if (shorts.length === 1) {
+      otp = shorts[0];
+    } else if (!shorts.length) {
+      if (groups.length) {
+        pick(groups);
+      } else {
+        var byName = vis.filter(function (el) { return later(el) && namedCode(el); });
+        if (byName.length === 1) otp = byName[0];
+      }
+    }
   }
   st.els = { username: user, password: pass, otp: otp };
+  st.boxes = boxes;
   // submittable: every field found is in one <form> that can requestSubmit (an identifier-only step is its single field)
-  var found = [user, pass, otp].filter(Boolean);
+  var found = [user, pass].concat(boxes || [otp]).filter(Boolean);
   var form = found.length ? found[0].form : null;
   var one = !!form && typeof form.requestSubmit === "function" && found.every(function (el) { return el.form === form; });
   // the form's target must have the page's origin: the prototype getter (not form.action, which a field named "action" shadows) gives the resolved URL
@@ -124,37 +183,45 @@ INSPECT_JS = r"""function (nonce) {
     catch (e) { same = false; }
   }
   return { origin: location.origin, fields: { username: !!user, password: !!pass, otp: !!otp }, form: one, action: same };
-}"""
+}""".replace("/*CODE_RULES*/", CODE_RULES_JS)
 
 WRITE_JS = r"""function (plan) {
   var st = globalThis.__ppFill;
   if (!st || st.nonce !== plan.nonce) return { code: "nonce" };
   if (location.origin !== plan.origin) return { code: "origin" };
   var kinds = ["username", "password", "otp"].filter(function (kind) { return typeof plan.values[kind] === "string"; });
-  var els = kinds.map(function (kind) { return st.els[kind]; });
-  var form = els.length && els[0] ? els[0].form : null;
+  // a code field is one element, or the boxes the inspection found (one character each)
+  var groups = kinds.map(function (kind) { return kind === "otp" && st.boxes ? st.boxes : [st.els[kind]]; });
+  var form = groups.length && groups[0][0] ? groups[0][0].form : null;
   // the page may have changed since the inspection (also inside the loop below, by an input listener): all fields, one form that posts to this origin, or nothing
   function sameAction() {
     try { return new URL(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form)).origin === location.origin; }
     catch (e) { return false; }
   }
+  // boxes: exactly one per character of the code, else nothing is typed
   function whole() {
     return !!form && typeof form.requestSubmit === "function" && sameAction() &&
-      els.every(function (el) { return el && el.isConnected && el.form === form; });
+      groups.every(function (g, i) {
+        return (g.length === 1 || g.length === plan.values[kinds[i]].length) &&
+          g.every(function (el) { return el && el.isConnected && el.form === form; });
+      });
   }
   if (!whole()) return { code: "form" };
   var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   var filled = [], moved = false;
   kinds.forEach(function (kind, i) {
-    var el = els[i];
-    if (moved || !el.isConnected) return;
-    el.focus();
-    // a listener of the page (on the focus, or on the field typed before) may have pointed the form at another origin: type nothing more
-    if (!sameAction()) { moved = true; return; }
-    setter.call(el, plan.values[kind]);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-    filled.push(kind);
+    var typed = 0, parts = groups[i].length > 1 ? plan.values[kind].split("") : [plan.values[kind]];
+    groups[i].forEach(function (el, j) {
+      if (moved || !el.isConnected) return;
+      el.focus();
+      // a listener of the page (on the focus, or on the field typed before) may have pointed the form at another origin: type nothing more
+      if (!sameAction()) { moved = true; return; }
+      setter.call(el, parts[j]);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      typed++;
+    });
+    if (typed === groups[i].length) filled.push(kind);
   });
   if (moved || !sameAction()) return { code: "action", filled: filled };  // typed, but the form no longer posts to this origin: not submitted, not success
   var submitted = false;
@@ -166,20 +233,20 @@ WRITE_JS = r"""function (plan) {
 }"""
 
 # The final check. It holds no value and needs no state: it finds the password and code fields of the current top-level document itself
-# (type=password or a password / one-time-code autocomplete hint, a short numeric field not declared a username like the one the inspection takes for a code, open shadow roots
-# included, visible or not), and in the same document also the two elements the inspection kept. Each non-empty one is cleared with the
+# (type=password or a password / one-time-code autocomplete hint, or any field the shared code rules (CODE_RULES_JS) accept: a short numeric field, a field
+# with a code name, a single-digit box; not one declared a username; open shadow roots included, visible or not), and in the same document also the
+# elements the inspection kept (every box of a group). Each non-empty one is cleared with the
 # native setter, `input`/`change` and removal of the `value` attribute. The read-back then scans the document AGAIN (a listener may have
 # replaced a field while it was cleared) and looks at every field of both scans. `ready` is false while the document is still being
 # parsed: a field may still arrive, so nothing is verified yet.
-CLEAR_JS = r"""function (plan) {
+CLEAR_JS = r"""function (plan) {/*CODE_RULES*/
   var st = globalThis.__ppFill;
-  var tracked = st && st.nonce === plan.nonce ? [st.els.password, st.els.otp] : [];
+  var tracked = st && st.nonce === plan.nonce ? [st.els.password, st.els.otp].concat(st.boxes || []) : [];
   function secretish(el) {
-    var ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+    var ac = acOf(el);
     if (el.type === "password" || /(^|\s)(current-password|new-password|one-time-code)(\s|$)/.test(ac)) return true;  // also a "show password" text field
     if (/(^|\s)(username|email)(\s|$)/.test(ac)) return false;  // the inspection takes these for the identifier, which is kept
-    return (el.type === "text" || el.type === "tel" || el.type === "number") && el.maxLength >= 4 && el.maxLength <= 10 &&
-      (el.inputMode === "numeric" || el.type === "tel" || el.type === "number" || /\d|0-9/.test(el.pattern || ""));
+    return shortCode(el) || namedCode(el) || boxMember(el);  // the same rules the inspection chooses by
   }
   function scan(into) {
     tracked.forEach(function (el) { if (el && into.indexOf(el) < 0) into.push(el); });
@@ -204,7 +271,7 @@ CLEAR_JS = r"""function (plan) {
     cleared++;
   });
   return { code: "ok", cleared: cleared, left: scan(seen).filter(dirty).length, ready: document.readyState !== "loading" };
-}"""
+}""".replace("/*CODE_RULES*/", CODE_RULES_JS)
 
 
 def _now():

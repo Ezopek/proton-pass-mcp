@@ -687,3 +687,36 @@ class Handler(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CodeFieldRules(unittest.TestCase):
+    """The page scripts are text here (no browser runs); what is pinned is that one rule text serves the inspection and the clean-up."""
+
+    def test_one_predicate_text_is_pasted_into_the_inspection_and_the_clean_up(self):
+        self.assertNotIn("/*CODE_RULES*/", bf.INSPECT_JS + bf.CLEAR_JS)
+        for script in (bf.INSPECT_JS, bf.CLEAR_JS):
+            self.assertIn(bf.CODE_RULES_JS, script)
+            self.assertEqual(script.count("function nameClass("), 1)
+        self.assertNotIn(bf.CODE_RULES_JS, bf.WRITE_JS)
+
+    def test_the_clean_up_chooses_by_the_same_functions_as_the_inspection_and_tracks_every_box(self):
+        secretish = bf.CLEAR_JS[bf.CLEAR_JS.index("function secretish"):bf.CLEAR_JS.index("function scan")]
+        for call in ("shortCode(el)", "namedCode(el)", "boxMember(el)"):
+            self.assertIn(call, secretish)
+            self.assertIn(call, bf.INSPECT_JS.replace(bf.CODE_RULES_JS, ""))
+        self.assertIn("concat(st.boxes || [])", bf.CLEAR_JS)
+
+    def test_the_rule_text_has_the_words_the_design_names_and_the_exclusions(self):
+        for word in ("totp", "2fa", "mfa", "onetimecode", "twofactor", "verificationcode", "otpattempt", "passcode", "token", "pin", "backup", "recovery",
+                     "sms", "email", "captcha", "coupon"):
+            self.assertIn('"%s"' % word, bf.CODE_RULES_JS, word)
+        self.assertIn("el.maxLength === -1", bf.CODE_RULES_JS)  # an absent maxlength is accepted, a long one is not
+        self.assertIn("el.maxLength <= 10", bf.CODE_RULES_JS)
+
+    def test_a_masked_field_with_a_strong_code_name_is_not_the_password_but_a_weak_name_keeps_it_one(self):
+        self.assertIn('el.type === "password" && !hasCodeHint(el) && nameClass(el) === "strong"', bf.CODE_RULES_JS)
+        self.assertIn("!maskedCode(el)", bf.INSPECT_JS)
+
+    def test_the_write_script_types_nothing_unless_the_box_count_is_the_code_length(self):
+        self.assertIn("g.length === plan.values[kinds[i]].length", bf.WRITE_JS)
+        self.assertLess(bf.WRITE_JS.index("if (!whole()) return { code: \"form\" };"), bf.WRITE_JS.index("setter.call(el"))
