@@ -80,7 +80,7 @@ NF = {
     "nfenter": (_EMAIL + "<br>" + _PASS, "full"),  # no button; a trusted Enter submits, an untrusted one is recorded and ignored
     "nfeye": (_EMAIL + '<br><span class="pw">' + _PASS + '<button type="button" data-btn="eye" data-act="eye">Show password</button></span>'
               '<div role="button" data-btn="signin">Sign in</div>', "full"),
-    "nfsso": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN + '<button type="button" data-btn="google" data-act="none">Sign in with Google</button>', "full"),
+    "nfsso": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN + '<button type="submit" data-btn="google" data-act="none">Sign in with Google</button>', "full"),
     "nfambig": (_EMAIL + "<br>" + _PASS + '<br><button type="button" data-btn="signin">Sign in</button>'
                 '<button type="button" data-btn="continue">Continue</button>', "full"),  # two candidates: Enter decides
     "nfsteps": (_EMAIL + '<br><button type="button" data-btn="next">Next</button>', "steps"),  # a single-page app: e-mail, password, code

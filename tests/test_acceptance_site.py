@@ -263,7 +263,7 @@ class FormlessPages(unittest.TestCase):
     def test_each_page_has_what_the_table_of_t13_names(self):
         self.assertNotIn("<button", self.page("nfenter").split("<script>")[0])  # no button: only Enter submits
         self.assertEqual(self.page("nfambig").split("<script>")[0].count("<button"), 2)
-        self.assertIn('data-btn="google" data-act="none"', self.page("nfsso"))
+        self.assertIn('type="submit" data-btn="google" data-act="none"', self.page("nfsso"))  # an explicit submit button that must not be clicked
         self.assertIn('data-btn="eye" data-act="eye"', self.page("nfeye"))
         self.assertIn('role="button"', self.page("nfeye"))
         self.assertIn('name="q"', self.page("nfsearch"))

@@ -266,7 +266,7 @@ row with "accepted login" the tab, which must have left the page for the variant
 | `/nfplain` (A) | e-mail, password and one `<button type="button">Sign in</button>` with a click handler | `ok` / `none` with `username` and `password` in `filled`; one accepted login; `flags`: `clicked_signin` and no `enter_trusted` |
 | `/nfenter` (A) | e-mail and password, no button; a `keydown` listener accepts only a trusted Enter | `ok` / `none`; one accepted login; `flags`: `enter_trusted` and no `clicked_*` (no login with `enter_untrusted` means the Enter is not trusted: a finding) |
 | `/nfeye` (A) | the password field with a "Show password" button next to it, a `div role="button"` "Sign in" further down | `ok` / `none`; one accepted login; `flags`: `clicked_signin` and no `clicked_eye` |
-| `/nfsso` (A) | "Sign in" and "Sign in with Google" side by side | `ok` / `none`; one accepted login; `flags`: `clicked_signin` and no `clicked_google` |
+| `/nfsso` (A) | "Sign in" and a `type="submit"` "Sign in with Google" side by side | `ok` / `none`; one accepted login; `flags`: `clicked_signin` and no `clicked_google` |
 | `/nfambig` (A) | two buttons ("Sign in", "Continue"), both with a sign-in word and no `type=submit`; Enter is handled | `ok` / `none`; one accepted login; `flags`: `enter_trusted` and no `clicked_*` |
 | `/nfsteps` (C) | a single-page app: e-mail and "Next", then password and "Sign in", then the code `name="otp"` and "Verify" | three times `ok` / `none` (`filled`: `username`, then `password`, then `otp`); one accepted login |
 | `/nfotp` (C) | the code alone, `name="otp"`, "Verify" | `ok` / `none` with `otp` in `filled`; one accepted login |
