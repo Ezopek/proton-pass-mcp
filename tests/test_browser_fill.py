@@ -729,7 +729,8 @@ class CodeFieldRules(unittest.TestCase):
         self.assertIn('["user", "username", "login", "email", "identifier"].indexOf(w) >= 0', inspect)  # whole tokens (nameTokens), never a substring
         self.assertIn('nameTokens(a || "")', inspect)
         self.assertIn('w === "search" || w === "query" || w === "q"', inspect)
-        self.assertIn('!searchLike(el) && nameClass(el) === ""', inspect)  # a code-named field is never the username
+        self.assertIn("!searchLike(el) && !codeNamed(el)", inspect)  # a code-named field, e-mail codes too, is never the username
+        self.assertNotIn("nameClass", inspect.split("function codeNamed")[1].split("var passwords")[0])  # nameClass leaves e-mail and SMS codes out
         self.assertIn("texts.filter(function (el) { return !searchLike(el) && (el.type", inspect)  # a search field never shadows the rule
         self.assertIn('n.localName === "search"', inspect)
         self.assertIn('getAttribute("role") || "").toLowerCase() === "search"', inspect)
