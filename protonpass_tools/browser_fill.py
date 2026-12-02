@@ -17,14 +17,19 @@ One call, in this order (the design is the browser-login-fill proposal, settled 
    the one-time nonce and the element references kept there are not forgeable by the page; the DOM is shared. The inspection reads
    ``location.origin`` of the top document, finds the username, password and code fields (visible, enabled, top document and open shadow
    roots only; iframes are not looked into) and returns the origin, which fields exist, whether they all sit in one ``<form>`` that has
-   ``requestSubmit`` and whether that form's ``action`` has the page's origin, nothing else. Another origin than the requested one, or an
-   ``action`` on another origin: ``origin_changed``, nothing written, no secret asked for. No such form: ``form_not_submittable``.
+   ``requestSubmit`` and whether that form's ``action`` has the page's origin, or whether none of them has a form owner (``formless``;
+   then it also keeps the one sign-in button of the area around the last field, if there is one), nothing else. Another origin than the
+   requested one, or an ``action`` on another origin: ``origin_changed``, nothing written, no secret asked for. Fields partly in a form:
+   ``form_not_submittable``. Fields in no form go on only as ``formless``: the Core refuses (``form_not_submittable``, before any secret is
+   read) unless the vault has ``fill_formless``.
 5. ``core.call("fill", ...)`` with that origin: it selects the login (exact origin), checks the snapshot and returns the secrets to this
    process only (``Core._fill``). It refuses (a code field without ``fill_otp``, a field the item has no value for) before anything is typed,
    so a form is never filled in part.
 6. One ``Runtime.callFunctionOn`` in the same isolated world context writes the values and submits the form. The script itself checks nonce,
    ``location.origin``, the form and its ``action`` first and answers ``origin_changed`` before it writes anything, and stops typing (``origin_changed``, never ``ok``) when a listener of the page moves the
-   ``action`` to another origin while the fields are typed. A navigation destroys
+   ``action`` to another origin while the fields are typed. Without a form it checks instead that no field has a form owner (the prototype
+   getter), before each field and before the click, then clicks the one button, or focuses the last field and answers ``enter``: the Python side
+   then sends a trusted Enter over CDP (``Input.dispatchKeyEvent``) if the write call has time left (``WRITE_TIMEOUT_S``), else nothing. A navigation destroys
    the context, so the CDP call fails; so does a lost answer after the write, and the two cannot be told apart: a CDP error is
    ``commit_unknown``.
 7. From that call on, whatever happens (a reply, a refusal, a timeout, a CDP error, a dropped connection), the final check runs: it waits for

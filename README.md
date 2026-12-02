@@ -20,7 +20,7 @@ Stdio MCP server for Proton Pass over proton-cli: search, use secrets in process
 network). It offers twenty-one tools. Only `read_login` and `read_note` return a secret value; the seven management tools and the eight alias tools (below) change the vault and return receipts only (the three alias listings return addresses, which are personal data and not secrets).
 
 - `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
-- `login(origin, item_id?, item_title?)`: fills and submits the login form of an already open browser tab with the saved credential. The model gets only
+- `login(origin, item_id?, item_title?)`: fills and submits the sign-in page (a login form, or, with `fill_formless`, fields that sit in no form) of an already open browser tab with the saved credential. The model gets only
   a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
   `origin_changed`, `title_mismatch`, `title_not_unique`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `protonpass_tools/browser_fill.py` and the core).
   `origin` is exactly `scheme://host[:port]` (no path). The item is the only one in a vault with `fill` on whose URL has exactly that
@@ -32,7 +32,14 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   candidate in a vault with `titles` on also has is `title_not_unique` (rename one entry). The title is not written to the audit log.
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
-  refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`. The code field is the one that declares `autocomplete=one-time-code`, or the one short
+  refused as `origin_changed` and nothing is written.
+  **Pages without a form.** When none of the fields has a form, the vault's `fill_formless` decides: off, the answer is `form_not_submittable` before
+  any secret is read; on, the values are typed and the page is submitted by clicking the one sign-in button around the last field (a button with
+  `type=submit`, else one with a sign-in word such as `sign in`, `continue`, `next`, `verify`; never one with `google`, `register`, `forgot`, `show`,
+  `delete` and the like; English words only), or, when there is none or several, by a trusted Enter on the last field. The exact origin is still
+  required, no field may gain a form while it is typed (`origin_changed`), fields partly in a form stay `form_not_submittable`, and search fields are
+  never taken. **Accepted residual risk:** there is no `action` to check, so where the values go is decided by the page's own scripts, as for
+  a person typing the password; a page whose script sends them to another origin is filled. A page with a code field needs `fill_otp` as well as `fill`. The code field is the one that declares `autocomplete=one-time-code`, or the one short
   numeric field, or the one field whose `name` or `id` names a code (`otp`, `totp`, `2fa`, `mfa`, ... or the weaker `code`, `token`, `pin`; never a
   backup, recovery, SMS or e-mail one; `maxlength` absent or 4 to 10), or a row of 6 or 8 single-character boxes (typed only when the box count is
   the code's length). A password-type field with such a strong name is the code, never the account's password. Two candidates mean no code field.
@@ -192,7 +199,7 @@ Optional arguments: `--config FILE`, `--audit-log FILE`, `--cdp-endpoint HOST:PO
 **Configuration.** One JSON file, by default `~/.config/proton-pass-mcp/config.json` (create it mode 0600 in a 0700 directory). It uses
 the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork
 release), the backend session (`session.directory`) and, per vault, the permissions `search`, `titles`, `read`, `create`, `update`,
-`trash`, `fill` and `fill_otp`. Every permission is off unless the file turns it on; `fill_otp` takes effect only together with `fill`.
+`trash`, `fill`, `fill_otp` and `fill_formless`. Every permission is off unless the file turns it on; `fill_otp` and `fill_formless` take effect only together with `fill`, and `status` reports each as an operation (`fill.otp`, `fill.formless`) of the vault.
 The alias tools use `create`, `update` and `titles`; there is no key of their own, and any other key still refuses the whole file.
 Paths are absolute (no `~`). The file is read again on every call, so a change applies to the next call without a restart; the server
 never writes it. A missing or invalid file fails closed: every call answers `unavailable` with the code `capability_disabled`.
