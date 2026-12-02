@@ -12,6 +12,9 @@
       "search": true,
       "titles": true,
       "read": ["login.username"],
+      "fill": false,
+      "fill_otp": false,
+      "fill_formless": false,
       "create": false,
       "update": false,
       "trash": false

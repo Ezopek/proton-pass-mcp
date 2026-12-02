@@ -4,7 +4,7 @@ import json
 import unittest
 
 from acceptance import CODE_PORT, NOTE_BODY, OTHER_PORT, OTHER_SECRET, PASSWORD, PORT, SECRET, SEED, USERNAME, origin, totp
-from acceptance.site import CODE_SHAPES, FIELD_NAMES, KEY, VARIANTS, Site
+from acceptance.site import CODE_SHAPES, FIELD_NAMES, KEY, NF, VARIANTS, Site
 from urllib.parse import urlencode
 
 NOW = 1_700_000_000
@@ -240,6 +240,81 @@ class UsernameStep(unittest.TestCase):
         self.assertEqual(post(self.site, "/userstep", {"username": "other"})[0], 200)
 
 
+class FormlessPages(unittest.TestCase):
+    """T13: the pages without a <form>, the flags a page script records and the three steps of the single-page app."""
+
+    def setUp(self):
+        self.site = Site(now=lambda: NOW)
+
+    def page(self, variant):
+        return self.site.handle("GET", "/" + variant, HOST_A)[2].decode()
+
+    def flags(self):
+        return json.loads(self.site.handle("GET", "/__flags")[2])
+
+    def test_the_pages_have_no_form_except_the_three_that_are_about_one(self):
+        for variant in NF:
+            body = self.page(variant)
+            self.assertEqual("<form" in body, variant in ("nfmixed", "nfformattr", "nfmove"), variant)
+            self.assertIn("/__field?variant=%s&name=" % variant, body)
+            self.assertIn("/__flag?variant=' + variant", body)
+        self.assertNotIn("<form", self.page("nfplain"))
+
+    def test_each_page_has_what_the_table_of_t13_names(self):
+        self.assertNotIn("<button", self.page("nfenter").split("<script>")[0])  # no button: only Enter submits
+        self.assertEqual(self.page("nfambig").split("<script>")[0].count("<button"), 2)
+        self.assertIn('data-btn="google" data-act="none"', self.page("nfsso"))
+        self.assertIn('data-btn="eye" data-act="eye"', self.page("nfeye"))
+        self.assertIn('role="button"', self.page("nfeye"))
+        self.assertIn('name="q"', self.page("nfsearch"))
+        self.assertIn('form="x"', self.page("nfformattr"))
+        self.assertIn("%s/sink" % origin(OTHER_PORT), self.page("nfformattr"))
+        self.assertIn("setAttribute", self.page("nfmove"))
+        self.assertIn("var variant = 'nfcross', target = '%s/sink'" % origin(OTHER_PORT), self.page("nfcross"))
+        self.assertIn('name="username" type="text">', self.page("nfuserstep"))
+        self.assertNotIn("autocomplete", self.page("nfuserstep"))
+
+    def test_a_login_is_checked_by_what_the_variant_asks_for(self):
+        for variant, good, bad in (("nfplain", {"username": USERNAME, "password": PASSWORD}, {"username": USERNAME}),
+                                   ("nfuserstep", {"username": USERNAME}, {"username": "x"}),
+                                   ("nfsearch", {"password": PASSWORD, "q": ""}, {"password": "x"}),
+                                   ("nfotp", {"otp": totp.totp(KEY, NOW)}, {"otp": "000000"})):
+            with self.subTest(variant=variant):
+                self.assertEqual(post(self.site, "/" + variant, good)[0], 303)
+                self.assertEqual(post(self.site, "/" + variant, bad)[0], 200)
+
+    def test_the_boxes_are_a_code_when_every_one_is_a_single_character(self):
+        digits = dict(("digit%d" % i, c) for i, c in enumerate(totp.totp(KEY, NOW), 1))
+        self.assertEqual(post(self.site, "/nfboxes", digits)[0], 303)
+        self.assertEqual(post(self.site, "/nfboxes", dict(digits, digit2="12"))[0], 200)
+
+    def test_the_flag_route_takes_a_name_and_a_boolean_and_nothing_else(self):
+        for query in ("variant=nfenter&name=enter_trusted&value=true", "variant=nfenter&name=enter_untrusted&value=false"):
+            self.assertEqual(self.site.handle("GET", "/__flag?" + query, HOST_A)[0], 204)
+        for query in ("variant=nfenter&name=password&value=true", "variant=nfenter&name=enter_trusted&value=hunter2", "variant=x&name=enter_trusted&value=true"):
+            self.site.handle("GET", "/__flag?" + query, HOST_A)
+        self.assertEqual([(f["variant"], f["name"], f["value"]) for f in self.flags()],
+                         [("nfenter", "enter_trusted", True), ("nfenter", "enter_untrusted", False)])
+        self.site.handle("POST", "/__reset")
+        self.assertEqual(self.flags(), [])
+
+    def test_the_single_page_app_needs_its_three_steps_in_order_and_is_signed_in_only_after_the_last(self):
+        def step(n, **values):
+            return post(self.site, "/nfsteps", dict(values, step=str(n)), dict(HOST_A, Cookie=cookie[0]) if cookie else HOST_A)
+        cookie = []
+        status, head, body = step(3, otp=totp.totp(KEY, NOW))  # the code first: no
+        self.assertEqual((status, json.loads(body)), (200, {"next": 0}))
+        cookie.append(cookie_of(head))
+        status, head, body = step(1, username=USERNAME)
+        self.assertEqual((status, json.loads(body)), (200, {"next": 2}))
+        self.assertEqual(step(3, otp=totp.totp(KEY, NOW))[0], 200)  # the password step is missing
+        self.assertEqual(json.loads(step(2, password=PASSWORD)[2]), {"next": 3})
+        status, head, _ = step(3, otp=totp.totp(KEY, NOW))
+        self.assertEqual((status, head["Location"]), (303, "/nfsteps/home"))
+        self.assertEqual(self.site.handle("GET", "/nfsteps/home", dict(HOST_A, Cookie=cookie[0]))[0], 200)
+        self.assertEqual(sum(a["authenticated"] for a in json.loads(self.site.handle("GET", "/__attempts")[2])), 1)
+
+
 class CodeShapes(unittest.TestCase):
     """T12: the page of each code-field shape and how the site checks a code posted from it."""
 
@@ -250,7 +325,7 @@ class CodeShapes(unittest.TestCase):
         return self.site.handle("GET", "/" + variant, HOST_C)[2].decode()
 
     def test_every_shape_is_a_variant_with_a_form_and_the_watch_script(self):
-        self.assertEqual(set(CODE_SHAPES) - {"otp"}, set(VARIANTS) - {"plain", "otp", "crossaction", "drift", "inject", "userstep"})
+        self.assertEqual(set(CODE_SHAPES) - {"otp"}, set(VARIANTS) - {"plain", "otp", "crossaction", "drift", "inject", "userstep"} - set(NF))
         for variant in CODE_SHAPES:
             body = self.page(variant)
             self.assertIn("<form", body)

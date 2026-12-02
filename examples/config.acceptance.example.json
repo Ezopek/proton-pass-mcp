@@ -18,6 +18,7 @@
       ],
       "fill": true,
       "fill_otp": true,
+      "fill_formless": true,
       "create": true,
       "update": true,
       "trash": true
@@ -30,6 +31,7 @@
       "read": [],
       "fill": false,
       "fill_otp": false,
+      "fill_formless": false,
       "create": false,
       "update": false,
       "trash": false

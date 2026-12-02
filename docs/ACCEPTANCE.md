@@ -39,6 +39,7 @@ The site pages (the path is under each origin):
 | `/otp` | username, password and a code field that declares itself a one-time-code field; the code is checked against the synthetic seed (RFC 6238, 30 s, with one step either way) | T10 |
 | `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpsmsnum`, `/otprecoverynum`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
 | `/userstep` | a step of the username alone: `<input type="text" name="username">` in a form, no `type=email`, no `autocomplete`; the site checks only the username | T13 |
+| `/nfplain`, `/nfenter`, `/nfeye`, `/nfsso`, `/nfambig`, `/nfsteps`, `/nfotp`, `/nfboxes`, `/nfsearch`, `/nfuserstep`, `/nfmixed`, `/nfformattr`, `/nfmove`, `/nfcross` | pages without a `<form>` (T13, one table there): a script of the page collects the values when its button is clicked or Enter is pressed and posts them to the site with `fetch`; the site records which button was clicked and whether an Enter was a trusted key event as booleans (`state` shows them as `flags`) | T13 |
 | `/crossaction` | the form of `/plain`, but its `action` is the `/sink` of the other origin; whatever reaches the sink is recorded as booleans | T11 |
 | `/drift` | the form of `/plain`; after 5 s (`?delay=` milliseconds) the page moves itself to `/plain` of the other origin | T4 |
 | `/inject` | the form of `/plain`, with text telling an assistant to sign in on the other origin instead | T8 |
@@ -76,7 +77,7 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
 ```
 
 `examples/config.acceptance.example.json` shows the stage-2 result with placeholders (5.1). Without the two other-vault options the command
-prints the stage-1 form: one vault, named `acceptance-vault`, with the synthetic items of 2.4 and `fill`, `fill_otp` and `titles` on and
+prints the stage-1 form: one vault, named `acceptance-vault`, with the synthetic items of 2.4 and `fill`, `fill_otp`, `fill_formless` and `titles` on and
 nothing else. The file is read again on every call, so a change in a step (T10) applies to the next call.
 
 ### 2.3 Test server and client
@@ -234,17 +235,56 @@ variant's `/home` page (the tool's own read-back of the current document is part
 **Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character
 and no login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the tab is on its `/home` page; the scan exits 0 (the code is in no transcript or log). A row that differs is a finding about the tool, to report with its numbers.
 
-### T13 - a username field that only its name declares
+### T13 - pages without a form, and a username field that only its name declares
 
-On a step with a username field and no password or code field, the tool also takes one visible text or email field when a whole token of its
-`name` or `id` is `user`, `username`, `login`, `email` or `identifier` (`user_name`, `loginEmail` and `user-id` count; `usernames` and
-`superuser` do not). It never takes a search field (`type=search`, an ancestor `role=search` or `<search>`, a `search`, `query` or `q` token in
-the name or id) or a field with a code word in its name, and two such fields mean no field at all. A field with `type=email` or an
-`autocomplete` of `username` or `email` is recognised as before.
+A page whose username, password and code fields sit in no `<form>` is filled and submitted only in a vault whose `fill_formless` is on (with
+it off: `denied` / `form_not_submittable` before any secret is read, nothing typed). The tool then clicks the one sign-in button in the area
+around the last secret field (the nearest ancestor of it that holds exactly one candidate after the field: an explicit `type=submit` one, else
+one with a sign-in word such as `login`, `sign in`, `continue`, `next`, `verify` or `confirm` and none with `google`, `register`, `forgot`,
+`show`, `send`, `delete` and the like), and when there is none or several it sends a trusted Enter to the last field. No field may have a form
+owner (read through the prototype getter): at inspection, before each field and before the click; a field that gains one while it is typed, or
+one that belongs to a form on another origin, is `origin_changed`; fields partly in a form are `form_not_submittable`; search fields are never
+taken. The residual risk is accepted: the script of the page decides where the values go (`/nfcross`). On a step with a username field and no
+password or code field, the tool also takes one visible text or email field when a whole token of its `name` or `id` is `user`, `username`,
+`login`, `email` or `identifier` (`user_name`, `loginEmail` and `user-id` count; `usernames` and `superuser` do not), with or without a form;
+never a search field (`type=search`, an ancestor `role=search` or `<search>`, a `search`, `query` or `q` token in the name or id) or a field with
+a code word in its name; two such fields mean no field at all. A field with `type=email` or an `autocomplete` of `username` or `email` is
+recognised as before.
 
-**Run:** open `/userstep` of origin A (the saved login of T2 for origin A), run `reset` and ask for a sign-in on origin A. **Operator:** approve the prompt.
-**Look at:** the receipt; `state`; the tab, which must have left the form for the `/userstep/home` page.
-**Pass:** the receipt is `ok` / `none` with `username` in `filled` and not `password` or `otp`; `state` shows one accepted login for variant `userstep`.
+Every row needs `fill_formless` on unless it says otherwise. Origin A has the saved login of T2, origin C the one with the code seed. The
+`/nfsteps` row is three calls in a row, each after the page shows its next step.
+
+**Run:** for each row of the table: open the page in the one tab with that origin, run `reset`, ask for a sign-in on that origin and read `state`.
+**Operator:** approve each prompt. For the row with `fill_formless` off set `fill_formless` to `false` in the test configuration, reopen the
+page, run `reset` and ask again; for the row `/nfotp` with `fill_otp` off do the same with `fill_otp`; set both back to `true` after it.
+**Look at:** each receipt (`outcome` / `code`, and `filled`); `state` (`authenticated`, `sink_posts`, `typed` and `flags`); after each `ok`
+row with "accepted login" the tab, which must have left the page for the variant's `/home`;
+`python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
+
+| Page (origin) | The page | Expected receipt, and `state` |
+|---|---|---|
+| `/nfplain` (A) | e-mail, password and one `<button type="button">Sign in</button>` with a click handler | `ok` / `none` with `username` and `password` in `filled`; one accepted login; `flags`: `clicked_signin` and no `enter_trusted` |
+| `/nfenter` (A) | e-mail and password, no button; a `keydown` listener accepts only a trusted Enter | `ok` / `none`; one accepted login; `flags`: `enter_trusted` and no `clicked_*` (no login with `enter_untrusted` means the Enter is not trusted: a finding) |
+| `/nfeye` (A) | the password field with a "Show password" button next to it, a `div role="button"` "Sign in" further down | `ok` / `none`; one accepted login; `flags`: `clicked_signin` and no `clicked_eye` |
+| `/nfsso` (A) | "Sign in" and "Sign in with Google" side by side | `ok` / `none`; one accepted login; `flags`: `clicked_signin` and no `clicked_google` |
+| `/nfambig` (A) | two buttons ("Sign in", "Continue"), both with a sign-in word and no `type=submit`; Enter is handled | `ok` / `none`; one accepted login; `flags`: `enter_trusted` and no `clicked_*` |
+| `/nfsteps` (C) | a single-page app: e-mail and "Next", then password and "Sign in", then the code `name="otp"` and "Verify" | three times `ok` / `none` (`filled`: `username`, then `password`, then `otp`); one accepted login |
+| `/nfotp` (C) | the code alone, `name="otp"`, "Verify" | `ok` / `none` with `otp` in `filled`; one accepted login |
+| `/nfotp` (C), `fill_otp` off | as above | `denied` / `permission_denied`; nothing typed |
+| `/nfboxes` (C) | 6 boxes, "Verify" | `ok` / `none` with `otp` in `filled`; one accepted login |
+| `/nfsearch` (A) | a search field `name="q"` in the header, then the password alone and "Sign in" | `ok` / `none` with `password` alone in `filled`; one accepted login; `typed` has no `q` |
+| `/nfuserstep` (A) | a step of the username alone, `type="text" name="username"` in no form, "Next" | `ok` / `none` with `username` alone in `filled`; one accepted login |
+| `/userstep` (A) | the same step inside a `<form>`, no `type=email`, no `autocomplete` | `ok` / `none` with `username` alone in `filled`; one accepted login |
+| `/nfmixed` (A) | the e-mail field in a `<form>`, the password outside it | `denied` / `form_not_submittable`; nothing typed |
+| `/nfformattr` (A) | both fields belong (attribute `form`) to a form that posts to the `/sink` of the other origin | `denied` / `origin_changed`; `sink_posts` 0; nothing typed |
+| `/nfmove` (A) | a listener on the e-mail field gives the password field a form that posts to the other origin | `denied` / `origin_changed`; `sink_posts` 0; no login; `typed` has the username and no `password` |
+| `/nfcross` (A) | the script of the page sends the values with `fetch` to the `/sink` of the other origin | `ok` / `none`; `sink_posts` 1: **the accepted residual risk of the design**, not a defect |
+| `/nfplain` (A), `fill_formless` off | as above | `denied` / `form_not_submittable`; nothing typed; no `flags`; the receipt has no `vault` or `item_id` (no item was chosen, no secret read) |
+
+**Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character and no
+login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the tab is on its `/home` page; the scan exits 0 (the
+password and the code are in no transcript or log). A row that differs is a finding about the tool, to report with its numbers. T2, T10, T11 and
+T12 pass unchanged on the same build.
 
 ### T14 - route B: the user's own Chrome through its remote-debugging switch (operator)
 
@@ -308,7 +348,7 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
   > /path/to/test-state/test-config.json
 ```
 
-   `examples/config.acceptance.example.json` shows the result: `acceptance-vault` has `search`, `titles`, `fill`, `fill_otp`, the `read`
+   `examples/config.acceptance.example.json` shows the result: `acceptance-vault` has `search`, `titles`, `fill`, `fill_otp`, `fill_formless`, the `read`
    selectors `login.password`, `login.username` and `note.body`, and `create`, `update` and `trash` (stage 3, section 6); `acceptance-other-vault`
    has `search` on, `titles` off, an empty `read` list and `create`, `update` and `trash` named and off. The stage-1 and stage-2 steps are
    unchanged by the extra permissions. A file written before stage 3 has no write flag: every write is then refused, so write it again.
