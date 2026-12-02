@@ -721,6 +721,10 @@ class CodeFieldRules(unittest.TestCase):
         self.assertIn("g.length === plan.values[kinds[i]].length", bf.WRITE_JS)
         self.assertLess(bf.WRITE_JS.index("if (!whole()) return { code: \"form\" };"), bf.WRITE_JS.index("setter.call(el"))
 
-    def test_a_single_one_time_code_field_that_belongs_to_a_row_of_boxes_selects_the_row(self):
-        self.assertIn("groups.filter(function (g) { return g.indexOf(coded[0]) >= 0; })", bf.INSPECT_JS)
-        self.assertIn("if (own.length === 1) pick(own); else otp = coded[0];", bf.INSPECT_JS)
+    def test_one_time_code_fields_that_belong_to_a_row_of_boxes_select_the_row(self):
+        self.assertIn("groups.filter(function (g) { return g.some(function (el) { return coded.indexOf(el) >= 0; }); })", bf.INSPECT_JS)
+        self.assertIn("else if (coded.length === 1) otp = coded[0];", bf.INSPECT_JS)
+        self.assertIn("coded.every(function (el) { return own[0].indexOf(el) >= 0; })", bf.INSPECT_JS)
+
+    def test_the_clean_up_does_not_take_a_lone_field_without_maxlength_for_a_box(self):
+        self.assertIn("(boxMember(el) && el.maxLength === 1)", bf.CLEAR_JS)
