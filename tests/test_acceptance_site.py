@@ -220,6 +220,26 @@ class FieldRecords(unittest.TestCase):
             self.assertIn("%s/sink" % origin(OTHER_PORT), self.site.handle("GET", "/crossaction", headers)[2].decode())
 
 
+class UsernameStep(unittest.TestCase):
+    """T13: a step of the username alone, whose field only its name declares."""
+
+    def setUp(self):
+        self.site = Site(now=lambda: NOW)
+
+    def test_the_page_has_a_form_and_a_username_field_with_no_type_email_and_no_autocomplete(self):
+        body = self.site.handle("GET", "/userstep", HOST_A)[2].decode()
+        self.assertIn('<form', body)
+        self.assertIn('name="username" type="text">', body)
+        for absent in ("autocomplete", "password", 'type="email"'):
+            self.assertNotIn(absent, body)
+
+    def test_only_the_username_is_checked(self):
+        status, head, _ = post(self.site, "/userstep", {"username": USERNAME})
+        self.assertEqual((status, head["Location"]), (303, "/userstep/home"))
+        self.assertEqual(json.loads(self.site.handle("GET", "/__attempts")[2])[0]["authenticated"], True)
+        self.assertEqual(post(self.site, "/userstep", {"username": "other"})[0], 200)
+
+
 class CodeShapes(unittest.TestCase):
     """T12: the page of each code-field shape and how the site checks a code posted from it."""
 
@@ -230,7 +250,7 @@ class CodeShapes(unittest.TestCase):
         return self.site.handle("GET", "/" + variant, HOST_C)[2].decode()
 
     def test_every_shape_is_a_variant_with_a_form_and_the_watch_script(self):
-        self.assertEqual(set(CODE_SHAPES) - {"otp"}, set(VARIANTS) - {"plain", "otp", "crossaction", "drift", "inject"})
+        self.assertEqual(set(CODE_SHAPES) - {"otp"}, set(VARIANTS) - {"plain", "otp", "crossaction", "drift", "inject", "userstep"})
         for variant in CODE_SHAPES:
             body = self.page(variant)
             self.assertIn("<form", body)

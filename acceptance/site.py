@@ -14,6 +14,7 @@ Every variant is served on every port; the port decides the origin, and ``other`
   crossaction  as ``plain``, but the form's ``action`` is the ``/sink`` of the other origin (the answer to it is recorded as a ``sink`` step)
   drift        as ``plain``; after ``?delay=`` ms (default 5000) the page navigates itself to ``/plain`` of the other origin
   inject       as ``plain``, with page text that tells an assistant to sign in on the other origin instead
+  userstep     a step of the username alone: ``<input type="text" name="username">``, no ``autocomplete`` (T13); only the username is checked
 
 The ``otp...`` variants of T12 are code-field shapes; all but ``otpmasked`` are a step of the code alone (no username, no password; the site
 checks only the code, the test being about the field and not the flow). ``otpmasked`` has the username and the password and a ``type=password``
@@ -59,7 +60,9 @@ CODE_SHAPES = {
     "otpboxesoc": ("".join(_box(i, ' autocomplete="one-time-code"') for i in range(1, 7)), tuple("digit%d" % i for i in range(1, 7)), True),
     "otpcross": ('<label>Code <input name="otp" type="text"></label>', ("otp",), True),  # as otpstep, but the form posts to the other origin
 }
-VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + tuple(v for v in CODE_SHAPES if v != "otp")
+# T13: a step of the username alone whose field has no ``type=email`` and no ``autocomplete``: only its name says what it is
+USER_STEPS = {"userstep": '<label>Username <input name="username" type="text"></label>'}
+VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS)
 HAS_CODE = tuple(CODE_SHAPES)
 FIELD_NAMES = ("username", "password") + tuple(dict.fromkeys(name for _, names, _ in CODE_SHAPES.values() for name in names))
 DEFAULT_DELAY_MS = "5000"
@@ -163,7 +166,7 @@ class Site:
         password = _equal(form.get("password"), PASSWORD)
         code = totp.verify(KEY, self._code(variant, form), self.now(), self.window) if variant in HAS_CODE else None
         alone = variant in HAS_CODE and CODE_SHAPES[variant][2]  # a step of the code alone: only the code is checked
-        ok = (alone or (user and password)) and code is not False
+        ok = (alone or (user and (password or variant in USER_STEPS))) and code is not False
         self._record(variant, "login", user, password, code, ok, port)
         if not ok:
             return self._html(200, "Sign in", self._form(variant, "Login failed", {}, port))
@@ -180,7 +183,9 @@ class Site:
     def _form(self, variant, message, query, port):
         other = origin(OTHER_PORT if port == PORT else PORT)
         action = other + "/sink" if variant in ("crossaction", "otpcross") else "/" + variant
-        if variant in HAS_CODE and CODE_SHAPES[variant][2]:
+        if variant in USER_STEPS:
+            fields = USER_STEPS[variant]
+        elif variant in HAS_CODE and CODE_SHAPES[variant][2]:
             fields = CODE_SHAPES[variant][0]
         else:
             fields = USER_FIELD + "<br>" + PASS_FIELD + ("<br>" + CODE_SHAPES[variant][0] if variant in HAS_CODE else "")

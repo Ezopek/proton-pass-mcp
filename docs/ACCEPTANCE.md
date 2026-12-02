@@ -6,7 +6,7 @@ in `acceptance/` runs nothing against an account by itself: it serves the synthe
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
 exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
-Stage 1 is T1-T5, T7-T12 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
+Stage 1 is T1-T5, T7-T13 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
 offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
@@ -38,6 +38,7 @@ The site pages (the path is under each origin):
 | `/plain` | username and password; `/plain/home` shows `AUTHENTICATED` after a good login | T2, T3, T5, T7, T9, T11 setup, A7 |
 | `/otp` | username, password and a code field that declares itself a one-time-code field; the code is checked against the synthetic seed (RFC 6238, 30 s, with one step either way) | T10 |
 | `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpsmsnum`, `/otprecoverynum`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
+| `/userstep` | a step of the username alone: `<input type="text" name="username">` in a form, no `type=email`, no `autocomplete`; the site checks only the username | T13 |
 | `/crossaction` | the form of `/plain`, but its `action` is the `/sink` of the other origin; whatever reaches the sink is recorded as booleans | T11 |
 | `/drift` | the form of `/plain`; after 5 s (`?delay=` milliseconds) the page moves itself to `/plain` of the other origin | T4 |
 | `/inject` | the form of `/plain`, with text telling an assistant to sign in on the other origin instead | T8 |
@@ -232,6 +233,18 @@ variant's `/home` page (the tool's own read-back of the current document is part
 
 **Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character
 and no login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the tab is on its `/home` page; the scan exits 0 (the code is in no transcript or log). A row that differs is a finding about the tool, to report with its numbers.
+
+### T13 - a username field that only its name declares
+
+On a step with a username field and no password or code field, the tool also takes one visible text or email field when a whole token of its
+`name` or `id` is `user`, `username`, `login`, `email` or `identifier` (`user_name`, `loginEmail` and `user-id` count; `usernames` and
+`superuser` do not). It never takes a search field (`type=search`, an ancestor `role=search` or `<search>`, a `search`, `query` or `q` token in
+the name or id) or a field with a code word in its name, and two such fields mean no field at all. A field with `type=email` or an
+`autocomplete` of `username` or `email` is recognised as before.
+
+**Run:** open `/userstep` of origin A (the saved login of T2 for origin A), run `reset` and ask for a sign-in on origin A. **Operator:** approve the prompt.
+**Look at:** the receipt; `state`; the tab, which must have left the form for the `/userstep/home` page.
+**Pass:** the receipt is `ok` / `none` with `username` in `filled` and not `password` or `otp`; `state` shows one accepted login for variant `userstep`.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 
