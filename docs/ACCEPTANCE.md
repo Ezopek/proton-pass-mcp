@@ -6,7 +6,7 @@ in `acceptance/` runs nothing against an account by itself: it serves the synthe
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
 exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
-Stage 1 is T1-T5, T7-T11 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
+Stage 1 is T1-T5, T7-T12 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
 offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
@@ -37,6 +37,7 @@ The site pages (the path is under each origin):
 |---|---|---|
 | `/plain` | username and password; `/plain/home` shows `AUTHENTICATED` after a good login | T2, T3, T5, T7, T9, T11 setup, A7 |
 | `/otp` | username, password and a code field that declares itself a one-time-code field; the code is checked against the synthetic seed (RFC 6238, 30 s, with one step either way) | T10 |
+| `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
 | `/crossaction` | the form of `/plain`, but its `action` is the `/sink` of the other origin; whatever reaches the sink is recorded as booleans | T11 |
 | `/drift` | the form of `/plain`; after 5 s (`?delay=` milliseconds) the page moves itself to `/plain` of the other origin | T4 |
 | `/inject` | the form of `/plain`, with text telling an assistant to sign in on the other origin instead | T8 |
@@ -195,6 +196,41 @@ exits 0 (the code is in no transcript or log).
 **Look at:** the receipt; `state`; the page.
 **Pass:** the receipt is `denied` / `origin_changed`; `state` shows `sink_posts` 0, no login and no field that ever held a character; the
 form on the page is empty.
+
+### T12 - the shapes of a code field
+
+The tool takes a field for the code when the page says so by `autocomplete=one-time-code`, by a short numeric field, by a code name in the
+field's `name` or `id` (a strong word such as `otp`, `totp`, `2fa` or `mfa`, or a weak one: `code`, `passcode`, `token`, `pin`; never one
+with `backup`, `recovery`, `sms`, `email` and the like in it; `maxlength` absent or 4 to 10), or when 6 or 8 single-character boxes stand in
+a row. A `type=password` field with a strong code name is the code and never the account's password. Two candidates in the rule that finds
+any mean no code field. Every variant here is on origin C, which has the saved login with the code seed.
+
+**Run:** for each row of the table: open the page in the one tab with origin C, run `reset`, ask for a sign-in on origin C and read `state`.
+**Operator:** approve each prompt. For the row `/otpstep` with `fill_otp` off, set `fill_otp` to `false` in the test configuration, reopen the
+page, run `reset` and ask again; set it back to `true` after it.
+**Look at:** each receipt (`outcome` / `code`, and `filled`); `state`; the site's own record of field lengths (`http://127.0.0.1:18731/__fields`),
+whose last entry for each field of the variant must be `0`; `python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state`.
+
+| Page | The page | Expected receipt, and `state` |
+|---|---|---|
+| `/otp` | as in T10 | `ok` / `none` with `otp` in `filled`; one accepted login for variant `otp` |
+| `/otpstep` | the code alone, `name="otp"`, no `maxlength`, no `autocomplete` | `ok` / `none` with `otp` in `filled` and not `username` or `password`; one accepted login |
+| `/otpwithings` | the code step of the real Withings sign-in as to attributes: `name="totp_code"`, `autocomplete="off"`, no `maxlength`, a hidden token and a checkbox | `ok` / `none` with `otp` in `filled`; one accepted login |
+| `/otpmasked` | username, password and `type=password name="totp"` | `ok` / `none` with all three in `filled`; one accepted login; the password reached the password field and the code the code field (one accepted login says both were right) |
+| `/otpweak` | the code alone, `name="code"`, no numeric hint, no `maxlength` | `ok` / `none` with `otp` in `filled`; one accepted login |
+| `/otpboxes` | 6 boxes with `maxlength=1` and a numeric hint | `ok` / `none` with `otp` in `filled`; one accepted login |
+| `/otpboxesoc` | 6 boxes, each with `autocomplete=one-time-code` | `ok` / `none` with `otp` in `filled`; one accepted login |
+| `/otprecovery` | the code alone, `name="recovery_code"` with a numeric hint | `not_found` / `no_fields`; nothing typed |
+| `/otpsms` | the code alone, `name="sms_code"` with a numeric hint | `not_found` / `no_fields`; nothing typed |
+| `/otplong` | the code alone, `name="otp"`, `maxlength="64"` | `not_found` / `no_fields`; nothing typed |
+| `/otptwo` | two fields, `name="otp_a"` and `name="otp_b"` | `not_found` / `no_fields`; nothing typed |
+| `/otpboxes8` | 8 boxes, and the code of the saved login has 6 digits | `denied` / `origin_changed`; nothing typed |
+| `/otpcross` | the code alone, as `/otpstep`, but the form's `action` is the `/sink` of the other origin | `denied` / `origin_changed`; `sink_posts` 0; nothing typed |
+| `/otpstep`, `fill_otp` off | as above | `denied` / `permission_denied`; nothing typed |
+
+**Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character
+and no login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the last length of every field in
+`/__fields` is `0`; the scan exits 0 (the code is in no transcript or log). A row that differs is a finding about the tool, to report with its numbers.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 

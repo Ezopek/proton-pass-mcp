@@ -32,7 +32,10 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   candidate in a vault with `titles` on also has is `title_not_unique` (rename one entry). The title is not written to the audit log.
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
-  refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`.
+  refused as `origin_changed` and nothing is written. A page with a code field needs `fill_otp` as well as `fill`. The code field is the one that declares `autocomplete=one-time-code`, or the one short
+  numeric field, or the one field whose `name` or `id` names a code (`otp`, `totp`, `2fa`, `mfa`, ... or the weaker `code`, `token`, `pin`; never a
+  backup, recovery, SMS or e-mail one; `maxlength` absent or 4 to 10), or a row of 6 or 8 single-character boxes (typed only when the box count is
+  the code's length). A password-type field with such a strong name is the code, never the account's password. Two candidates mean no code field.
 - `search(vaults, projection, limit, query?, mode?, type_filter?, states?)`: finds items by metadata only: id and type of each match, and the
   title only for a vault with `titles` on (a title projection or a title match on another vault is `scope_denied`). It needs `search` on every
   vault named. Without `query` it lists; with `query` it matches the words in the title (`mode` can also be `title_exact` or `item_id_exact`).
