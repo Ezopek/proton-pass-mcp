@@ -154,7 +154,9 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   var otp = null, boxes = null;
   function pick(list) { if (list.length === 1) { boxes = list[0]; otp = boxes[0]; } }
   if (coded.length === 1) {
-    otp = coded[0];
+    // the one field that declares a code may be the first of a row of boxes: then the row is the code field, and its size is checked at the write
+    var own = groups.filter(function (g) { return g.indexOf(coded[0]) >= 0; });
+    if (own.length === 1) pick(own); else otp = coded[0];
   } else if (coded.length > 1) {
     pick(groups.filter(function (g) { return g.length === coded.length && g.every(function (el) { return coded.indexOf(el) >= 0; }); }));
   } else {
