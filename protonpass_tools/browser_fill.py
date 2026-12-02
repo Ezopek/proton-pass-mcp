@@ -153,12 +153,11 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   // the rules in order; the first one that finds a candidate decides, and two or more candidates in it mean no code at all
   var otp = null, boxes = null;
   function pick(list) { if (list.length === 1) { boxes = list[0]; otp = boxes[0]; } }
-  if (coded.length === 1) {
-    // the one field that declares a code may be the first of a row of boxes: then the row is the code field, and its size is checked at the write
-    var own = groups.filter(function (g) { return g.indexOf(coded[0]) >= 0; });
-    if (own.length === 1) pick(own); else otp = coded[0];
-  } else if (coded.length > 1) {
-    pick(groups.filter(function (g) { return g.length === coded.length && g.every(function (el) { return coded.indexOf(el) >= 0; }); }));
+  if (coded.length) {
+    // fields that declare a code may be some or all of a row of boxes: then the row is the code field, and its size is checked at the write
+    var own = groups.filter(function (g) { return g.some(function (el) { return coded.indexOf(el) >= 0; }); });
+    if (own.length === 1 && coded.every(function (el) { return own[0].indexOf(el) >= 0; })) pick(own);
+    else if (coded.length === 1) otp = coded[0];
   } else {
     var shorts = vis.filter(function (el) { return later(el) && shortCode(el); });
     if (shorts.length === 1) {
@@ -248,7 +247,8 @@ CLEAR_JS = r"""function (plan) {/*CODE_RULES*/
     var ac = acOf(el);
     if (el.type === "password" || /(^|\s)(current-password|new-password|one-time-code)(\s|$)/.test(ac)) return true;  // also a "show password" text field
     if (/(^|\s)(username|email)(\s|$)/.test(ac)) return false;  // the inspection takes these for the identifier, which is kept
-    return shortCode(el) || namedCode(el) || boxMember(el);  // the same rules the inspection chooses by
+    // the same rules the inspection chooses by; of the boxes only real single-character ones (a lone field of a later form is not a box)
+    return shortCode(el) || namedCode(el) || (boxMember(el) && el.maxLength === 1);
   }
   function scan(into) {
     tracked.forEach(function (el) { if (el && into.indexOf(el) < 0) into.push(el); });
