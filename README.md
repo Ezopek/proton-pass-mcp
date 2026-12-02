@@ -36,6 +36,10 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   numeric field, or the one field whose `name` or `id` names a code (`otp`, `totp`, `2fa`, `mfa`, ... or the weaker `code`, `token`, `pin`; never a
   backup, recovery, SMS or e-mail one; `maxlength` absent or 4 to 10), or a row of 6 or 8 single-character boxes (typed only when the box count is
   the code's length). A password-type field with such a strong name is the code, never the account's password. Two candidates mean no code field.
+  On a step with a username field and no password or code field, the username is the one field with `type=email` or an `autocomplete` of `username`
+  or `email`; when there is none, it is the one visible text or email field with a whole token `user`, `username`, `login`, `email` or `identifier`
+  in its `name` or `id` (`user_name` and `loginEmail` count, `superuser` does not), with or without a `<form>`. A search field (`type=search`, inside
+  `role=search` or `<search>`, or a `search`, `query` or `q` token in the name or id) and a field with a code word in its name are never taken; two candidates mean no field.
 - `search(vaults, projection, limit, query?, mode?, type_filter?, states?)`: finds items by metadata only: id and type of each match, and the
   title only for a vault with `titles` on (a title projection or a title match on another vault is `scope_denied`). It needs `search` on every
   vault named. Without `query` it lists; with `query` it matches the words in the title (`mode` can also be `title_exact` or `item_id_exact`).

@@ -129,6 +129,19 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   var vis = inputs.filter(visible);
   function ac(el) { return acOf(el); }
   var coded = vis.filter(hasCodeHint);
+  // a username-only step: a text/email field whose name or id has a whole token that says identifier, and that is no search field
+  function inSearch(el) {
+    for (var n = el; n; n = n.parentNode || n.host) {
+      if (n.nodeType === 1 && (n.localName === "search" || (n.getAttribute("role") || "").toLowerCase() === "search")) return true;
+    }
+    return false;
+  }
+  function userByName(el) {
+    var tokens = [];
+    [el.getAttribute("name"), el.getAttribute("id")].forEach(function (a) { tokens = tokens.concat(nameTokens(a || "")); });
+    var has = function (list) { return list.some(function (w) { return tokens.indexOf(w) >= 0; }); };
+    return has(["user", "username", "login", "email", "identifier"]) && !has(["search", "query", "q", "otp", "totp", "2fa", "mfa", "code", "passcode", "token", "pin"]) && !inSearch(el);
+  }
   // an input that declares itself a one-time code, or a masked one whose name does, is never the password
   var passwords = vis.filter(function (el) { return el.type === "password" && coded.indexOf(el) < 0 && !maskedCode(el); });
   var pass = passwords.length === 1 ? passwords[0] : null;
@@ -143,7 +156,10 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
     user = named.length ? named[named.length - 1] : (before.length ? before[before.length - 1] : null);
   } else {
     var named2 = texts.filter(function (el) { return el.type === "email" || /(^|\s)(username|email)(\s|$)/.test(ac(el)); });
+    // a field declared as an identifier decides alone; only when there is none, one field whose name or id says so (and is no search field) is it
+    var byName2 = named2.length ? [] : texts.filter(userByName);
     if (named2.length === 1) user = named2[0];
+    else if (!named2.length && byName2.length === 1) user = byName2[0];
   }
   function later(el) { return el !== pass && el !== user && (!pass || (pass.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)); }
   // groups of single-digit boxes: 6 or 8 visible boxes in a row, in one form, with no other input between them

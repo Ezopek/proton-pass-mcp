@@ -724,6 +724,20 @@ class CodeFieldRules(unittest.TestCase):
         self.assertIn('el.type === "password" && !hasCodeHint(el) && nameClass(el) === "strong"', bf.CODE_RULES_JS)
         self.assertIn("!maskedCode(el)", bf.INSPECT_JS)
 
+    def test_a_username_only_step_takes_a_field_by_a_whole_token_of_its_name_or_id_and_never_a_search_field(self):
+        inspect = bf.INSPECT_JS.replace(bf.CODE_RULES_JS, "")
+        self.assertIn('has(["user", "username", "login", "email", "identifier"])', inspect)  # whole tokens (nameTokens), never a substring
+        self.assertIn('nameTokens(a || "")', inspect)
+        self.assertIn('!has(["search", "query", "q", ', inspect)
+        self.assertIn('n.localName === "search"', inspect)
+        self.assertIn('getAttribute("role") || "").toLowerCase() === "search"', inspect)
+        self.assertIn("n.parentNode || n.host", inspect)  # an open shadow root is crossed
+
+    def test_the_name_rule_decides_only_when_no_declared_username_field_exists_and_one_field_matches(self):
+        self.assertIn("var byName2 = named2.length ? [] : texts.filter(userByName);", bf.INSPECT_JS)
+        self.assertIn("if (named2.length === 1) user = named2[0];", bf.INSPECT_JS)
+        self.assertIn("else if (!named2.length && byName2.length === 1) user = byName2[0];", bf.INSPECT_JS)
+
     def test_the_write_script_types_nothing_unless_the_box_count_is_the_code_length(self):
         self.assertIn("g.length === plan.values[kinds[i]].length", bf.WRITE_JS)
         self.assertLess(bf.WRITE_JS.index("if (!whole()) return { code: \"form\" };"), bf.WRITE_JS.index("setter.call(el"))
