@@ -144,10 +144,15 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   function searchLike(el) {
     return tokensOf(el).some(function (w) { return w === "search" || w === "query" || w === "q"; }) || inSearch(el);
   }
-  // a code-named field (nameClass, the rule that picks the code) is never the username
+  // a field that names a code of any kind (also an e-mail or SMS one, which nameClass leaves out) is never the username
+  function codeNamed(el) {
+    var tokens = tokensOf(el), joined = tokens.join("");
+    return tokens.some(function (w) { return ["otp", "totp", "2fa", "tfa", "mfa", "twofa", "code", "passcode", "token", "pin"].indexOf(w) >= 0; }) ||
+      ["onetimecode", "twofactor", "authcode", "verificationcode", "otpcode", "otpattempt"].some(function (w) { return joined.indexOf(w) >= 0; });
+  }
   function userByName(el) {
     return tokensOf(el).some(function (w) { return ["user", "username", "login", "email", "identifier"].indexOf(w) >= 0; }) &&
-      !searchLike(el) && nameClass(el) === "";
+      !searchLike(el) && !codeNamed(el);
   }
   var passwords = vis.filter(function (el) { return el.type === "password" && coded.indexOf(el) < 0 && !maskedCode(el); });
   var pass = passwords.length === 1 ? passwords[0] : null;
