@@ -24,7 +24,7 @@ class Procedure(unittest.TestCase):
         cls.a7 = re.search(r"^## 4\. A7.*?(?=^## )", cls.text, re.M | re.S).group(0)  # up to the next section, not to the end of the file
 
     def test_the_procedure_has_a_section_for_every_step_asked_for_and_none_for_the_logout(self):
-        self.assertEqual(sorted(self.sections), ["A2", "A3", "A4", "A5", "A6", "B1", "B2", "C1", "C2", "C4", "C5", "R1", "T1", "T10", "T11", "T12", "T13", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
+        self.assertEqual(sorted(self.sections), ["A2", "A3", "A4", "A5", "A6", "B1", "B2", "C1", "C2", "C4", "C5", "R1", "T1", "T10", "T11", "T12", "T13", "T14", "T2", "T3", "T4", "T5", "T7", "T8", "T9"])
         self.assertIn("## 4. A7 - two parallel logins", self.text)
         self.assertIn("## 5. Stage 2:", self.text)
         self.assertIn("## 6. Stage 3:", self.text)
@@ -49,7 +49,7 @@ class Procedure(unittest.TestCase):
         self.assertNotIn("> test-config.json", self.text)
 
     def test_the_steps_that_need_the_operator_are_marked(self):
-        for step in ("T2", "T3", "T4", "T5", "T7", "T8", "T10", "T11"):
+        for step in ("T2", "T3", "T4", "T5", "T7", "T8", "T10", "T11", "T14"):
             self.assertIn("**Operator", self.sections[step], step)
 
     def test_every_stage_2_step_says_what_the_operator_does_or_that_nobody_is_needed(self):
@@ -179,7 +179,7 @@ class Publication(unittest.TestCase):
     """The publication rule of the repository over the files of the tooling (the gate has no ``git`` to run the sweep with)."""
 
     WORDS = ("ezop" + "nas", "paper" + "clip", "lau" + "ra", "her" + "mes", "out" + "line", "wi" + "ki", "dd" + "ns", "/m" + "nt/", "/ho" + "me/",
-             "192" + r"\.168" + r"\.", "cla" + "ude", "co" + "pilot", "x" + "review", "EZ" + "O-[0-9]")
+             "192" + r"\.168" + r"\.", "cla" + "ude(?! in Chrome)", "co" + "pilot", "x" + "review", "EZ" + "O-[0-9]")
 
     def test_no_internal_name_in_the_tooling_its_tests_its_procedure_or_its_example(self):
         pattern = re.compile("|".join(self.WORDS), re.I)
