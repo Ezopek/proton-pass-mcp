@@ -253,10 +253,10 @@ installed. It checks what only the real browser can show. Use no `--cdp-endpoint
 
 **Run:**
 1. Open `chrome://inspect/#remote-debugging` and turn the switch on. Start the site (`python3 -B -I acceptance serve`), open `/plain` of origin A
-   in a tab that Claude in Chrome drives, and ask for a sign-in on origin A. Click "Allow" when Chrome asks. Repeat the sign-in three times in
-   the same server session and count the prompts. (U1)
+   in a tab that Claude in Chrome drives, and ask for a sign-in on origin A. Click "Allow" when Chrome asks. Repeat the sign-in twice (open `/plain` again before each) in
+   the same server session, and count the prompts for the three sign-ins. (U1)
 2. While Claude in Chrome is working in the same tab, run the sign-in again: `login` must attach to that tab. (U2)
-3. Quit Chrome completely and start it again. Look at `chrome://inspect/#remote-debugging`. (U5)
+3. Quit Chrome completely and start it again. Look at `chrome://inspect/#remote-debugging`, record whether the switch is still on (U5), and turn it on if it is off.
 4. Run the sign-in once more with a fresh `reset`; read the receipt and `state`, then ask Claude in Chrome for something in the tab, for example the
    page's title.
 5. Turn the switch off.
