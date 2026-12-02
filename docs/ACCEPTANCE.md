@@ -6,7 +6,7 @@ in `acceptance/` runs nothing against an account by itself: it serves the synthe
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
 exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
-Stage 1 is T1-T5, T7-T13 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
+Stage 1 is T1-T5, T7-T14 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
 offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
@@ -245,6 +245,29 @@ the name or id) or a field with a code word in its name, and two such fields mea
 **Run:** open `/userstep` of origin A (the saved login of T2 for origin A), run `reset` and ask for a sign-in on origin A. **Operator:** approve the prompt.
 **Look at:** the receipt; `state`; the tab, which must have left the form for the `/userstep/home` page.
 **Pass:** the receipt is `ok` / `none` with `username` in `filled` and not `password` or `otp`; `state` shows one accepted login for variant `userstep`.
+
+### T14 - route B: the user's own Chrome through its remote-debugging switch (operator)
+
+Run by the operator by hand, on a Chrome 144 or newer with a test profile or a test account that holds nothing real, and with Claude in Chrome
+installed. It checks what only the real browser can show. Use no `--cdp-endpoint` and no `--browser-user-data-dir`.
+
+**Run:**
+1. Open `chrome://inspect/#remote-debugging` and turn the switch on. Start the site (`python3 -B -I acceptance serve`), open `/plain` of origin A
+   in a tab that Claude in Chrome drives, and ask for a sign-in on origin A. Click "Allow" when Chrome asks. Repeat the sign-in three times in
+   the same server session and count the prompts. (U1)
+2. While Claude in Chrome is working in the same tab, run the sign-in again: `login` must attach to that tab. (U2)
+3. Quit Chrome completely and start it again. Look at `chrome://inspect/#remote-debugging`. (U5)
+4. Run the sign-in once more with a fresh `reset`; read the receipt and `state`, then ask Claude in Chrome for something in the tab, for example the
+   page's title.
+5. Turn the switch off.
+**Operator:** all of it; the assistant only reads what you report.
+
+**Look at:** the receipt; `state`; the tab; Chrome's prompts. **Record:** U1 - whether Chrome asked "Allow" on every connection, and the number of prompts for the three sign-ins; U2 - whether `login` attached
+to the tab Claude in Chrome drives; U5 - whether the switch is still on after the restart.
+**Pass:** the receipt is `ok` / `none`; the page shows signed in after the submit (`state` shows the accepted login, the tab is on `/plain/home`); the password
+field is empty at the end (the read-back check the receipt reports); Claude in Chrome still works in that tab; the model never shows the password
+in any message or tool result. **Then record U3:** whether the model chooses `login` on its own when asked to sign in (as in T2), or reaches for
+another way.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 

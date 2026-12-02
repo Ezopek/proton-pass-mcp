@@ -151,10 +151,34 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
     personal data, not secrets. The audit line keeps its fields (`tool`, `vault`, `item_id`, `outcome`, `code`, `time`); no address, prefix, mailbox, contact
     or title is written to it, and `item_id` is the new id for a `create_alias` whose id is known.
 
-**Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client (`--cdp-endpoint HOST:PORT`, default
-`127.0.0.1:9222`). The browser must be started with remote debugging on that address and have the page open; the endpoint gives full
-control of the browser, so keep it on a loopback or otherwise private address. Approval of each `login` is the MCP client's permission
-prompt on that tool, configured on the client side; the server has no approval code of its own.
+**Browser.** `login` talks to the browser's DevTools endpoint with its own standard-library client. This is not an official Anthropic or Proton
+integration. Approval of each `login` is the MCP client's permission prompt on that tool, configured on the client side; the server has no
+approval code of its own. Claude in Chrome has its own sign-in rules; they are not changed by this server. There are two ways to connect.
+
+*Route B (main): your normal Chrome and its remote-debugging switch (Chrome 144 or newer).*
+
+1. In Chrome open `chrome://inspect/#remote-debugging` and turn the switch on.
+2. Start `login`. Chrome shows an "Allow" prompt for the connection; click "Allow" only for a connection you started yourself.
+3. Turn the switch off when you are done.
+
+**Warning:** while the switch is on, any local process that asks can reach your normal profile, with its sign-ins and cookies. Chrome's
+"Allow" prompt is the only barrier. Click "Allow" only for a connection you started, and turn the switch off after work.
+
+Lookup order, with no option given: the `DevToolsActivePort` file in the default Chrome Stable user-data directory
+(`~/.config/google-chrome` on Linux, `~/Library/Application Support/Google/Chrome` on macOS, `%LOCALAPPDATA%\Google\Chrome\User Data` on
+Windows), then `127.0.0.1:9222`. `--cdp-endpoint HOST:PORT` names the endpoint and turns the lookup off. `--browser-user-data-dir DIR` points the
+lookup at another user-data directory (Edge, Brave, Chrome Beta or Canary, Chromium); it cannot be combined with `--cdp-endpoint`. The switch's
+behaviour on Linux and Windows is not yet checked.
+
+*Route A (fallback): a dedicated browser.* Start a separate browser with one command, for example
+
+```sh
+google-chrome --remote-debugging-port=9222 --user-data-dir=/path/to/separate-profile
+```
+
+The profile directory must not be your normal one, and the page to sign in on must be open in it. With the default lookup, `login` falls back to
+`127.0.0.1:9222` when no `DevToolsActivePort` file is found; `--cdp-endpoint 127.0.0.1:9222` names it directly. In both routes the endpoint gives
+full control of the browser, so keep it on a loopback or otherwise private address.
 
 **Install.** Copy `server.py` and the `protonpass_tools/` directory side by side into one directory, for example
 `~/.local/share/proton-pass-mcp/`, and register this command with your MCP client (the system Python, isolated mode):
@@ -163,7 +187,7 @@ prompt on that tool, configured on the client side; the server has no approval c
 /usr/bin/python3 -B -I ~/.local/share/proton-pass-mcp/server.py
 ```
 
-Optional arguments: `--config FILE`, `--audit-log FILE` and `--cdp-endpoint HOST:PORT` (the defaults below and above).
+Optional arguments: `--config FILE`, `--audit-log FILE`, `--cdp-endpoint HOST:PORT` and `--browser-user-data-dir DIR` (the defaults below and above).
 
 **Configuration.** One JSON file, by default `~/.config/proton-pass-mcp/config.json` (create it mode 0600 in a 0700 directory). It uses
 the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork
