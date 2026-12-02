@@ -18,10 +18,14 @@ from protonpass_tools import browser_fill as bf
 class FakePage:
     """The state of one tab: its origin, which fields exist, a document identity (loader) and the DOM values written so far."""
 
-    def __init__(self, origin="https://one.example.invalid", fields=("username", "password"), has_form=True):
+    def __init__(self, origin="https://one.example.invalid", fields=("username", "password"), has_form=True, formless=False, button=True):
         self.origin = origin
         self.fields = {kind: kind in fields for kind in bf.FIELDS}
-        self.has_form = has_form
+        self.has_form = has_form and not formless
+        self.formless = formless  # the fields sit in no <form>: the page is submitted by a click on its one button, else by an Enter
+        self.button = button  # formless only: the inspection found the one sign-in button
+        self.focused = False  # formless, no button: the write script left the focus on the last field and asked for an Enter
+        self.enters = 0  # trusted Enter key events that reached the page
         self.loader = 1
         self.context = None
         self.contexts = 0
@@ -89,6 +93,13 @@ class FakeCapture:
         page = self.page
         if method == "Page.getFrameTree":
             return {"id": 1, "result": {"frameTree": {"frame": {"id": "FRAME-1", "loaderId": "LOADER-%d" % page.loader}}}}
+        if method == "Input.dispatchKeyEvent":
+            if params.get("type") == "keyDown" and params.get("key") == "Enter" and page.focused:
+                page.enters += 1
+                page.submits += 1
+                if page.on_submit is not None:
+                    page.on_submit(page)
+            return {"id": 4, "result": {}}
         if method == "Page.createIsolatedWorld":
             page.contexts += 1
             page.context = page.contexts
@@ -101,7 +112,8 @@ class FakeCapture:
     @staticmethod
     def _inspect(page, nonce):
         page.nonce = nonce
-        return {"origin": page.origin, "fields": dict(page.fields), "form": page.has_form, "action": page.action_same}
+        return {"origin": page.origin, "fields": dict(page.fields), "form": page.has_form, "action": page.action_same,
+                "formless": page.formless}
 
     @staticmethod
     def _write(page, plan):
@@ -110,7 +122,7 @@ class FakeCapture:
         if page.origin != plan["origin"]:
             return {"code": "origin"}
         kinds = [kind for kind in bf.FIELDS if kind in plan["values"]]
-        if not page.has_form or not page.action_same or not all(page.fields[kind] for kind in kinds):
+        if not (page.has_form or page.formless) or not page.action_same or not all(page.fields[kind] for kind in kinds):
             return {"code": "form"}  # all fields in one form that posts to this origin, or nothing is written
         filled = []
         for kind in [kind for kind in kinds if kind != page.vanish]:
@@ -124,12 +136,16 @@ class FakeCapture:
                 page.action_same = False
         if not page.action_same:
             return {"code": "action", "filled": filled}
-        submitted = len(filled) == len(kinds)
+        whole = len(filled) == len(kinds)
+        if whole and page.formless and not page.button:
+            page.focused = True
+            return {"code": "ok", "filled": filled, "submitted": False, "enter": True}
+        submitted = whole
         if submitted:
             page.submits += 1
             if page.on_submit is not None:
                 page.on_submit(page)
-        return {"code": "ok", "filled": filled, "submitted": submitted}
+        return {"code": "ok", "filled": filled, "submitted": submitted, "enter": False}
 
     @staticmethod
     def _clear(page, plan):

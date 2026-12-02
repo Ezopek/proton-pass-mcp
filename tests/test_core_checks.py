@@ -18,7 +18,7 @@ VOCAB_CODES = {"none", "unknown_operation", "invalid_request", "invalid_reason",
                # CHANGED (browser login fill): the fill tool's own refusals
                "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
                # CHANGED (login item title): the title check's refusals
-               "title_mismatch", "title_not_unique",
+               "title_mismatch", "title_not_unique", "form_not_submittable",
                # CHANGED (create_alias): the chosen mailbox address is part of another mailbox's address
                "mailbox_not_unique",
                # CHANGED (run_with_secret): how a command ends
