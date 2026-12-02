@@ -701,9 +701,10 @@ class CodeFieldRules(unittest.TestCase):
 
     def test_the_clean_up_chooses_by_the_same_functions_as_the_inspection_and_tracks_every_box(self):
         secretish = bf.CLEAR_JS[bf.CLEAR_JS.index("function secretish"):bf.CLEAR_JS.index("function scan")]
-        for call in ("shortCode(el)", "namedCode(el)", "boxMember(el)"):
+        for call in ("shortCode(el)", "namedCode(el)"):
             self.assertIn(call, secretish)
             self.assertIn(call, bf.INSPECT_JS.replace(bf.CODE_RULES_JS, ""))
+        self.assertNotIn("boxMember", secretish)
         self.assertIn("concat(st.boxes || [])", bf.CLEAR_JS)
 
     def test_the_rule_text_has_the_words_the_design_names_and_the_exclusions(self):
@@ -726,5 +727,5 @@ class CodeFieldRules(unittest.TestCase):
         self.assertIn("else if (coded.length === 1) otp = coded[0];", bf.INSPECT_JS)
         self.assertIn("coded.every(function (el) { return own[0].indexOf(el) >= 0; })", bf.INSPECT_JS)
 
-    def test_the_clean_up_does_not_take_a_lone_field_without_maxlength_for_a_box(self):
-        self.assertIn("(boxMember(el) && el.maxLength === 1)", bf.CLEAR_JS)
+    def test_the_clean_up_never_takes_an_untracked_field_for_a_box_by_its_shape(self):
+        self.assertNotIn("boxMember(el)", bf.CLEAR_JS.replace(bf.CODE_RULES_JS, ""))
