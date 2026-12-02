@@ -48,6 +48,8 @@ CODE_SHAPES = {
                     'placeholder="Confirmation code"><label><input type="checkbox" name="trusted_device"> Trust this device</label>', ("totp_code",), True),
     "otpmasked": ('<label>Code <input name="totp" type="password"></label>', ("totp",), False),
     "otprecovery": ('<label>Recovery code <input name="recovery_code" type="text" inputmode="numeric"></label>', ("recovery_code",), True),
+    "otpsmsnum": ('<label>SMS code <input name="sms_code" type="text" maxlength="6" inputmode="numeric"></label>', ("sms_code",), True),
+    "otprecoverynum": ('<label>Recovery code <input name="recovery_code" type="text" maxlength="8" inputmode="numeric"></label>', ("recovery_code",), True),
     "otpsms": ('<label>SMS code <input name="sms_code" type="text" inputmode="numeric"></label>', ("sms_code",), True),
     "otpweak": ('<label>Code <input name="code" type="text"></label>', ("code",), True),  # a weak word, no hint, no maxlength: a code field
     "otplong": ('<label>Code <input name="otp" type="text" maxlength="64"></label>', ("otp",), True),

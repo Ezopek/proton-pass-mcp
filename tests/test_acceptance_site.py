@@ -250,6 +250,9 @@ class CodeShapes(unittest.TestCase):
         self.assertIn('name="recovery_code"', self.page("otprecovery"))
         self.assertIn('inputmode="numeric"', self.page("otprecovery"))
         self.assertIn('name="sms_code"', self.page("otpsms"))
+        for variant, name, length in (("otpsmsnum", "sms_code", "6"), ("otprecoverynum", "recovery_code", "8")):
+            for part in ('name="%s"' % name, 'maxlength="%s"' % length, 'inputmode="numeric"'):
+                self.assertIn(part, self.page(variant))
         self.assertIn('name="code" type="text">', self.page("otpweak"))
         self.assertIn('maxlength="64"', self.page("otplong"))
         self.assertEqual(self.page("otptwo").count("<input"), 2)

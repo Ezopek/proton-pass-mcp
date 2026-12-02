@@ -714,6 +714,12 @@ class CodeFieldRules(unittest.TestCase):
         self.assertIn("el.maxLength === -1", bf.CODE_RULES_JS)  # an absent maxlength is accepted, a long one is not
         self.assertIn("el.maxLength <= 10", bf.CODE_RULES_JS)
 
+    def test_the_exclusions_stop_the_short_numeric_rule_too_but_not_a_declared_one_time_code(self):
+        self.assertEqual(bf.CODE_RULES_JS.count("function excludedName("), 1)
+        self.assertIn("if (excludedName(el)) return \"\";", bf.CODE_RULES_JS)
+        self.assertIn("(hasCodeHint(el) || !excludedName(el))", bf.CODE_RULES_JS)
+        self.assertEqual(bf.CODE_RULES_JS.count('"backup"'), 1)  # the list exists once, shared by both rules
+
     def test_a_masked_field_with_a_strong_code_name_is_not_the_password_but_a_weak_name_keeps_it_one(self):
         self.assertIn('el.type === "password" && !hasCodeHint(el) && nameClass(el) === "strong"', bf.CODE_RULES_JS)
         self.assertIn("!maskedCode(el)", bf.INSPECT_JS)

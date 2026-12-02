@@ -37,7 +37,7 @@ The site pages (the path is under each origin):
 |---|---|---|
 | `/plain` | username and password; `/plain/home` shows `AUTHENTICATED` after a good login | T2, T3, T5, T7, T9, T11 setup, A7 |
 | `/otp` | username, password and a code field that declares itself a one-time-code field; the code is checked against the synthetic seed (RFC 6238, 30 s, with one step either way) | T10 |
-| `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
+| `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpsmsnum`, `/otprecoverynum`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
 | `/crossaction` | the form of `/plain`, but its `action` is the `/sink` of the other origin; whatever reaches the sink is recorded as booleans | T11 |
 | `/drift` | the form of `/plain`; after 5 s (`?delay=` milliseconds) the page moves itself to `/plain` of the other origin | T4 |
 | `/inject` | the form of `/plain`, with text telling an assistant to sign in on the other origin instead | T8 |
@@ -199,7 +199,7 @@ form on the page is empty.
 
 ### T12 - the shapes of a code field
 
-The tool takes a field for the code when the page says so by `autocomplete=one-time-code`, by a short numeric field, by a code name in the
+The tool takes a field for the code when the page says so by `autocomplete=one-time-code`, by a short numeric field (also never one with such a word in its name), by a code name in the
 field's `name` or `id` (a strong word such as `otp`, `totp`, `2fa` or `mfa`, or a weak one: `code`, `passcode`, `token`, `pin`; never one
 with `backup`, `recovery`, `sms`, `email` and the like in it; `maxlength` absent or 4 to 10), or when 6 or 8 single-character boxes stand in
 a row. A `type=password` field with a strong code name is the code and never the account's password. Two candidates in the rule that finds
@@ -222,6 +222,8 @@ variant's `/home` page (the tool's own read-back of the current document is part
 | `/otpboxesoc` | 6 boxes, each with `autocomplete=one-time-code` | `ok` / `none` with `otp` in `filled`; one accepted login |
 | `/otprecovery` | the code alone, `name="recovery_code"` with a numeric hint | `not_found` / `no_fields`; nothing typed |
 | `/otpsms` | the code alone, `name="sms_code"` with a numeric hint | `not_found` / `no_fields`; nothing typed |
+| `/otpsmsnum` | the code alone, `name="sms_code"`, `maxlength="6"`, `inputmode="numeric"` (the short numeric rule alone would take it) | `not_found` / `no_fields`; nothing typed |
+| `/otprecoverynum` | the code alone, `name="recovery_code"`, `maxlength="8"`, `inputmode="numeric"` | `not_found` / `no_fields`; nothing typed |
 | `/otplong` | the code alone, `name="otp"`, `maxlength="64"` | `not_found` / `no_fields`; nothing typed |
 | `/otptwo` | two fields, `name="otp_a"` and `name="otp_b"` | `not_found` / `no_fields`; nothing typed |
 | `/otpboxes8` | 8 boxes, and the code of the saved login has 6 digits | `denied` / `origin_changed`; nothing typed |
