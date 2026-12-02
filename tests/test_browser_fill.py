@@ -726,9 +726,11 @@ class CodeFieldRules(unittest.TestCase):
 
     def test_a_username_only_step_takes_a_field_by_a_whole_token_of_its_name_or_id_and_never_a_search_field(self):
         inspect = bf.INSPECT_JS.replace(bf.CODE_RULES_JS, "")
-        self.assertIn('has(["user", "username", "login", "email", "identifier"])', inspect)  # whole tokens (nameTokens), never a substring
+        self.assertIn('["user", "username", "login", "email", "identifier"].indexOf(w) >= 0', inspect)  # whole tokens (nameTokens), never a substring
         self.assertIn('nameTokens(a || "")', inspect)
-        self.assertIn('!has(["search", "query", "q", ', inspect)
+        self.assertIn('w === "search" || w === "query" || w === "q"', inspect)
+        self.assertIn('!searchLike(el) && nameClass(el) === ""', inspect)  # a code-named field is never the username
+        self.assertIn("texts.filter(function (el) { return !searchLike(el) && (el.type", inspect)  # a search field never shadows the rule
         self.assertIn('n.localName === "search"', inspect)
         self.assertIn('getAttribute("role") || "").toLowerCase() === "search"', inspect)
         self.assertIn("n.parentNode || n.host", inspect)  # an open shadow root is crossed

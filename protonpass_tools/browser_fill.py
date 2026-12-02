@@ -136,13 +136,19 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
     }
     return false;
   }
-  function userByName(el) {
+  function tokensOf(el) {
     var tokens = [];
     [el.getAttribute("name"), el.getAttribute("id")].forEach(function (a) { tokens = tokens.concat(nameTokens(a || "")); });
-    var has = function (list) { return list.some(function (w) { return tokens.indexOf(w) >= 0; }); };
-    return has(["user", "username", "login", "email", "identifier"]) && !has(["search", "query", "q", "otp", "totp", "2fa", "mfa", "code", "passcode", "token", "pin"]) && !inSearch(el);
+    return tokens;
   }
-  // an input that declares itself a one-time code, or a masked one whose name does, is never the password
+  function searchLike(el) {
+    return tokensOf(el).some(function (w) { return w === "search" || w === "query" || w === "q"; }) || inSearch(el);
+  }
+  // a code-named field (nameClass, the rule that picks the code) is never the username
+  function userByName(el) {
+    return tokensOf(el).some(function (w) { return ["user", "username", "login", "email", "identifier"].indexOf(w) >= 0; }) &&
+      !searchLike(el) && nameClass(el) === "";
+  }
   var passwords = vis.filter(function (el) { return el.type === "password" && coded.indexOf(el) < 0 && !maskedCode(el); });
   var pass = passwords.length === 1 ? passwords[0] : null;
   var texts = vis.filter(function (el) { return el !== pass && coded.indexOf(el) < 0 && (el.type === "text" || el.type === "email"); });
@@ -155,7 +161,7 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
     var named = before.filter(function (el) { return /(^|\s)(username|email)(\s|$)/.test(ac(el)); });
     user = named.length ? named[named.length - 1] : (before.length ? before[before.length - 1] : null);
   } else {
-    var named2 = texts.filter(function (el) { return el.type === "email" || /(^|\s)(username|email)(\s|$)/.test(ac(el)); });
+    var named2 = texts.filter(function (el) { return !searchLike(el) && (el.type === "email" || /(^|\s)(username|email)(\s|$)/.test(ac(el))); });
     // a field declared as an identifier decides alone; only when there is none, one field whose name or id says so (and is no search field) is it
     var byName2 = named2.length ? [] : texts.filter(userByName);
     if (named2.length === 1) user = named2[0];
