@@ -107,10 +107,9 @@ CODE_RULES_JS = r"""
   }
 """
 
-# -- page scripts: static text, run as function declarations in the isolated world (arguments travel as CDP argument values) -----------
-INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
-  var st = { nonce: nonce, els: {} };
-  globalThis.__ppFill = st;
+# What both the inspection and the write script need to judge a page without a <form> (one text, pasted into both): the owner of a field read
+# through the prototype getter (a page script cannot shadow it), the tree walk through open shadow roots, and the same visibility rule for fields and buttons.
+DOM_JS = r"""
   function visible(el) {
     if (!el.isConnected || el.disabled || el.readOnly) return false;
     var rects = el.getClientRects();
@@ -118,11 +117,44 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
     var cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none";
   }
-  var inputs = [];
+  // the form that owns an input or a button, by the prototype getter (not el.form); anything else has none
+  function ownerOf(el) {
+    var tag = el.localName;
+    if (tag !== "input" && tag !== "button") return null;
+    return Object.getOwnPropertyDescriptor(tag === "input" ? HTMLInputElement.prototype : HTMLButtonElement.prototype, "form").get.call(el);
+  }
+  function up(n) { return n.parentNode || n.host || null; }
+  function inside(root, el) { for (var n = el; n; n = up(n)) { if (n === root) return true; } return false; }
+  // is b after a in document order; the tree of an open shadow root counts as before the light children of its host
+  function after(a, b) {
+    function chain(n) { var c = []; for (; n; n = up(n)) c.unshift(n); return c; }
+    var ca = chain(a), cb = chain(b), i = 0;
+    while (i < ca.length && i < cb.length && ca[i] === cb[i]) i++;
+    if (i === ca.length || i === cb.length) return false;
+    if (ca[i].nodeType === 11) return true;
+    if (cb[i].nodeType === 11) return false;
+    return !!(ca[i].compareDocumentPosition(cb[i]) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+  // a button of the page that may submit it: it has no owner form, is shown and enabled
+  function usable(el) { return visible(el) && el.getAttribute("aria-disabled") !== "true" && ownerOf(el) === null; }
+"""
+
+# -- page scripts: static text, run as function declarations in the isolated world (arguments travel as CDP argument values) -----------
+INSPECT_JS = r"""function (nonce) {/*CODE_RULES*//*DOM*/
+  var st = { nonce: nonce, els: {} };
+  globalThis.__ppFill = st;
+  var inputs = [], controls = [];
+  function isControl(el) {
+    var type = (el.getAttribute("type") || "").toLowerCase();
+    if (el.localName === "button") return type === "" || type === "submit" || type === "button";
+    if (el.localName === "input") return type === "submit" || type === "button" || type === "image";
+    return (el.getAttribute("role") || "").toLowerCase() === "button" && !(el.localName === "a" && el.hasAttribute("href"));
+  }
   (function walk(root) {
     var all = root.querySelectorAll("*");
     for (var i = 0; i < all.length; i++) {
       if (all[i].tagName === "INPUT") inputs.push(all[i]);
+      if (isControl(all[i])) controls.push(all[i]);
       if (all[i].shadowRoot) walk(all[i].shadowRoot);
     }
   })(document);
@@ -161,7 +193,7 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   var user = null;
   if (pass) {
     var before = texts.filter(function (el) {
-      return (!pass.form || el.form === pass.form) && (el.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return (!ownerOf(pass) || ownerOf(el) === ownerOf(pass)) && (el.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     var named = before.filter(function (el) { return /(^|\s)(username|email)(\s|$)/.test(ac(el)); });
     user = named.length ? named[named.length - 1] : (before.length ? before[before.length - 1] : null);
@@ -179,7 +211,7 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
   inputs.forEach(function (el) {
     if (el.type === "hidden") return;
     var ok = visible(el) && later(el) && boxMember(el);
-    if (ok && run.length && run[0].form !== el.form) flush();
+    if (ok && run.length && ownerOf(run[0]) !== ownerOf(el)) flush();
     if (ok) run.push(el); else flush();
   });
   flush();
@@ -205,40 +237,99 @@ INSPECT_JS = r"""function (nonce) {/*CODE_RULES*/
       }
     }
   }
+  // a page whose fields sit in no <form>: the secret fields (or, on a username-only step, the username) have no owner. Then the button that
+  // submits is the one in the area R around the last of them, and the login field of a password step is the one in R (no R: a named one)
+  function noOwner(el) { return ownerOf(el) === null; }
+  var WORDS = ["login", "signin", "logon", "submit", "continue", "next", "verify", "confirm"];
+  var EXCLUDED = ["google", "apple", "facebook", "microsoft", "github", "sso", "passkey", "register", "signup", "create", "forgot", "reset", "cancel",
+                  "back", "show", "hide", "toggle", "resend", "send", "pay", "buy", "order", "delete", "remove"];
+  // whole words of the attributes and the text of a control (never a substring); "sign in" and "log in" also as one word
+  function wordsOf(el) {
+    var parts = [];
+    ["id", "name", "class", "aria-label", "title", "value"].forEach(function (a) {
+      var v = el.getAttribute(a);
+      if (v) parts.push(v.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"));
+    });
+    parts.push(el.textContent || "");
+    var words = parts.join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean), out = words.slice();
+    for (var i = 0; i + 1 < words.length; i++) {
+      if ((words[i] === "sign" || words[i] === "log") && (words[i + 1] === "in" || words[i + 1] === "on")) out.push(words[i] + words[i + 1]);
+    }
+    return out;
+  }
+  function inList(list) { return function (w) { return list.indexOf(w) >= 0; }; }
+  // from the anchor up, ancestor by ancestor (a shadow host counts), the first level with exactly one candidate after the anchor: an explicit
+  // type=submit one, else one with a sign-in word and no excluded word. Two or more at a level end the search.
+  function findButton(anchor) {
+    for (var level = up(anchor); level && level !== document.documentElement && level !== document; level = up(level)) {
+      if (level.nodeType !== 1) continue;
+      var cands = controls.filter(function (c) { return inside(level, c) && usable(c) && after(anchor, c); });
+      var submits = cands.filter(function (c) { return (c.getAttribute("type") || "").toLowerCase() === "submit"; });
+      if (submits.length === 1) return { button: submits[0], region: level };
+      if (submits.length > 1) return null;
+      var wordy = cands.filter(function (c) { var w = wordsOf(c); return w.some(inList(WORDS)) && !w.some(inList(EXCLUDED)); });
+      if (wordy.length === 1) return { button: wordy[0], region: level };
+      if (wordy.length > 1) return null;
+    }
+    return null;
+  }
+  var secrets = [pass].concat(boxes || [otp]).filter(Boolean);
+  var formless = secrets.length ? secrets.every(noOwner) : !!user && noOwner(user);
+  var button = null;
+  if (formless) {
+    var anchor = secrets.length ? secrets.reduce(function (a, b) { return after(a, b) ? b : a; }) : user;
+    var hit = findButton(anchor);
+    if (pass) {
+      var cand = texts.filter(function (el) { return !searchLike(el) && after(el, pass); });
+      var isNamed = function (el) { return el.type === "email" || /(^|\s)(username|email)(\s|$)/.test(ac(el)) || userByName(el); };
+      var pool = hit ? cand.filter(function (el) { return inside(hit.region, el); }) : cand.filter(isNamed);
+      var nm = pool.filter(function (el) { return /(^|\s)(username|email)(\s|$)/.test(ac(el)); });
+      user = nm.length ? nm[nm.length - 1] : (pool.length ? pool[pool.length - 1] : null);
+    }
+    var every = [user, pass].concat(boxes || [otp]).filter(Boolean);
+    formless = every.every(noOwner);  // an owned login field beside secret fields without owner: a page half in a form
+    if (formless && hit && every.every(function (el) { return inside(hit.region, el); })) button = hit.button;
+  }
   st.els = { username: user, password: pass, otp: otp };
   st.boxes = boxes;
+  st.formless = formless;
+  st.button = button;
   // submittable: every field found is in one <form> that can requestSubmit (an identifier-only step is its single field)
   var found = [user, pass].concat(boxes || [otp]).filter(Boolean);
-  var form = found.length ? found[0].form : null;
-  var one = !!form && typeof form.requestSubmit === "function" && found.every(function (el) { return el.form === form; });
+  var form = found.length ? ownerOf(found[0]) : null;
+  var one = !!form && typeof form.requestSubmit === "function" && found.every(function (el) { return ownerOf(el) === form; });
   // the form's target must have the page's origin: the prototype getter (not form.action, which a field named "action" shadows) gives the resolved URL
   var same = true;
   if (form) {
     try { same = new URL(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form)).origin === location.origin; }
     catch (e) { same = false; }
   }
-  return { origin: location.origin, fields: { username: !!user, password: !!pass, otp: !!otp }, form: one, action: same };
-}""".replace("/*CODE_RULES*/", CODE_RULES_JS)
+  return { origin: location.origin, fields: { username: !!user, password: !!pass, otp: !!otp }, form: one, action: same,
+           formless: formless && found.length > 0 };
+}""".replace("/*CODE_RULES*/", CODE_RULES_JS).replace("/*DOM*/", DOM_JS)
 
-WRITE_JS = r"""function (plan) {
+WRITE_JS = r"""function (plan) {/*DOM*/
   var st = globalThis.__ppFill;
   if (!st || st.nonce !== plan.nonce) return { code: "nonce" };
   if (location.origin !== plan.origin) return { code: "origin" };
   var kinds = ["username", "password", "otp"].filter(function (kind) { return typeof plan.values[kind] === "string"; });
   // a code field is one element, or the boxes the inspection found (one character each)
   var groups = kinds.map(function (kind) { return kind === "otp" && st.boxes ? st.boxes : [st.els[kind]]; });
-  var form = groups.length && groups[0][0] ? groups[0][0].form : null;
+  // a page without a <form> (the inspection found no owner): the fields must still have none; otherwise the one form of them
+  var formless = st.formless === true;
+  var form = !formless && groups.length && groups[0][0] ? ownerOf(groups[0][0]) : null;
   // the page may have changed since the inspection (also inside the loop below, by an input listener): all fields, one form that posts to this origin, or nothing
   function sameAction() {
+    if (formless) return groups.every(function (g) { return g.every(function (el) { return !el || !el.isConnected || ownerOf(el) === null; }); });
     try { return new URL(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form)).origin === location.origin; }
     catch (e) { return false; }
   }
   // boxes: exactly one per character of the code, else nothing is typed
   function whole() {
-    return !!form && typeof form.requestSubmit === "function" && sameAction() &&
+    return (formless || (!!form && typeof form.requestSubmit === "function")) && sameAction() &&
       groups.every(function (g, i) {
         return (g.length === 1 || g.length === plan.values[kinds[i]].length) &&
-          g.every(function (el) { return el && el.isConnected && el.form === form; });
+          g.every(function (el) { return el && el.isConnected && ownerOf(el) === (formless ? null : form); });
       });
   }
   if (!whole()) return { code: "form" };
@@ -259,13 +350,23 @@ WRITE_JS = r"""function (plan) {
     if (typed === groups[i].length) filled.push(kind);
   });
   if (moved || !sameAction()) return { code: "action", filled: filled };  // typed, but the form no longer posts to this origin: not submitted, not success
-  var submitted = false;
+  var submitted = false, enter = false;
   if (filled.length === kinds.length && whole()) {
-    form.requestSubmit();
-    submitted = true;
+    if (!formless) {
+      form.requestSubmit();
+      submitted = true;
+    } else if (st.button) {
+      // the one sign-in button of the inspection, still there, shown, enabled and owned by no form; else nothing is clicked
+      if (st.button.isConnected && usable(st.button)) { st.button.click(); submitted = true; }
+    } else {
+      // no one button: the host sends a trusted Enter to the last field typed
+      var lastGroup = groups[groups.length - 1];
+      lastGroup[lastGroup.length - 1].focus();
+      enter = true;
+    }
   }
-  return { code: "ok", filled: filled, submitted: submitted };
-}"""
+  return { code: "ok", filled: filled, submitted: submitted, enter: enter };
+}""".replace("/*DOM*/", DOM_JS)
 
 # The final check. It holds no value and needs no state: it finds the password and code fields of the current top-level document itself
 # (type=password or a password / one-time-code autocomplete hint, or any field the shared code rules (CODE_RULES_JS) accept: a short numeric field, a field
@@ -401,7 +502,7 @@ def _inspect(page, nonce, requested):
         origin = url_origin(found["origin"]) if type(found["origin"]) is str else None
         fields = found["fields"]
         if not (type(fields) is dict and all(type(fields.get(kind)) is bool for kind in FIELDS)
-                and type(found["form"]) is bool and type(found["action"]) is bool):
+                and type(found["form"]) is bool and type(found["action"]) is bool and type(found["formless"]) is bool):
             raise ValueError("fields")
     except Exception:  # noqa: BLE001 - no handle, no page, a CDP error or a malformed reply: never carry its text
         raise _Stop(_result(BROWSER_REQUIRED)) from None
@@ -409,8 +510,10 @@ def _inspect(page, nonce, requested):
         raise _Stop(_result(ORIGIN_CHANGED))  # the tab moved on since it was chosen (an opaque origin names no site and never equals)
     if not any(fields.values()):
         raise _Stop(_result(NO_FIELDS))
+    if found["formless"]:
+        return dict({kind: fields[kind] for kind in FIELDS}, formless=True)  # the Core decides whether this vault may fill a page without a form
     if not found["form"]:
-        raise _Stop(_result(FORM_NOT_SUBMITTABLE))  # a form is always submitted: with none to submit nothing is typed, nothing is asked for
+        raise _Stop(_result(FORM_NOT_SUBMITTABLE))  # fields in no one form (some in one, some not): nothing is typed, nothing is asked for
     if not found["action"]:
         raise _Stop(_result(ORIGIN_CHANGED))  # the form would send what is typed to another origin: nothing is typed, nothing is asked for
     return {kind: fields[kind] for kind in FIELDS}
@@ -423,16 +526,34 @@ class Wrote:
         self.verdict, self.filled, self.submitted, self.touched = verdict, filled, submitted, touched
 
 
+def _enter(page, started):
+    """The trusted Enter on the field the write script focused. False (nothing sent) when the write call has used up its time; the 4 s code margin
+    of the Core does not change. A CDP error is the caller's: the key may have arrived."""
+    left = WRITE_TIMEOUT_S - (time.monotonic() - started)
+    if left <= 0:
+        return False
+    for kind in ("keyDown", "keyUp"):
+        key = {"type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13}
+        if kind == "keyDown":
+            key["text"] = "\r"
+        page.call("Input.dispatchKeyEvent", key, left)
+    return True
+
+
 def _write(page, plan):
     """The one write call. Never raises: every failure is a ``Wrote``."""
     try:
+        started = time.monotonic()
         done = page.run(WRITE_JS, plan, WRITE_TIMEOUT_S)
         if done.get("code") != "ok":
             return Wrote(ORIGIN_CHANGED, None, None, done.get("code") not in ("nonce", "origin", "form"))  # these three wrote nothing
         if type(done.get("submitted")) is not bool or not isinstance(done.get("filled"), list):
             return Wrote(ORIGIN_CHANGED, None, None, True)
         filled = [kind for kind in FIELDS if kind in done["filled"]]
-        return Wrote(None if filled else NO_FIELDS, filled, done["submitted"], bool(filled))
+        submitted = done["submitted"]
+        if done.get("enter") is True:  # a page without a <form> and without one sign-in button: Enter instead of a click
+            submitted = _enter(page, started)
+        return Wrote(None if filled else NO_FIELDS, filled, submitted, bool(filled))
     except TimeoutError:
         return Wrote(UNCERTAIN, None, None, True)  # the page may have taken the write
     except Exception:  # noqa: BLE001 - a CDP error, a dropped connection or a page exception: its text is dropped on purpose

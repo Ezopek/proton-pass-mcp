@@ -17,7 +17,7 @@ CODES = frozenset({
     "resource_limit", "coverage_unknown", "upstream_rejected", "commit_unknown",
     # browser login fill: refusals of the fill tool, fixed words only
     "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
-    "title_mismatch", "title_not_unique",
+    "title_mismatch", "title_not_unique", "form_not_submittable",
     # create_alias: the chosen mailbox address is contained in another mailbox's address, so the backend might pick the wrong one
     "mailbox_not_unique",
     # run_with_secret: the command ran (code none), could not be started, or ran out of time (its effect is unknown)
@@ -116,6 +116,7 @@ class VaultConfig:
     trash: bool = False  # independent standing permission to move ONE named item to the (recoverable) trash; default off, implies nothing
     fill: bool = False  # independent standing permission to log in on the open browser page with a login whose URLs give its exact origin
     fill_otp: bool = False  # ... and to type its TOTP code too; takes effect only together with `fill`; default off
+    fill_formless: bool = False  # ... and to fill and submit a page whose fields sit in no <form>; takes effect only together with `fill`; default off
 
     def __post_init__(self):
         object.__setattr__(self, "read", tuple(self.read))

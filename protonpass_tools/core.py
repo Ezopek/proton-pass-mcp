@@ -81,13 +81,14 @@ NO_MATCHING_LOGIN = ("not_found", "no_matching_login", "correct_request")
 SNAPSHOT_CHANGED = ("denied", "snapshot_changed", "none")
 OTP_EXPIRING = ("unavailable", "otp_expiring", "none")
 TITLE_MISMATCH = ("denied", "title_mismatch", "correct_request")
+FORM_NOT_SUBMITTABLE = ("denied", "form_not_submittable", "none")
 TITLE_NOT_UNIQUE = ("denied", "title_not_unique", "contact_operator")
 MAILBOX_NOT_UNIQUE = ("denied", "mailbox_not_unique", "contact_operator")
 
 _KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _ID_CONTROL = ("Cc", "Cf", "Zl", "Zp")
 _REASON_CONTROL = ("Cc", "Cf", "Cs", "Zl", "Zp")
-_VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp"}
+_VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp", "fill_formless"}
 _PREFIX = re.compile(r"[a-z0-9._-]{1,40}")  # a prefix the model names itself; the generated one is made of PREFIX_ALPHABET only
 _ORIGIN_AUTHORITY = re.compile(r"(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::(?P<port>[1-9][0-9]{0,4}))?")
 _DEFAULT_PORTS = {"http": "80", "https": "443"}
@@ -158,7 +159,7 @@ def _build_vault(key, raw):
     if not _opaque_id(raw["vault_id"]) or not _opaque_id(raw["share_id"]):
         raise ConfigError("vault ids")
     flags = {}
-    for name in ("search", "titles", "create", "update", "trash", "fill", "fill_otp"):
+    for name in ("search", "titles", "create", "update", "trash", "fill", "fill_otp", "fill_formless"):
         flags[name] = raw.get(name, False)
         if type(flags[name]) is not bool:
             raise ConfigError("flag")
@@ -168,7 +169,7 @@ def _build_vault(key, raw):
     if len(set(read)) != len(read):
         raise ConfigError("read")
     return VaultConfig(key, raw["vault_id"], raw["share_id"], flags["search"], flags["titles"], tuple(read),
-                       flags["create"], flags["update"], flags["trash"], flags["fill"], flags["fill_otp"])
+                       flags["create"], flags["update"], flags["trash"], flags["fill"], flags["fill_otp"], flags["fill_formless"])
 
 
 def _build_snapshot(doc):
@@ -495,11 +496,12 @@ def _parse_fill(args, limits):
     ``url_origin`` returns; ``username``/``password``/``otp`` say which fields the page has; ``vault`` and ``item_id`` (both optional) are the model's choice
     of candidate, validated like the other tools' ids; ``item_id`` is matched in every vault whose ``fill`` is on. ``item_id`` and ``item_title``
     (the entry's exact name) come together or not at all."""
-    _closed_dict(args, {"origin", "vault", "item_id", "item_title", "username", "password", "otp"}, {"origin", "username", "password", "otp"})
+    _closed_dict(args, {"origin", "vault", "item_id", "item_title", "username", "password", "otp", "formless"}, {"origin", "username", "password", "otp"})
     _check_request_size(args, limits)
     origin = _text(args["origin"], 2048, 1)
     wants = [args[name] for name in ("username", "password", "otp")]
-    if url_origin(origin) != origin or not all(type(w) is bool for w in wants) or not any(wants):
+    formless = args.get("formless", False)  # the page's fields sit in no <form>: the vault must allow `fill_formless`
+    if url_origin(origin) != origin or not all(type(w) is bool for w in wants) or not any(wants) or type(formless) is not bool:
         raise _Refuse(INVALID_REQUEST)
     vault = _text(args["vault"], 1 << 20) if "vault" in args else None
     item_id = None
@@ -515,7 +517,8 @@ def _parse_fill(args, limits):
     if (item_id is None) != (item_title is None):
         raise _Refuse(INVALID_REQUEST)
     return SimpleNamespace(names=() if vault is None else (vault,), vault=vault, item_id=item_id, item_title=item_title, origin=origin,
-                           want_username=wants[0], want_password=wants[1], want_otp=wants[2])
+                           want_username=wants[0], want_password=wants[1], want_otp=wants[2],
+                           formless=formless)
 
 
 _PARSERS = {"status": _parse_status, FILL: _parse_fill, "discover": _parse_discover, "read.login": _parse_read,
@@ -625,7 +628,8 @@ class Core:
         if operation == TRASH_LIST:  # the listing shows titles, so it needs the vault's titles setting as well as its trash setting
             return vault.trash and vault.titles
         if operation == FILL:  # the vault's own settings; neither search, titles nor any read selector is involved
-            return vault.fill and (vault.fill_otp or not getattr(request, "otp_granted", False))
+            return (vault.fill and (vault.fill_otp or not getattr(request, "otp_granted", False))
+                    and (vault.fill_formless or not getattr(request, "formless_granted", False)))
         if operation in ALIAS_OPERATIONS:  # the vault's existing flags: create for a new alias or contact, update for the other writes, titles for the listings
             return vault.create if operation in ALIAS_CREATES else vault.update if operation in ALIAS_WRITES else vault.titles
         if operation in WRITE_OPERATIONS:  # the vault's own independent write flag; no read, search or titles permission is involved
@@ -674,11 +678,14 @@ class Core:
             for flag, names in ((vault.create, ("create.login", "create.note")), (vault.update, ("update.login", "update.note")),
                                 (vault.trash, ("trash.item", "trash.restore")), (vault.trash and vault.titles, (TRASH_LIST,)),
                                 (vault.fill, (FILL,)), (vault.fill and vault.fill_otp, ("fill.otp",)),
+                                (vault.fill and vault.fill_formless, ("fill.formless",)),
                                 (vault.create, ALIAS_CREATES), (vault.update, ("alias.disable", "alias.enable", "alias.set_mailbox")),
                                 (vault.titles, ("alias.list", "alias.mailboxes", "alias.contact_list"))):
                 for name in names:
                     if flag:
-                        operations[name] = {"enabled": contract is not None and name in contract.operations, "reason_required": False}
+                        # `fill.formless` is a setting of `fill`, not a bound backend operation of its own
+                        bound_name = FILL if name == "fill.formless" else name
+                        operations[name] = {"enabled": contract is not None and bound_name in contract.operations, "reason_required": False}
             scope[key] = {
                 "titles": vault.titles,
                 "operations": operations,
@@ -853,7 +860,7 @@ class Core:
            revision, the page origin still among its URLs; the share, item and type are checked by the adapter, and the configuration (vault
            binding, session, binary, permissions) is re-read before every backend step and once more before anything is returned. Any
            difference is a refusal with no value and no retry.
-        3. A page with a code field needs `fill_otp` (``permission_denied`` before `items get`) and an item with a seed, and every field the page
+        3. A page whose fields sit in no `<form>` needs `fill_formless` (``form_not_submittable`` before `items get`). A page with a code field needs `fill_otp` (``permission_denied`` before `items get`) and an item with a seed, and every field the page
            has needs a value in the item (``field_missing``, after `items get`): nothing is returned for a form that could not be filled in
            full. The TOTP code is `items totp`, which reads the item itself and carries no revision, so a second `items get` follows it and
            must match the same snapshot; the code is refused when it has fewer than MIN_OTP_VALIDITY_S left at that point. The seed is in the
@@ -902,7 +909,10 @@ class Core:
             use_otp = request.want_otp and vault.fill_otp and "fill.otp" in contract.operations
             if request.want_otp and not use_otp:
                 raise _Refuse(PERMISSION_DENIED)  # a code field this vault may not type: refused before any secret is read, nothing is typed
+            if request.formless and not vault.fill_formless:
+                raise _Refuse(FORM_NOT_SUBMITTABLE)  # a page without a <form> in a vault that may not fill one: before any secret is read, nothing is typed
             request.otp_granted = use_otp  # from here every re-read of the configuration must still grant `fill_otp`
+            request.formless_granted = request.formless  # ... and `fill_formless`
             step = (record, request, key, pair, bound, contract, session, vault, deadline)
             item = self._fill_item(*step)
             credentials = {}
