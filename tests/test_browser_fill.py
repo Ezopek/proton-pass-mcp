@@ -5,6 +5,7 @@ browser, JavaScript or host runs here, so what the real scripts do in Chromium i
 """
 
 import json
+import re
 import time
 import unittest
 import unittest.mock
@@ -687,6 +688,16 @@ class Handler(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ComposedEvents(unittest.TestCase):
+    def test_every_input_and_change_event_of_the_write_and_the_clean_up_crosses_shadow_roots(self):
+        for script in (bf.WRITE_JS, bf.CLEAR_JS):
+            events = re.findall(r"new Event\(([^)]*)\)", script)
+            self.assertEqual(sorted(e.split(",")[0] for e in events), ['"change"', '"input"'])
+            for event in events:
+                self.assertIn("bubbles: true", event)
+                self.assertIn("composed: true", event)
 
 
 class CodeFieldRules(unittest.TestCase):

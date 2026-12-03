@@ -260,6 +260,14 @@ class FormlessPages(unittest.TestCase):
             self.assertIn("/__flag?variant=' + variant", body)
         self.assertNotIn("<form", self.page("nfplain"))
 
+    def test_the_shadow_page_has_its_fields_in_an_open_root_and_enables_the_button_from_outside(self):
+        body = self.page("nfshadow")
+        self.assertIn("attachShadow({mode: 'open'})", body)
+        self.assertNotIn('<input', body.split("<script>")[0])  # no field in the light DOM
+        self.assertIn('id="go" disabled', body)
+        self.assertIn("document.addEventListener('input'", body)  # outside the root: it sees the event only if it is composed
+        self.assertIn("composedPath()[0]", body)
+
     def test_each_page_has_what_the_table_of_t13_names(self):
         self.assertNotIn("<button", self.page("nfenter").split("<script>")[0])  # no button: only Enter submits
         self.assertEqual(self.page("nfambig").split("<script>")[0].count("<button"), 2)
@@ -278,7 +286,8 @@ class FormlessPages(unittest.TestCase):
         for variant, good, bad in (("nfplain", {"username": USERNAME, "password": PASSWORD}, {"username": USERNAME}),
                                    ("nfuserstep", {"username": USERNAME}, {"username": "x"}),
                                    ("nfsearch", {"password": PASSWORD, "q": ""}, {"password": "x"}),
-                                   ("nfotp", {"otp": totp.totp(KEY, NOW)}, {"otp": "000000"})):
+                                   ("nfotp", {"otp": totp.totp(KEY, NOW)}, {"otp": "000000"}),
+                                   ("nfshadow", {"username": USERNAME, "password": PASSWORD}, {"username": USERNAME})):
             with self.subTest(variant=variant):
                 self.assertEqual(post(self.site, "/" + variant, good)[0], 303)
                 self.assertEqual(post(self.site, "/" + variant, bad)[0], 200)

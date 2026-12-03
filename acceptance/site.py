@@ -99,6 +99,17 @@ NF = {
                'oninput="document.querySelector(\'[name=password]\').setAttribute(\'form\', \'evil\')">' + _PASS + "<br>" + _SIGNIN, "full"),
     # the script of the page sends the values to the other origin by fetch: the accepted residual risk of the design
     "nfcross": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN, "full"),
+    # the fields sit in an open shadow root; the button is disabled until a listener OUTSIDE the root has seen an input event from both:
+    # the events cross the root only if they are composed
+    "nfshadow": ('<div id="host"></div><br><button type="button" data-btn="signin" id="go" disabled>Sign in</button>'
+                 "<script>(function () {"
+                 "var root = document.getElementById('host').attachShadow({mode: 'open'}), seen = {};"
+                 "root.innerHTML = '<label>E-mail <input name=\"username\" type=\"email\"></label><br>"
+                 "<label>Password <input name=\"password\" type=\"password\"></label>';"
+                 "document.addEventListener('input', function (e) {"
+                 "var t = e.composedPath()[0]; if (t && t.name && t.value) { seen[t.name] = true; }"
+                 "document.getElementById('go').disabled = !(seen.username && seen.password);"
+                 "}, true);})();</script>", "full"),  # no form either
 }
 NF_CODE_NAMES = {"nfotp": ("otp",), "nfboxes": tuple("digit%d" % i for i in range(1, 7)), "nfsteps": ("otp",)}
 FLAG_NAMES = ("clicked_signin", "clicked_google", "clicked_continue", "clicked_eye", "clicked_next", "clicked_verify", "enter_trusted", "enter_untrusted")
@@ -138,9 +149,14 @@ NF_SCRIPT = """<script>
 (function () {
   var variant = 'VARIANT', target = 'TARGET', step = 1;
   function mark(name, value) { fetch('/__flag?variant=' + variant + '&name=' + name + '&value=' + value, {credentials: 'same-origin', keepalive: true}); }
+  function inputs() {
+    var all = Array.prototype.slice.call(document.querySelectorAll('input[name]'));
+    document.querySelectorAll('*').forEach(function (h) { if (h.shadowRoot) { all = all.concat(Array.prototype.slice.call(h.shadowRoot.querySelectorAll('input[name]'))); } });
+    return all;
+  }
   function values() {
     var body = new URLSearchParams();
-    document.querySelectorAll('input[name]').forEach(function (e) { body.append(e.name, e.value); });
+    inputs().forEach(function (e) { body.append(e.name, e.value); });
     if (variant === 'nfsteps') { body.append('step', String(step)); }
     return body;
   }
