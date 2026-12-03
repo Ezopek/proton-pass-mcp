@@ -62,6 +62,7 @@ CODE_SHAPES = {
     "otpboxes": ("".join(_box(i, "") for i in range(1, 7)), tuple("digit%d" % i for i in range(1, 7)), True),
     "otpboxes8": ("".join(_box(i, "") for i in range(1, 9)), tuple("digit%d" % i for i in range(1, 9)), True),
     "otpboxesoc": ("".join(_box(i, ' autocomplete="one-time-code"') for i in range(1, 7)), tuple("digit%d" % i for i in range(1, 7)), True),
+    "otpstrict": ('<label>Code <input name="otp" type="text"></label>', ("otp",), True),  # as otpstep, but only the current step is accepted (window 0)
     "otpcross": ('<label>Code <input name="otp" type="text"></label>', ("otp",), True),  # as otpstep, but the form posts to the other origin
 }
 # T13: a step of the username alone whose field has no ``type=email`` and no ``autocomplete``: only its name says what it is
@@ -256,7 +257,8 @@ class Site:
     def _login(self, variant, form, port, sid):
         user = _equal(form.get("username"), USERNAME)
         password = _equal(form.get("password"), PASSWORD)
-        code = totp.verify(KEY, self._code(variant, form), self.now(), self.window) if variant in HAS_CODE or variant in NF_CODE_NAMES else None
+        window = 0 if variant == "otpstrict" else self.window  # `otpstrict` takes the current step only
+        code = totp.verify(KEY, self._code(variant, form), self.now(), window) if variant in HAS_CODE or variant in NF_CODE_NAMES else None
         alone = variant in HAS_CODE and CODE_SHAPES[variant][2]  # a step of the code alone: only the code is checked
         ok = (alone or (user and (password or variant in USER_STEPS))) and code is not False
         if variant in NF:
