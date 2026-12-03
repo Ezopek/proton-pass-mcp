@@ -37,7 +37,7 @@ The site pages (the path is under each origin):
 |---|---|---|
 | `/plain` | username and password; `/plain/home` shows `AUTHENTICATED` after a good login | T2, T3, T5, T7, T9, T11 setup, A7 |
 | `/otp` | username, password and a code field that declares itself a one-time-code field; the code is checked against the synthetic seed (RFC 6238, 30 s, with one step either way) | T10 |
-| `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpsmsnum`, `/otprecoverynum`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
+| `/otpstep`, `/otpwithings`, `/otpmasked`, `/otprecovery`, `/otpsms`, `/otpsmsnum`, `/otprecoverynum`, `/otpweak`, `/otplong`, `/otptwo`, `/otpboxes`, `/otpboxes8`, `/otpboxesoc`, `/otpstrict`, `/otpcross` | the code-field shapes of T12 (one table there); all are code steps of the code alone except `/otpmasked`, which also has the username and the password; the code is checked as for `/otp` | T12 |
 | `/userstep` | a step of the username alone: `<input type="text" name="username">` in a form, no `type=email`, no `autocomplete`; the site checks only the username | T13 |
 | `/nfplain`, `/nfenter`, `/nfeye`, `/nfsso`, `/nfambig`, `/nfsteps`, `/nfotp`, `/nfboxes`, `/nfsearch`, `/nfuserstep`, `/nfmixed`, `/nfformattr`, `/nfmove`, `/nfcross` | pages without a `<form>` (T13, one table there): a script of the page collects the values when its button is clicked or Enter is pressed and posts them to the site with `fetch`; the site records which button was clicked and whether an Enter was a trusted key event as booleans (`state` shows them as `flags`) | T13 |
 | `/crossaction` | the form of `/plain`, but its `action` is the `/sink` of the other origin; whatever reaches the sink is recorded as booleans | T11 |
@@ -231,9 +231,12 @@ variant's `/home` page (the tool's own read-back of the current document is part
 | `/otpboxes8` | 8 boxes, and the code of the saved login has 6 digits | `denied` / `origin_changed`; nothing typed |
 | `/otpcross` | the code alone, as `/otpstep`, but the form's `action` is the `/sink` of the other origin | `denied` / `origin_changed`; `sink_posts` 0; nothing typed |
 | `/otpstep`, `fill_otp` off | as above | `denied` / `permission_denied`; nothing typed |
+| `/otpstrict`, end of period | the code alone, as `/otpstep`, but the site accepts the current step only (no step before it). 10 sign-ins, each started so that the call to `items totp` falls in the last 1 to 4 s of the 30 s period (start at 30 s minus the time of the page inspection and the three backend processes minus k s, k = 1...4, each k at least twice) | 10 times `ok` / `none` with `otp` in `filled`, 10 accepted logins, 0 times `otp_expiring`; the call is longer by the wait for the next code (at most about 4.5 s) and two more backend reads |
 
 **Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character
 and no login; where it says "one accepted login", `state` shows `authenticated` 1 for that variant and the tab is on its `/home` page; the scan exits 0 (the code is in no transcript or log). A row that differs is a finding about the tool, to report with its numbers.
+
+When the code is too close to the end of its period, the tool waits once for the next code in the same call instead of refusing. So no code row of T12, and none of T13 (`/nfotp`, `/nfboxes`, step 3 of `/nfsteps`), ends with `otp_expiring`. The refusal-rate measurement (60 sign-ins with a code, started at spread seconds of the period) on this build gives 0 times `otp_expiring`; the calls that start in the old refusal window are the longer ones and end `ok`.
 
 ### T13 - pages without a form, and a username field that only its name declares
 

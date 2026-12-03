@@ -355,6 +355,12 @@ class CodeShapes(unittest.TestCase):
         self.assertEqual(self.page("otpboxes8").count('maxlength="1"'), 8)
         self.assertEqual(self.page("otpboxesoc").count('autocomplete="one-time-code"'), 6)
 
+    def test_otpstrict_takes_the_current_step_only_while_otpstep_takes_the_one_before(self):
+        before = totp.totp(KEY, NOW - 30)
+        self.assertEqual(post(self.site, "/otpstep", {"otp": before}, HOST_C)[0], 303)
+        self.assertEqual(post(self.site, "/otpstrict", {"otp": before}, HOST_C)[0], 200)
+        self.assertEqual(post(self.site, "/otpstrict", {"otp": totp.totp(KEY, NOW)}, HOST_C)[0], 303)
+
     def test_the_steps_of_the_code_alone_have_no_username_or_password_field_and_otpmasked_has_both(self):
         for variant, (_, _, alone) in CODE_SHAPES.items():
             body = self.page(variant)
