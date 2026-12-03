@@ -23,7 +23,7 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
 - `login(origin, item_id?, item_title?)`: fills and submits the sign-in page (a login form, or, with `fill_formless`, fields that sit in no form) of an already open browser tab with the saved credential. The model gets only
   a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
   `origin_changed`, `title_mismatch`, `title_not_unique`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `protonpass_tools/browser_fill.py` and the core).
-  `origin` is exactly `scheme://host[:port]` (no path). The item is the only one in a vault with `fill` on whose URL has exactly that
+  `origin` is exactly `scheme://host[:port]` (no path). `ok` means the form was filled and submitted, not that the user is signed in: check the resulting page and call `login` again when the site shows a next step (for example username, then password, then code). `no_matching_login` can mean that the saved URL's origin differs from the sign-in page's origin; the tools cannot set URLs, so the user has to add the exact origin to the item in Proton Pass. The item is the only one in a vault with `fill` on whose URL has exactly that
   origin; several give `ambiguous` with their ids and a second call names one with `item_id` and `item_title` (the candidate's title, copied
   exactly; each is required with the other, else `invalid_request`), so the client's permission prompt shows the entry's name and not only
   its id. Titles are listed only for a vault with `titles` on; with it off the candidates are ids only and such an item cannot be chosen
@@ -74,7 +74,7 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   again. The result is `outcome`, `code`, `exit_code` (a negative number is a signal), `stdout`, `stderr`, `masked_count` and `truncated`: every
   exact occurrence of the value in stdout and stderr is replaced by `[masked]` **before** the output is cut to the limit, so a value that
   straddles the limit or two reads cannot get past the mask. **Masking hides only the exact value**: a command that prints it transformed
-  (encoded, reversed, split) or stores it (a log, a file) defeats it, so a command must never print, transform or store a secret. A command
+  (encoded, reversed, split) or stores it (a log, a file) defeats it, so a command must never print, transform or store a secret. **The value must also never reach a command line (argv)**, for example through `sh -c '... $VAR ...'` in `env` mode: other local processes can read argv and masking does not cover it; prefer stdin. A command
   that ran is `ok` whatever its exit code; one that could not be started is `failed` / `spawn_failed`. Refusals are the core's: `scope_denied`,
   `invalid_request` (the arguments are checked, and the empty argv and a bad variable name refused, before any secret is read) and
   `not_found` (the item does not resolve under that vault, or has no such field); any other failure of the read keeps the core's own outcome
@@ -92,7 +92,7 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   - **The values you give are seen by the model.** The values in `fields` are tool arguments, so the model sees them: there is no way to give a
     value the model cannot see (use the Proton Pass app for that). They go to the backend only on its standard input, as `secret-frames` (never in
     its arguments, its environment or a file), and appear in no result and no audit line. The **title** of a create is the entry's name, not a secret;
-    with the community backend it is the `--name=` argument of the backend process, so other processes of the same user can see it. The title is not
+    with the community backend it is the `--name=` argument of the backend process, so other local processes can read it (on Linux without `hidepid` on `/proc`, the default, the argv of any process is readable by every local user). The title is not
     written to the audit log.
   - **An update changes only the fields it names.** One frame per named field is sent and nothing for the others, so they keep their values. The
     title cannot be changed. (That the real backend then keeps the other fields is not shown offline; it is a live check of its own.)
