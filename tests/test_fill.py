@@ -10,7 +10,9 @@ import platform
 import re
 import sys
 import time
+import types
 import unittest
+from unittest import mock
 
 from protonpass_tools import community_cli as cc
 from protonpass_tools import live
@@ -578,6 +580,120 @@ class Totp(FillCase):
         self.assertEqual(self.fill(otp=True)["code"], "upstream_unavailable")
 
 
+class FakeClock:
+    """A monotonic clock that moves only when a test says so (``tick``) or the Core sleeps: ``core.time`` is replaced by it."""
+
+    def __init__(self):
+        self.now = 1000.0
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def module(self):
+        return types.SimpleNamespace(monotonic=self.monotonic, sleep=self.sleep, strftime=time.strftime, gmtime=time.gmtime)
+
+
+class TotpWait(FillCase):
+    """The code read has too little left: it is dropped, the Core waits once for the next period and reads again (never twice)."""
+
+    def setUp(self):
+        super().setUp()
+        self.clock = FakeClock()
+        patch = mock.patch("protonpass_tools.core.time", self.clock.module())
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.codes = []  # one (code, expires) per `items totp` call; the last one repeats
+        self.gets = 0
+
+        def hook(verb):
+            if verb == "totp":
+                self.codes.append(None)
+                code, expires = self.answers[min(len(self.codes), len(self.answers)) - 1]
+                self.cli.totp_answer = {"code": code, "expires_in_seconds": expires}
+            if verb == "get":
+                self.gets += 1
+                self.clock.now += self.get_cost
+                if self.on_get:
+                    self.on_get(self.gets)
+        self.cli.on_call = hook
+        self.answers = [("111111", 2), ("222222", 25)]
+        self.get_cost = 0.0
+        self.on_get = None
+
+    def test_a_short_first_code_is_dropped_and_only_the_second_one_is_returned(self):
+        receipt = self.fill(otp=True)
+        self.assertEqual(receipt["credentials"], {"username": USER, "password": PW, "otp": "222222"})
+        self.assertEqual(self.verbs(), ["vaults", "list", "vaults", "get", "vaults", "totp", "vaults", "get", "vaults", "totp", "vaults", "get"])
+        self.assertEqual(self.clock.sleeps, [2.5])  # the backend's `expires` (2 s) plus the half second, not a fixed period
+        self.assertNotIn("111111", json.dumps(receipt))
+
+    def test_the_sleep_follows_the_expires_the_backend_gave_and_counts_the_time_already_spent(self):
+        self.answers = [("111111", 3), ("222222", 25)]
+        self.get_cost = 0.5  # the second `items get` takes 0.5 s: the sleep is shorter by that, the wait still ends 0.5 s after the period
+        self.assertEqual(self.fill(otp=True)["credentials"]["otp"], "222222")
+        self.assertEqual(self.clock.sleeps, [3.0])
+
+    def test_a_first_code_with_enough_left_is_typed_without_a_wait(self):
+        self.answers = [("111111", 4)]
+        self.assertEqual(self.fill(otp=True)["credentials"]["otp"], "111111")
+        self.assertEqual(self.clock.sleeps, [])
+        self.assertEqual(self.verbs().count("totp"), 1)
+
+    def test_a_second_code_that_is_also_too_short_is_refused_with_one_wait_and_nothing_returned(self):
+        self.answers = [("111111", 2), ("222222", 3)]
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"], receipt["next_action"]), EXPIRING)
+        self.assertNotIn("credentials", receipt)
+        self.assertEqual(len(self.clock.sleeps), 1)
+        self.assertEqual(self.verbs().count("totp"), 2)  # never a third read
+
+    def test_the_time_the_second_get_takes_counts_against_the_code_of_the_second_round_too(self):
+        self.answers = [("111111", 2), ("222222", 5)]
+        self.on_get = lambda n: setattr(self.clock, "now", self.clock.now + (1.2 if n == 3 else 0))  # the second round's `items get`
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"]), EXPIRING[:2])
+        self.assertNotIn("credentials", receipt)
+
+    def test_a_revision_change_between_the_two_reads_is_a_snapshot_change_and_nothing_is_returned(self):
+        def change(n):
+            if n == 3:  # the `items get` after the second code
+                self.login.update(revision=9)
+        self.on_get = change
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"]), CHANGED[:2])
+        self.assertNotIn("credentials", receipt)
+        self.assertEqual(len(self.clock.sleeps), 1)
+
+    def test_no_time_left_before_the_deadline_means_no_sleep_and_the_refusal(self):
+        self.answers = [("111111", 2)]
+        limits = dataclasses.replace(Limits(), wall_clock_s=12.0)  # after the first round less than the 2.5 s sleep plus the 10 s margin remains
+        self.core = self.new_core(limits=limits)
+        receipt = self.fill(otp=True)
+        self.assertEqual((receipt["outcome"], receipt["code"]), EXPIRING[:2])
+        self.assertNotIn("credentials", receipt)
+        self.assertEqual(self.clock.sleeps, [])
+        self.assertEqual(self.verbs().count("totp"), 1)
+
+    def test_the_wait_needs_the_margin_beyond_the_sleep_exactly(self):
+        self.answers = [("111111", 2), ("222222", 25)]
+        self.core = self.new_core(limits=dataclasses.replace(Limits(), wall_clock_s=12.5))  # 12.5 - 2.5 is not more than 10
+        self.assertEqual(self.fill(otp=True)["code"], "otp_expiring")
+        self.core = self.new_core(limits=dataclasses.replace(Limits(), wall_clock_s=12.6))
+        self.assertEqual(self.fill(otp=True)["outcome"], "ok")
+
+    def test_neither_code_appears_in_the_audit_log_or_the_arguments(self):
+        self.fill(otp=True)  # tearDown of FillCase checks the log records and argv for the synthetic secrets
+        logs = " ".join(r.getMessage() for r in self._log_handler.records)
+        for value in ("111111", "222222"):
+            self.assertNotIn(value, logs)
+            self.assertNotIn(value, " ".join(" ".join(call[0]) for call in self.cli.calls))
+
+
 class TotpGuards(FillCase):
     class Tampered:
         """The community adapter with the value of one role replaced: an answer of a port the adapter itself would never give."""
@@ -598,20 +714,6 @@ class TotpGuards(FillCase):
                 receipt = self.fill(otp=True)
                 self.assertEqual((receipt["outcome"], receipt["code"]), ("unavailable", "schema_mismatch"))
                 self.assertNotIn("credentials", receipt)
-
-    def test_the_time_the_second_read_takes_counts_against_the_validity_of_the_code(self):
-        self.cli.totp_answer = {"code": "246810", "expires_in_seconds": 5}
-        self.assertEqual(self.fill(otp=True)["outcome"], "ok")  # control: 5 seconds with nothing spent is enough
-        seen = []
-
-        def slow_second_get(verb):
-            seen.append(verb)
-            if verb == "get" and seen.count("get") == 2:
-                time.sleep(1.2)
-        self.cli.on_call = slow_second_get
-        receipt = self.fill(otp=True)
-        self.assertEqual((receipt["outcome"], receipt["code"]), EXPIRING[:2])
-        self.assertNotIn("credentials", receipt)
 
     def test_fill_otp_switched_off_after_the_code_was_read_stops_before_the_second_read(self):
         seen = []
