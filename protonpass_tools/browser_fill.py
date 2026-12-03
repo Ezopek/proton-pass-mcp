@@ -351,8 +351,8 @@ WRITE_JS = r"""function (plan) {/*DOM*/
       // a listener of the page (on the focus, or on the field typed before) may have pointed the form at another origin: type nothing more
       if (!sameAction()) { moved = true; return; }
       setter.call(el, parts[j]);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
       typed++;
     });
     if (typed === groups[i].length) filled.push(kind);
@@ -410,8 +410,8 @@ CLEAR_JS = r"""function (plan) {/*CODE_RULES*/
   seen.forEach(function (el) {
     if (!dirty(el)) return;
     setter.call(el, "");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     el.removeAttribute("value");
     cleared++;
   });
