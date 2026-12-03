@@ -158,7 +158,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
 
 ## Limits and exposures (do not skip)
 
-- The TITLE travels in argv (`--name=`, visible to the same user's `ps`; the producer has no frame for it and it is what search shows).
+- The TITLE travels in argv (`--name=`, readable by other local processes: on Linux without `hidepid` on `/proc`, the default, every local user sees it in `ps`; the producer has no frame for it and it is what search shows).
   Password, note, username and email do not: `--secret-frames` accepts `username` and `email` frames besides `note` and `password`
   (kit/secretframes.go of the tag), `items create/update` apply them to the item's own username/email, refuse a value that `--username` /
   `--email` also carries, refuse them for kinds that have no such field (username: login only; email: login or identity), keep every byte

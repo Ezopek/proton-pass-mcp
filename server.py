@@ -171,7 +171,11 @@ TOOLS = {
                        "title, copied exactly. A candidate listed without a title key cannot be chosen: tell the user. The tab must "
                        "be the only open tab with that origin: close any other. When you have finished the work, close the tab you opened: "
                        "left-over tabs with the same origin make the next call fail with ambiguous_tab. Never type a password or a "
-                       "code yourself. When a page asks for a sign-in, call login instead of asking the user for the password.",
+                       "code yourself. When a page asks for a sign-in, call login instead of asking the user for the password. "
+                       "ok means the form was filled and submitted, not that the user is signed in: check the resulting page and call "
+                       "login again when the site shows a next step (for example username, then password, then code). "
+                       "no_matching_login can mean that the saved URL's origin differs from the sign-in page's origin; the tools cannot "
+                       "set URLs, so the user has to add the exact origin to the item in Proton Pass.",
         "inputSchema": {"type": "object",
                         "properties": {"origin": {"type": "string", "description": "scheme://host[:port] of the open login page"},
                                        "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"},
@@ -217,6 +221,8 @@ TOOLS = {
                        "exact occurrence of the value in the output is replaced by [masked] (masked_count counts them) and then "
                        "each stream is cut to %d bytes (truncated). Masking hides only the exact value: a command must never print, "
                        "transform or store a secret (no echo, no base64, no log, no file), or the value reaches you or stays on disk. "
+                       "Never let the value reach a command line (argv), for example through sh -c '... $VAR ...' in env mode: other "
+                       "local processes can read argv and masking does not cover it; prefer stdin. "
                        "On timeout the whole process group is killed and the result is outcome unknown, code timeout: what the "
                        "command did is not known and it is not run again. Nothing is retried." %
                        (_LIMITS.command_timeout_s, _LIMITS.command_max_timeout_s, _LIMITS.command_output_bytes),
