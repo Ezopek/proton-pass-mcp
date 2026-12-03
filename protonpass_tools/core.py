@@ -50,7 +50,9 @@ ALIAS_OPERATIONS = ("alias.create", "alias.list", "alias.mailboxes", "alias.disa
 OPERATIONS = ("status", "discover", "read.login", "read.note", TRASH_LIST, FILL) + WRITE_OPERATIONS + ALIAS_OPERATIONS
 PREFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"  # the characters of a prefix this server makes up ...
 PREFIX_LENGTH = 10  # ... and how many
-MIN_OTP_VALIDITY_S = 4  # a TOTP code with less than this left when it is handed over is refused, not typed
+MIN_OTP_VALIDITY_S = 4  # a TOTP code with less than this left when it is handed over is not typed: one wait for the next code, else refused
+OTP_PERIOD_SLACK_S = 0.5  # the wait for the next code ends this long after the backend's `expires` (it rounds up)
+OTP_DEADLINE_MARGIN_S = 10  # the wait happens only when this much of the deadline is left after it (two backend reads)
 NOTE_SELECTOR = "note.body"  # the one fixed selector of read.note (Story 2.1) and of the note writes
 LOGIN_WRITE_SELECTORS = frozenset({"login.username", "login.email", "login.password"})  # the builtin login fields a write may name
 
@@ -863,7 +865,7 @@ class Core:
         3. A page whose fields sit in no `<form>` needs `fill_formless` (``form_not_submittable`` before `items get`). A page with a code field needs `fill_otp` (``permission_denied`` before `items get`) and an item with a seed, and every field the page
            has needs a value in the item (``field_missing``, after `items get`): nothing is returned for a form that could not be filled in
            full. The TOTP code is `items totp`, which reads the item itself and carries no revision, so a second `items get` follows it and
-           must match the same snapshot; the code is refused when it has fewer than MIN_OTP_VALIDITY_S left at that point. The seed is in the
+           must match the same snapshot; a code with fewer than MIN_OTP_VALIDITY_S left at that point is dropped and, at most once and only if the deadline allows, the next period's code is read and checked the same way; otherwise ``otp_expiring``. The seed is in the
            raw `items get` answer inside this process, as the password is; it is never copied into a receipt, a log line or an argument.
 
         The returned receipt holds ``credentials`` (secret, for the caller's process only). Each listing counts
@@ -923,7 +925,7 @@ class Core:
             if (request.want_username and "username" not in credentials or request.want_password and "password" not in credentials
                     or use_otp and not item["has_totp"]):
                 raise _Refuse(FIELD_MISSING)  # the page has a field this item has no value for: nothing is typed, no form is half filled
-            if use_otp:
+            for attempt in (0, 1) if use_otp else ():
                 remaining = self._precheck(FILL, request, key, pair, bound, contract, deadline)
                 port_request, result, late = self._fill_step("fill_totp", contract, session, vault, record.id, limits.value_stdout_bytes,
                                                              remaining, deadline)
@@ -935,9 +937,16 @@ class Core:
                 if type(code) is not str or type(expires) is not int:
                     raise _Refuse(SCHEMA_MISMATCH)
                 self._fill_item(*step)  # the same snapshot again after the code was read
-                if expires - (time.monotonic() - fetched_at) < MIN_OTP_VALIDITY_S:
+                now = time.monotonic()
+                if expires - (now - fetched_at) >= MIN_OTP_VALIDITY_S:
+                    credentials["otp"] = code
+                    break
+                # too short to type: the code is dropped; wait once for the next period (the backend's `expires`, not a fixed
+                # period) when the deadline covers the sleep and two more backend reads, else refuse
+                pause = max(fetched_at + expires + OTP_PERIOD_SLACK_S - now, 0)
+                if attempt or deadline - now <= pause + OTP_DEADLINE_MARGIN_S:
                     raise _Refuse(OTP_EXPIRING)
-                credentials["otp"] = code
+                time.sleep(pause)
             self._precheck(FILL, request, key, pair, bound, contract, deadline)  # nothing bound changed while the secrets were read
             return _receipt(FILL, OK, observed_at, credentials=credentials, vault=key, item_id=record.id)
         finally:
