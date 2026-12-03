@@ -99,16 +99,16 @@ NF = {
                'oninput="document.querySelector(\'[name=password]\').setAttribute(\'form\', \'evil\')">' + _PASS + "<br>" + _SIGNIN, "full"),
     # the script of the page sends the values to the other origin by fetch: the accepted residual risk of the design
     "nfcross": (_EMAIL + "<br>" + _PASS + "<br>" + _SIGNIN, "full"),
-    # the fields sit in an open shadow root; the button is disabled until a listener OUTSIDE the root has seen an input event from both:
+    # the fields sit in an open shadow root; the page submits only after a listener OUTSIDE the root has seen an input event from both:
     # the events cross the root only if they are composed
-    "nfshadow": ('<div id="host"></div><br><button type="button" data-btn="signin" id="go" disabled>Sign in</button>'
+    "nfshadow": ('<div id="host"></div><br><button type="button" data-btn="signin" >Sign in</button>'
                  "<script>(function () {"
                  "var root = document.getElementById('host').attachShadow({mode: 'open'}), seen = {};"
                  "root.innerHTML = '<label>E-mail <input name=\"username\" type=\"email\"></label><br>"
                  "<label>Password <input name=\"password\" type=\"password\"></label>';"
                  "document.addEventListener('input', function (e) {"
                  "var t = e.composedPath()[0]; if (t && t.name && t.value) { seen[t.name] = true; }"
-                 "document.getElementById('go').disabled = !(seen.username && seen.password);"
+                 "if (seen.username && seen.password) { document.documentElement.setAttribute('data-ready', 'true'); }"
                  "}, true);})();</script>", "full"),  # no form either
 }
 NF_CODE_NAMES = {"nfotp": ("otp",), "nfboxes": tuple("digit%d" % i for i in range(1, 7)), "nfsteps": ("otp",)}
@@ -162,6 +162,7 @@ NF_SCRIPT = """<script>
   }
   function message(text) { document.getElementById('msg').textContent = text; }
   function submit() {
+    if (variant === 'nfshadow' && !document.documentElement.hasAttribute('data-ready')) { message('Login failed'); return; }
     var body = values();
     if (target.indexOf('http') === 0) { fetch(target, {method: 'POST', body: body, mode: 'no-cors'}); return; }
     fetch(target, {method: 'POST', body: body, credentials: 'same-origin'}).then(function (r) {

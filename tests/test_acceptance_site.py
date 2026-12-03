@@ -264,7 +264,8 @@ class FormlessPages(unittest.TestCase):
         body = self.page("nfshadow")
         self.assertIn("attachShadow({mode: 'open'})", body)
         self.assertNotIn('<input', body.split("<script>")[0])  # no field in the light DOM
-        self.assertIn('id="go" disabled', body)
+        self.assertNotIn("disabled", body.split("<script>")[0])  # the button stays selectable; the submit is gated by the outside listener
+        self.assertIn("data-ready", self.page("nfshadow"))
         self.assertIn("document.addEventListener('input'", body)  # outside the root: it sees the event only if it is composed
         self.assertIn("composedPath()[0]", body)
 

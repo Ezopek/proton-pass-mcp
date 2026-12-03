@@ -282,7 +282,7 @@ row with "accepted login" the tab, which must have left the page for the variant
 | `/nfformattr` (A) | both fields belong (attribute `form`) to a form that posts to the `/sink` of the other origin | `denied` / `origin_changed`; `sink_posts` 0; nothing typed |
 | `/nfmove` (A) | a listener on the e-mail field gives the password field a form that posts to the other origin | `denied` / `origin_changed`; `sink_posts` 0; no login; `typed` has the username and no `password` |
 | `/nfcross` (A) | the script of the page sends the values with `fetch` to the `/sink` of the other origin | `ok` / `none`; `sink_posts` 1: **the accepted residual risk of the design**, not a defect |
-| `/nfshadow` (A) | e-mail and password inside an open shadow root; the "Sign in" button outside it stays disabled until a listener outside the root has seen an `input` event from both fields (it does only if the events are composed) | `ok` / `none` with `username` and `password` in `filled`; one accepted login; `flags`: `clicked_signin` and no `enter_trusted` |
+| `/nfshadow` (A) | e-mail and password inside an open shadow root; the "Sign in" button is outside it, and the page submits only after a listener outside the root has seen an `input` event from both fields (it has only if the events are composed) | `ok` / `none` with `username` and `password` in `filled`; one accepted login; `flags`: `clicked_signin` and no `enter_trusted` |
 | `/nfplain` (A), `fill_formless` off | as above | `denied` / `form_not_submittable`; nothing typed; no `flags`; the receipt has no `vault` or `item_id` (no item was chosen, no secret read) |
 
 **Pass:** every row gives exactly the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character and no
