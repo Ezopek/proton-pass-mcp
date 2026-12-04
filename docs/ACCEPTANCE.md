@@ -294,7 +294,7 @@ T12 pass unchanged on the same build.
 
 Run by the operator by hand, on a Chrome 144 or newer with a test profile or a test account that holds nothing real, and with Claude in Chrome
 installed. It checks what only the real browser can show. Use no `--cdp-endpoint`, and no `--browser-user-data-dir` except for a server in WSL with Chrome on Windows,
-where `--browser-user-data-dir` names the Windows user-data directory through its `/mnt/c/...` path (see the README, route B).
+where `--browser-user-data-dir` names the Windows user-data directory as the README (route B) describes.
 
 **Run:**
 1. Open `chrome://inspect/#remote-debugging` and turn the switch on. Start the site (`python3 -B -I acceptance serve`), open `/plain` of origin A
