@@ -174,8 +174,20 @@ approval code of its own. Claude in Chrome has its own sign-in rules; they are n
 Lookup order, with no option given: the `DevToolsActivePort` file in the default Chrome Stable user-data directory
 (`~/.config/google-chrome` on Linux, `~/Library/Application Support/Google/Chrome` on macOS, `%LOCALAPPDATA%\Google\Chrome\User Data` on
 Windows), then `127.0.0.1:9222`. `--cdp-endpoint HOST:PORT` names the endpoint and turns the lookup off. `--browser-user-data-dir DIR` points the
-lookup at another user-data directory (Edge, Brave, Chrome Beta or Canary, Chromium); it cannot be combined with `--cdp-endpoint`. The switch's
-behaviour on Linux and Windows is not yet checked.
+lookup at another user-data directory (Edge, Brave, Chrome Beta or Canary, Chromium); it cannot be combined with `--cdp-endpoint`. Checked on
+2026-12-04 with Windows Chrome 144+ and the server in WSL: Chrome asks "Allow" on every connection, the switch stays on after a Chrome restart,
+and `login` attaches to the tab Claude in Chrome drives. Native Linux Chrome is still unchecked.
+
+*Server in WSL, Chrome on Windows.* The server runs only on Linux, so a Windows user runs it in WSL. The default lookup does not find Windows
+Chrome, and in switch mode Chrome's port on `127.0.0.1:9222` does not answer the fallback. Pass the Windows Chrome user-data directory as WSL
+sees it:
+
+```sh
+--browser-user-data-dir "/mnt/c/Users/<Windows user>/AppData/Local/Google/Chrome/User Data"
+```
+
+WSL networking must also reach Windows loopback. `networkingMode=mirrored` (in `.wslconfig`) is the checked setup; the default NAT mode was not
+tried and is not claimed to work.
 
 *Route A (fallback): a dedicated browser.* Start a separate browser with one command, for example
 
