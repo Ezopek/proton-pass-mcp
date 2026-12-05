@@ -187,13 +187,14 @@ class WorkflowShape(unittest.TestCase):
         self.assertNotIn("secrets.", self.text)
         self.assertIn("GH_TOKEN: ${{ github.token }}", self.text)
 
-    def test_actions_are_pinned_by_commit_and_the_runner_is_the_gates(self):
+    def test_actions_are_pinned_by_commit_and_the_runner_is_hosted(self):
         uses = re.findall(r"uses: (\S+)(.*)", self.text)
         self.assertTrue(uses)
         for ref, rest in uses:
             self.assertRegex(ref, r"@[0-9a-f]{40}$")
             self.assertRegex(rest, r"# v\d")
-        self.assertIn("runs-on: [self-hosted, ezop]", self.text)
+        self.assertIn("runs-on: ubuntu-24.04", self.text)
+        self.assertNotIn("self-hosted", self.text)
 
     def test_it_changes_nothing_in_the_repository(self):
         for forbidden in ("git push", "git commit", "gh pr ", "gh release create", "git checkout -b"):
