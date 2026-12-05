@@ -12,7 +12,7 @@ concurrency:
 jobs:
   parts:
     name: mutation parts
-    runs-on: [self-hosted, ezop]
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 5
     outputs:
@@ -27,7 +27,7 @@ jobs:
   mutation:
     name: mutation (${{ matrix.part }})
     needs: parts
-    runs-on: [self-hosted, ezop]
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 60
     strategy:
@@ -36,6 +36,16 @@ jobs:
         part: ${{ fromJSON(needs.parts.outputs.parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install bubblewrap and allow unprivileged user namespaces
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap python3-venv
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          /usr/bin/bwrap --version
 
       - name: Mutation run on one part of the decision code
         env:

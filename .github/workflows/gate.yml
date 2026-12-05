@@ -13,10 +13,20 @@ concurrency:
 jobs:
   gate:
     name: gate
-    runs-on: [self-hosted, ezop]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install bubblewrap and allow unprivileged user namespaces
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          /usr/bin/bwrap --version
 
       - name: Offline core suite
         run: /usr/bin/python3 -B -I scripts/test_offline.py --quiet 30
@@ -27,7 +37,7 @@ jobs:
   alarm:
     needs: gate
     if: failure() && github.event_name == 'push'
-    runs-on: [self-hosted, ezop]
+    runs-on: ubuntu-24.04
     permissions:
       issues: write
     steps:
