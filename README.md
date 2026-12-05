@@ -53,7 +53,7 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   The result carries `coverage`: when `coverage.complete` is `false` (outcome `incomplete`) the list may be missing items, so an empty
   `matches` is never a "no match". Only `not_found` with `coverage.complete: true` means the item is not there.
 - `read_login(vault, item_id, item_title, field)` and `read_note(vault, item_id, item_title)`: return the secret value (`login.username`,
-  `login.email`, `login.password` or the note body) **to the model**; use them only when the value itself is needed. The vault's `read` list
+  `login.email`, `login.password`, `login.totp` (the current one-time code, see `login.totp` below) or the note body) **to the model**; use them only when the value itself is needed. The vault's `read` list
   must hold the field (`note.body` for a note), else `scope_denied` and the backend is not asked for anything. `item_title` is the entry's
   exact title, copied from a `search` result (projection `id_type_title`), so the client's permission prompt shows the entry's name and not only
   its id; a call without it, or with an empty or over-long one or one with control characters, is `invalid_request`. The vault needs `titles` on
@@ -64,7 +64,7 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   title is not written to the audit log. To use a secret in a process without showing it to the model, use `run_with_secret`, which takes no
   title: no one approves it by entry name.
 - `run_with_secret(vault, item_id, field, command, env?, cwd?, timeout_s?)`: runs `command` (an argv array, **no shell**, no allowlist) with one
-  secret field (`login.username`, `login.email`, `login.password` or `note.body`, which the vault's `read` list must hold) without the value
+  secret field (`login.username`, `login.email`, `login.password`, `login.totp` or `note.body`, which the vault's `read` list must hold) without the value
   reaching the model. The value goes to the command's **stdin** by default: exactly the field's bytes, no newline added, then end of input (a
   program that wants a file can read `/dev/stdin`; there are no temporary files). With `env` (a name matching `[A-Z_][A-Z0-9_]*`) the value is
   in that one variable instead, the rest of the environment is inherited, and stdin is empty; a value with a NUL byte cannot be put in a
@@ -78,9 +78,27 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   that ran is `ok` whatever its exit code; one that could not be started is `failed` / `spawn_failed`. Refusals are the core's: `scope_denied`,
   `invalid_request` (the arguments are checked, and the empty argv and a bad variable name refused, before any secret is read) and
   `not_found` (the item does not resolve under that vault, or has no such field); any other failure of the read keeps the core's own outcome
-  and code (for example `unavailable` / `upstream_unavailable`). The audit line holds the tool, vault, item id, `argv[0]`, outcome and code, never a value. The process boundary is
+  and code (for example `unavailable` / `upstream_unavailable`); for `login.totp` also `unavailable` / `no_totp` (the item is no login or has no TOTP seed) and `unavailable` / `otp_expiring` (see above), with nothing started. The audit line holds the tool, vault, item id, `argv[0]`, `field` (the selector's name), outcome and code, never a value. The process boundary is
   `protonpass_tools/child.py`; the decision code (arguments, masking, result codes) is `protonpass_tools/secret_run.py`.
 
+- **`login.totp`: the current one-time code.** A `read` selector like the others, **off unless the vault's `read` list names it**, for
+  `run_with_secret` and `read_login`. The value is the code of the login's TOTP seed at the moment of the call (the seed in the login, or the
+  first non-empty custom field of type `totp`), computed by the backend: the seed and the `otpauth://` URI never leave the server. `read_login`
+  returns it to the model like any other value (with the client's `ask` prompt and `item_title`); `run_with_secret` gives it to the command.
+  - *Validity.* A code with less than the minimum validity left (default 4 s, `--min-otp-validity`, see below) is dropped; the server waits once
+    for the next code, and if that one is too short as well, or the call's time limit leaves no room for the wait, the answer is `unavailable` /
+    `otp_expiring` and no command starts. The same rule as `login`. A script must send the code at once.
+  - *No seed.* An item that is not a login or carries no TOTP seed answers `unavailable` / `no_totp` / `correct_request`, and no command starts
+    (the item is read first, so this is not a backend error).
+  - *Scripts: two calls.* `run_with_secret` gives one field per call. A script that needs the password and the code first sends the password in
+    one call and keeps the service's session handle (a flow id, a cookie file), then gets the code in a second call and sends it at once. Whether
+    a service accepts that depends on the service (it must keep the sign-in step open between the two requests).
+  - *The second factor.* **A vault whose `read` list holds both `login.password` and `login.totp` no longer protects its logins with the second
+    factor against the agent**: a model that was led astray can fetch both. Turn `login.totp` on knowingly, in a vault whose logins you accept
+    that for; the permission is per vault, not per item, so keep the logins whose second factor must stay out of reach in a vault without it.
+    `field` in the audit line shows each use of the code.
+  - *Masking.* The code is masked like any value, but it is short: the same digits inside a longer number in the output (a timestamp, an id)
+    are replaced by `[masked]` too, which garbles that output. A code printed in another form (spaced, encoded) is not caught.
 - Management tools: `create_login(vault, title, fields)`, `create_note(vault, title, fields)`, `update_login(vault, item_id, fields)`,
   `update_note(vault, item_id, fields)`, `trash_item(vault, item_id)`, `trash_list(vault)` and `trash_restore(vault, item_id)`. Each is one core
   operation (`create.login`, `create.note`, `update.login`, `update.note`, `trash.item`, `trash.list`, `trash.restore`) and takes an optional
@@ -209,7 +227,7 @@ full control of the browser, so keep it on a loopback or otherwise private addre
 Optional arguments: `--config FILE`, `--audit-log FILE`, `--cdp-endpoint HOST:PORT`, `--browser-user-data-dir DIR` and
 `--min-otp-validity SECONDS` (the defaults below and above).
 
-**Minimum TOTP validity.** `--min-otp-validity SECONDS` sets how much of its period a TOTP code must still have when `login` types it.
+**Minimum TOTP validity.** `--min-otp-validity SECONDS` sets how much of its period a TOTP code must still have when `login` types it or when `login.totp` is read (`run_with_secret`, `read_login`).
 Default `4`; a whole number from `4` to `20`. A code with less left is dropped; `login` then waits once for the next code and, if that one is
 also too short, refuses with `otp_expiring`. A larger value gives the page more time to accept the code but makes the wait more likely. The
 lower bound is the browser write budget (3 s) plus one second: the write must finish inside the validity that was checked, so a smaller
@@ -225,7 +243,7 @@ Paths are absolute (no `~`). The file is read again on every call, so a change a
 never writes it. A missing or invalid file fails closed: every call answers `unavailable` with the code `capability_disabled`.
 
 **Audit log.** Every `tools/call` appends one JSON line to `~/.local/state/proton-pass-mcp/audit.jsonl` (created 0600, its directory
-0700): `tool`, `vault`, `item_id`, `outcome`, `code` and `time` (UTC). Values never appear; `vault` and `item_id` are `null` for
+0700): `tool`, `vault`, `item_id`, `outcome`, `code` and `time` (UTC), and for `run_with_secret` and `read_login` also `field` (the selector's name, `null` when it is none of the known ones; `run_with_secret` adds `argv0`). Values never appear; `vault` and `item_id` are `null` for
 `status` and, for `login`, unless the call filled a form (then they name the login used). For `search` and the reads, `vault` is the vault key
 (several keys, comma separated, for a search over several vaults) and `item_id` is the item asked for; text that does not look like a key or an id is logged as `null`. A call whose line cannot be written is answered `unavailable` with the code `audit_unavailable`.
 

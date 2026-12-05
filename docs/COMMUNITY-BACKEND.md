@@ -102,6 +102,11 @@ operator has already logged in (the server never logs in; the CLI writes its own
   write that does not end in a proved exit 0 within its limits, or whose exit 0 left part of the frames unwritten, is `uncertain_write`.
   No retry, ever.
 
+- read `login.totp` (the vault's `read` list; source reading, not observed live): the current code of a login, never its seed. Two steps with the
+  parsers of the fill steps, each preceded by the vault check: `totp_get` (`items get`, reduced to a bare `has_totp`; an item that is no login or has
+  no seed is `no_totp` before the next step) and `totp_code` (`items totp`, the code and its seconds left). The Core drops a code with less than the
+  minimum validity left and reads the next one once, as `fill` does. The plain `read` role refuses this selector, so the seed key of `items get` is
+  never a value.
 - fill (the `fill` setting; with `fill_otp` also the code; source reading of the tag, not observed live): three read-only steps for the browser
   login fill, each preceded by the vault check. `fill_list` is `items list --vault=SHARE --limit=0` with the rows' `revision` and `urls`
   kept (a row whose `urls` are not text makes the batch malformed). `fill_get` is `items get --output=json -- SHARE/ITEM` reduced to state,

@@ -149,7 +149,7 @@ class Configuration(unittest.TestCase):
         self.assertEqual(OTHER_VAULT, "acceptance-other-vault")
         first, second = config["vaults"][VAULT], config["vaults"][OTHER_VAULT]
         self.assertEqual((first["search"], first["titles"], first["read"], first["fill"], first["fill_otp"]),
-                         (True, True, ["login.password", "login.username", "note.body"], True, True))
+                         (True, True, ["login.password", "login.totp", "login.username", "note.body"], True, True))
         self.assertEqual((second["vault_id"], second["share_id"], second["search"], second["titles"], second["read"], second["fill"]),
                          ("v2", "s2", True, False, [], False))
         self.assertNotEqual((first["vault_id"], first["share_id"]), (second["vault_id"], second["share_id"]))
@@ -169,7 +169,7 @@ class Configuration(unittest.TestCase):
         self.assertEqual(list(snapshot.vaults), [VAULT, OTHER_VAULT])
         self.assertTrue(snapshot.vaults[VAULT].fill and snapshot.vaults[VAULT].fill_otp and snapshot.vaults[VAULT].fill_formless)
         self.assertFalse(snapshot.vaults[OTHER_VAULT].fill_formless)
-        self.assertEqual(set(snapshot.vaults[VAULT].read), {"login.password", "login.username", "note.body"})
+        self.assertEqual(set(snapshot.vaults[VAULT].read), {"login.password", "login.totp", "login.username", "note.body"})
         self.assertEqual((snapshot.vaults[OTHER_VAULT].read, snapshot.vaults[OTHER_VAULT].titles, snapshot.vaults[OTHER_VAULT].search),
                          ((), False, True))
 
