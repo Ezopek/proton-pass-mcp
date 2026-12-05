@@ -262,3 +262,5 @@ never writes it. A missing or invalid file fails closed: every call answers `una
 /usr/bin/python3 -B -I scripts/test_offline.py --quiet 30         # the same suite in a bwrap sandbox (CI)
 /usr/bin/python3 -B -I scripts/test_runner.py --quiet 30          # the process suite in a bwrap sandbox (CI), incl. the CDP client on loopback
 ```
+
+CI also runs CodeQL code scanning (`.github/workflows/codeql.yml`: Python and GitHub Actions, default query suite) on pull requests to `main`, on pushes to `main` and weekly. It is separate from the `gate` check and is not required.
