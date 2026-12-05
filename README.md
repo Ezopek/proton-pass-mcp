@@ -39,7 +39,7 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   `delete` and the like; English words only), or, when there is none or several, by a trusted Enter on the last field. The exact origin is still
   required, no field may gain a form while it is typed (`origin_changed`), fields partly in a form stay `form_not_submittable`, and search fields are
   never taken. **Accepted residual risk:** there is no `action` to check, so where the values go is decided by the page's own scripts, as for
-  a person typing the password; a page whose script sends them to another origin is filled. A page with a code field needs `fill_otp` as well as `fill`. A code with less than the minimum validity left (default 4 s, configurable with `--min-otp-validity`, see "Minimum TOTP validity" below) is not typed: the tool waits once for the next code in the same call, only when the call's deadline leaves room for the wait and two more backend reads, and reads it with the same checks; if that one is too short as well, the answer is `otp_expiring` and nothing is typed. The code field is the one that declares `autocomplete=one-time-code`, or the one short
+  a person typing the password; a page whose script sends them to another origin is filled. A page with a code field needs `fill_otp` as well as `fill`. A code with less than the minimum validity left (default 4 s, configurable with `--min-otp-validity`, see [Minimum TOTP validity](#minimum-totp-validity)) is not typed: the tool waits once for the next code in the same call, only when the call's deadline leaves room for the wait and two more backend reads, and reads it with the same checks; if that one is too short as well, the answer is `otp_expiring` and nothing is typed. The code field is the one that declares `autocomplete=one-time-code`, or the one short
   numeric field, or the one field whose `name` or `id` names a code (`otp`, `totp`, `2fa`, `mfa`, ... or the weaker `code`, `token`, `pin`; never a
   backup, recovery, SMS or e-mail one; `maxlength` absent or 4 to 10), or a row of 6 or 8 single-character boxes (typed only when the box count is
   the code's length). A password-type field with such a strong name is the code, never the account's password. Two candidates mean no code field.
@@ -227,7 +227,7 @@ full control of the browser, so keep it on a loopback or otherwise private addre
 Optional arguments: `--config FILE`, `--audit-log FILE`, `--cdp-endpoint HOST:PORT`, `--browser-user-data-dir DIR` and
 `--min-otp-validity SECONDS` (the defaults below and above).
 
-**Minimum TOTP validity.** `--min-otp-validity SECONDS` sets how much of its period a TOTP code must still have when `login` types it or when `login.totp` is read (`run_with_secret`, `read_login`).
+<a id="minimum-totp-validity"></a>**Minimum TOTP validity.** `--min-otp-validity SECONDS` sets how much of its period a TOTP code must still have when `login` types it or when `login.totp` is read (`run_with_secret`, `read_login`).
 Default `4`; a whole number from `4` to `20`. A code with less left is dropped; `login` then waits once for the next code and, if that one is
 also too short, refuses with `otp_expiring`. A larger value gives the page more time to accept the code but makes the wait more likely. The
 lower bound is the browser write budget (3 s) plus one second: the write must finish inside the validity that was checked, so a smaller
