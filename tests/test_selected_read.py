@@ -82,7 +82,8 @@ class Refusals(SelectedReadCase):
         self.assertEqual(self.refused(vault="work", field="login.email").code, "scope_denied")  # known selector, not enabled here
         self.assertEqual(self.refused(vault="home", field="login.password").code, "scope_denied")
         self.assertEqual(self.refused(vault="home", item_id="I-5", field="note.body").code, "scope_denied")
-        self.assertEqual(self.refused(field="login.totp").code, "invalid_request")  # not a readable selector
+        self.assertEqual(self.refused(field="login.totp").code, "scope_denied")  # a readable selector, not enabled here
+        self.assertEqual(self.refused(field="login.totp ").code, "invalid_request")
         self.assertEqual(self.refused(field="").code, "invalid_request")
 
     def test_the_permission_is_read_from_the_current_file_on_each_call(self):

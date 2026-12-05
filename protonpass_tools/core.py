@@ -62,6 +62,7 @@ def check_min_otp_validity(value):
     return value
 OTP_PERIOD_SLACK_S = 0.5  # the wait for the next code ends this long after the backend's `expires` (it rounds up)
 OTP_DEADLINE_MARGIN_S = 10  # the wait happens only when this much of the deadline is left after it (two backend reads)
+TOTP_SELECTOR = "login.totp"  # the current code of a login, read through `items get` and `items totp`, never the seed
 NOTE_SELECTOR = "note.body"  # the one fixed selector of read.note (Story 2.1) and of the note writes
 LOGIN_WRITE_SELECTORS = frozenset({"login.username", "login.email", "login.password"})  # the builtin login fields a write may name
 
@@ -91,6 +92,7 @@ COVERAGE_ONE_TITLE = ("incomplete", "coverage_unknown", "none")
 NO_MATCHING_LOGIN = ("not_found", "no_matching_login", "correct_request")
 SNAPSHOT_CHANGED = ("denied", "snapshot_changed", "none")
 OTP_EXPIRING = ("unavailable", "otp_expiring", "none")
+NO_TOTP = ("unavailable", "no_totp", "correct_request")  # login.totp of an item that is no login or has no TOTP seed
 TITLE_MISMATCH = ("denied", "title_mismatch", "correct_request")
 FORM_NOT_SUBMITTABLE = ("denied", "form_not_submittable", "none")
 TITLE_NOT_UNIQUE = ("denied", "title_not_unique", "contact_operator")
@@ -758,6 +760,9 @@ class Core:
             if request.item_title is not None:
                 self._check_title(request, pair, bound, contract, session, vault, remaining, deadline)
                 remaining = self._precheck(operation, request, request.vault, pair, bound, contract, deadline)
+            if request.field == TOTP_SELECTOR:
+                code = self._totp_code(request, pair, bound, contract, session, vault, deadline)
+                return _receipt(operation, OK, observed_at, value=code)
             port_request = PortRequest(contract, "note" if note else "read", session.executable, session.directory,
                                        vault.share_id, request.item_id, request.field,
                                        limits.item_stdout_bytes,  # both reads are the one selected item's JSON (login-collision fix)
@@ -777,6 +782,40 @@ class Core:
             raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
         finally:
             release()
+
+    def _totp_code(self, request, pair, bound, contract, session, vault, deadline):
+        """The current code of ``login.totp`` (``read.login``, so also ``run_with_secret``), never the seed. The item is read first: an item
+        that is no login or carries no seed is ``no_totp`` before the code is asked for (``items totp`` alone would fail as a backend
+        error). A code with fewer than the minimum validity (``MIN_OTP_VALIDITY_S``, a server setting) left is dropped and, once and only
+        if the deadline allows, the next period's code is read; otherwise ``otp_expiring``. Same rule as ``fill``."""
+        remaining = self._precheck("read.login", request, request.vault, pair, bound, contract, deadline)
+        port_request, result, late = self._fill_step("totp_get", contract, session, vault, request.item_id, self._limits.item_stdout_bytes,
+                                                     remaining, deadline, TOTP_SELECTOR)
+        if result.completion == "unresolved":
+            raise _Refuse(NO_TOTP)  # a well-formed item that is no login
+        triple = self._read_triple(result, port_request, contract, late, None)
+        if triple is not OK:
+            raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+        if type(result.value) is not dict or result.value.get("has_totp") is not True:
+            raise _Refuse(NO_TOTP)
+        for attempt in (0, 1):
+            remaining = self._precheck("read.login", request, request.vault, pair, bound, contract, deadline)
+            port_request, result, late = self._fill_step("totp_code", contract, session, vault, request.item_id,
+                                                         self._limits.value_stdout_bytes, remaining, deadline, TOTP_SELECTOR)
+            triple = self._read_triple(result, port_request, contract, late, None)
+            if triple is not OK:
+                raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
+            fetched_at = time.monotonic()
+            code, expires = result.value if type(result.value) is tuple and len(result.value) == 2 else (None, None)
+            if type(code) is not str or type(expires) is not int:
+                raise _Refuse(SCHEMA_MISMATCH)
+            now = time.monotonic()
+            if expires - (now - fetched_at) >= self._min_otp_validity_s:
+                return code
+            pause = max(fetched_at + expires + OTP_PERIOD_SLACK_S - now, 0)
+            if attempt or deadline - now <= pause + OTP_DEADLINE_MARGIN_S:
+                raise _Refuse(OTP_EXPIRING)
+            time.sleep(pause)
 
     def _check_title(self, request, pair, bound, contract, session, vault, remaining, deadline):
         """Before any value is read: the named item must be an active item of the vault whose real title equals ``request.item_title``
@@ -962,8 +1001,8 @@ class Core:
         finally:
             release()
 
-    def _fill_step(self, role, contract, session, vault, item_id, stdout_budget, remaining, deadline):
-        port_request = PortRequest(contract, role, session.executable, session.directory, vault.share_id, item_id, FILL, stdout_budget,
+    def _fill_step(self, role, contract, session, vault, item_id, stdout_budget, remaining, deadline, selector=FILL):
+        port_request = PortRequest(contract, role, session.executable, session.directory, vault.share_id, item_id, selector, stdout_budget,
                                    self._limits.stderr_bytes, remaining, vault.vault_id)
         try:
             result = self._port.execute(port_request)

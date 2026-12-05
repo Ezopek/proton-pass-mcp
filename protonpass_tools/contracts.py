@@ -18,6 +18,8 @@ CODES = frozenset({
     # browser login fill: refusals of the fill tool, fixed words only
     "browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
     "title_mismatch", "title_not_unique", "form_not_submittable",
+    # login.totp: the item is not a login, or has no TOTP seed, so there is no code to read
+    "no_totp",
     # create_alias: the chosen mailbox address is contained in another mailbox's address, so the backend might pick the wrong one
     "mailbox_not_unique",
     # run_with_secret: the command ran (code none), could not be started, or ran out of time (its effect is unknown)
@@ -25,9 +27,9 @@ CODES = frozenset({
 })
 NEXT_ACTIONS = frozenset({"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"})
 
-LOGIN_SELECTORS = frozenset({"login.username", "login.email", "login.password"})
+LOGIN_SELECTORS = frozenset({"login.username", "login.email", "login.password", "login.totp"})  # login.totp: the current code, never the seed
 NOTE_SELECTORS = ("note.body",)  # Story 2.1: the builtin note of one selected item
-SELECTORS = ("login.username", "login.email", "login.password") + NOTE_SELECTORS
+SELECTORS = ("login.username", "login.email", "login.password", "login.totp") + NOTE_SELECTORS
 SESSION_TYPES = ("user", "pat", "agent")
 STATES = ("active", "trashed")
 ITEM_TYPES = ("note", "login", "alias", "credit_card", "identity", "ssh_key", "wifi", "custom")

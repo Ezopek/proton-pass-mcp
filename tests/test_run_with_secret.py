@@ -68,7 +68,7 @@ class Listing(RunCase):
         self.assertEqual(set(schema["properties"]), {"vault", "item_id", "field", "command", "env", "cwd", "timeout_s"})
         self.assertEqual(schema["required"], ["vault", "item_id", "field", "command"])
         self.assertFalse(schema["additionalProperties"])
-        self.assertEqual(schema["properties"]["field"]["enum"], ["login.email", "login.password", "login.username", "note.body"])
+        self.assertEqual(schema["properties"]["field"]["enum"], ["login.email", "login.password", "login.totp", "login.username", "note.body"])
         self.assertEqual(schema["properties"]["command"]["minItems"], 1)
         self.assertEqual(schema["properties"]["env"]["pattern"], "[A-Z_][A-Z0-9_]*")
         self.assertEqual(schema["properties"]["timeout_s"]["maximum"], LIMITS.command_max_timeout_s)
@@ -94,7 +94,7 @@ class Listing(RunCase):
         self.configure(work={"read": ["login.password", "note.body"], "titles": True})
         receipt, error = self.tool("read_login", {"vault": "work", "item_id": "L-1", "item_title": "Synthetic login", "field": "login.password"})
         self.assertEqual((receipt["value"], error), (PW, False))
-        self.assertEqual(self.audit()[-1].keys(), {"tool", "vault", "item_id", "outcome", "code", "time"})  # no argv0 on another tool
+        self.assertEqual(self.audit()[-1].keys(), {"tool", "vault", "item_id", "outcome", "code", "time", "field"})  # no argv0 on another tool
 
 
 class Refusals(RunCase):
@@ -409,10 +409,17 @@ class Audit(RunCase):
         self.child.out = (PW.encode(),)
         self.run_tool(command=["/usr/bin/curl", "--fail", "-d", "@-", "https://example.invalid"])
         self.assertEqual(self.audit_without_time(), [{"tool": "run_with_secret", "vault": "work", "item_id": "L-1", "argv0": "/usr/bin/curl",
-                                                      "outcome": "ok", "code": "none"}])
+                                                      "field": "login.password", "outcome": "ok", "code": "none"}])
         text = read_bytes(self.audit_path).decode()
         for secret in (PW, "--fail", "example.invalid", "@-"):
             self.assertNotIn(secret, text)
+
+    def test_the_field_is_logged_by_name_only_when_it_is_a_known_selector(self):
+        self.run_tool(field="login.totp")  # refused by the vault's read list, still named in the line
+        self.run_tool(field=["login.password"])
+        self.run_tool(field="PW=" + PW)
+        self.assertEqual([line["field"] for line in self.audit()], ["login.totp", None, None])
+        self.assertNotIn(PW, read_bytes(self.audit_path).decode())
 
     def test_a_refusal_and_a_timeout_are_audited_with_their_codes(self):
         self.run_tool(command=[])

@@ -91,7 +91,7 @@ class Listing(ToolsCase):
                          {"vaults", "query", "mode", "type_filter", "states", "projection", "limit"})
         self.assertEqual(tools["search"]["inputSchema"]["required"], ["vaults", "projection", "limit"])
         self.assertEqual(tools["read_login"]["inputSchema"]["properties"]["field"]["enum"],
-                         ["login.email", "login.password", "login.username"])
+                         ["login.email", "login.password", "login.totp", "login.username"])
         self.assertEqual(tools["read_login"]["inputSchema"]["required"], ["vault", "item_id", "item_title", "field"])
         self.assertEqual(tools["read_note"]["inputSchema"]["required"], ["vault", "item_id", "item_title"])
         for name in ("search", "read_login", "read_note"):
@@ -312,7 +312,7 @@ class ConfigAndAudit(ToolsCase):
             ("read_note", "work", "N-1", "ok", "none"),
             ("read_note", "work", None, "denied", "invalid_request")])
         for line in lines:
-            self.assertEqual(set(line), {"tool", "vault", "item_id", "outcome", "code", "time"})
+            self.assertEqual(set(line), {"tool", "vault", "item_id", "outcome", "code", "time"} | ({"field"} if line["tool"] == "read_login" else set()))
 
     def test_a_search_over_several_vaults_names_them_all(self):
         self.search(vaults=["work", "home"])

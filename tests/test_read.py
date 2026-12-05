@@ -156,7 +156,7 @@ class ScopeAndShape(ReadCase):
                 self.refused(INVALID, **extra)
 
     def test_B2_notes_and_unknown_selectors_are_invalid_before_scope(self):
-        for field in ("note.body", "note.text", "login.totp", "login.url", "login", "password", "LOGIN.PASSWORD",
+        for field in ("note.body", "note.text", "login.totp ", "login.url", "login", "password", "LOGIN.PASSWORD",
                       "login.password ", "", "custom.x", "login.password\n"):
             with self.subTest(field=field):
                 self.refused(INVALID, field=field)
