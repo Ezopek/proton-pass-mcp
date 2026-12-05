@@ -49,7 +49,7 @@ import time
 from .core import FILL, url_origin
 
 CDP_TIMEOUT_S = 5.0
-WRITE_TIMEOUT_S = 3.0  # the TOTP code is checked for MIN_OTP_VALIDITY_S left; the write must not outlive that margin
+WRITE_TIMEOUT_S = 3.0  # a TOTP code is checked for the minimum validity left (core.MIN_OTP_VALIDITY_RANGE_S, at least 4 s); the write must not outlive that margin
 SUBMIT_WAIT_S = 3.0  # how long after a submit the page may take to leave the document (and, there, to finish parsing) before the check
 POLL_S = 0.25
 WORLD_NAME = "protonpass_fill"

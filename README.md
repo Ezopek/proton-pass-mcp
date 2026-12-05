@@ -206,7 +206,15 @@ full control of the browser, so keep it on a loopback or otherwise private addre
 /usr/bin/python3 -B -I ~/.local/share/proton-pass-mcp/server.py
 ```
 
-Optional arguments: `--config FILE`, `--audit-log FILE`, `--cdp-endpoint HOST:PORT` and `--browser-user-data-dir DIR` (the defaults below and above).
+Optional arguments: `--config FILE`, `--audit-log FILE`, `--cdp-endpoint HOST:PORT`, `--browser-user-data-dir DIR` and
+`--min-otp-validity SECONDS` (the defaults below and above).
+
+**Minimum TOTP validity.** `--min-otp-validity SECONDS` sets how much of its period a TOTP code must still have when `login` types it.
+Default `4`; a whole number from `4` to `20`. A code with less left is dropped; `login` then waits once for the next code and, if that one is
+also too short, refuses with `otp_expiring`. A larger value gives the page more time to accept the code but makes the wait more likely. The
+lower bound is the browser write budget (3 s) plus one second: the write must finish inside the validity that was checked, so a smaller
+value could hand over a code that expires while it is being typed. The upper bound keeps the wait for the next code within one 30 s period.
+A value outside the range, or one that is not a whole number, stops the server at start with an error message.
 
 **Configuration.** One JSON file, by default `~/.config/proton-pass-mcp/config.json` (create it mode 0600 in a 0700 directory). It uses
 the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork

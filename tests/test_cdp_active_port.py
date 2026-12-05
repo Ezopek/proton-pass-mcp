@@ -113,3 +113,31 @@ class Options(unittest.TestCase):
             make.reset_mock()
             server.main(["--browser-user-data-dir", "/x"], stdin=io.BytesIO(), stdout=io.BytesIO())
             make.assert_called_once_with(user_data_dir="/x")
+
+
+class MinOtpValidityOption(unittest.TestCase):
+    def run_main(self, *args):
+        import io
+        import server
+        with unittest.mock.patch.object(server, "make_open_page"), unittest.mock.patch.object(server, "serve") as serve:
+            server.main(list(args), stdin=io.BytesIO(), stdout=io.BytesIO())
+        return serve
+
+    def test_unset_the_default_reaches_serve(self):
+        self.assertEqual(self.run_main().call_args[0][-1], 4)
+
+    def test_a_given_value_reaches_serve(self):
+        self.assertEqual(self.run_main("--min-otp-validity", "9").call_args[0][-1], 9)
+
+    def test_a_bad_value_stops_the_start_with_a_message(self):
+        import io
+        import server
+        for bad in ("3", "21", "5.5", "abc", ""):
+            with self.subTest(bad=bad):
+                err = io.StringIO()
+                with unittest.mock.patch.object(server, "serve") as serve, unittest.mock.patch("sys.stderr", err):
+                    with self.assertRaises(SystemExit) as stop:
+                        server.main(["--min-otp-validity", bad], stdin=io.BytesIO(), stdout=io.BytesIO())
+                self.assertEqual(stop.exception.code, 2)
+                serve.assert_not_called()
+                self.assertIn("whole number of seconds from 4 to 20", err.getvalue())

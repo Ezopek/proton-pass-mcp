@@ -11,7 +11,7 @@ as enabled when their contract is bound, which does not mean the binary or the s
 
 import logging
 
-from .core import Core
+from .core import MIN_OTP_VALIDITY_S, Core
 
 LIVE_BACKEND_VALUE = "official-2.6.0"
 COMMUNITY_BACKEND_VALUE = "community-proton-cli-v5.6.0-ezop.1"  # the verified fork release of the community CLI (binary pinned in live.py)
@@ -20,7 +20,7 @@ NOTE_FIELD = "note.body"
 LOGGER = logging.getLogger("protonpass_tools")
 
 
-def build_core(config_path, live_backend):
+def build_core(config_path, live_backend, min_otp_validity_s=MIN_OTP_VALIDITY_S):
     """Build the Core from the two settings it reads: the operator config locator (``config_path``) and ``live_backend``.
 
     Shared by every consumer and ``read_selected``. Fail closed: a missing or non-string locator means no usable config, and an
@@ -30,7 +30,7 @@ def build_core(config_path, live_backend):
     string, or any error while enabling, falls back to the fail-closed core with one fixed, valueless WARNING record.
     """
     locator = config_path if isinstance(config_path, str) else None
-    core = Core(host_identity=None, config_locator=locator, port=None)
+    core = Core(host_identity=None, config_locator=locator, port=None, min_otp_validity_s=min_otp_validity_s)
     if isinstance(live_backend, str) and live_backend:
         try:
             if live_backend not in (LIVE_BACKEND_VALUE, COMMUNITY_BACKEND_VALUE):
@@ -38,10 +38,11 @@ def build_core(config_path, live_backend):
             from .live import COMMUNITY_CONTRACT, COMMUNITY_HOST, CONTRACT, HOST, make_community_port, make_port
 
             if live_backend == LIVE_BACKEND_VALUE:
-                core = Core(host_identity=HOST, config_locator=locator, port=make_port(), contracts=(CONTRACT,))
+                core = Core(host_identity=HOST, config_locator=locator, port=make_port(), contracts=(CONTRACT,),
+                            min_otp_validity_s=min_otp_validity_s)
             else:
                 core = Core(host_identity=COMMUNITY_HOST, config_locator=locator, port=make_community_port(),
-                            contracts=(COMMUNITY_CONTRACT,))
+                            contracts=(COMMUNITY_CONTRACT,), min_otp_validity_s=min_otp_validity_s)
         except Exception:  # noqa: BLE001 - never carry the value or the error text
             LOGGER.warning(WARNING_TEXT)
     return core
