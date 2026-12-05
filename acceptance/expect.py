@@ -21,6 +21,8 @@ EXPECT = {
     "T13-off": (("denied", "form_not_submittable"),),  # the page has no form and the vault has fill_formless off, or the fields are half in a form: nothing read, nothing typed
     "T13-otp-off": (("denied", "permission_denied"),),  # a code step without a form, fill_otp off
     "T13-denied": (("denied", "origin_changed"),),  # a field owned by a foreign form, or one that gains it while typed: nothing sent
+    "T15": (OK,),  # the www / bare-host twin of the page origin is used with fill_www on; and the exact origin wins without matched_origin
+    "T15-off": (("not_found", "no_matching_login"),),  # fill_www off: nothing typed, the receipt carries near_origin
     "A2-list": (("found", "none"),),  # a complete listing of the synthetic vault
     "A2-incomplete": (("incomplete", "resource_limit"),),  # more matches than the call's limit: the one match shown is not "all of them"
     "A2-titles-off": (("denied", "scope_denied"),),  # a title asked for from the vault that has titles off

@@ -389,7 +389,7 @@ class Listing(AliasCase):
             self.assertIn(words, text)
 
     def test_there_is_no_new_key_in_the_configuration(self):
-        self.assertEqual(core._VAULT_ENTRY_KEYS, {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp", "fill_formless"})
+        self.assertEqual(core._VAULT_ENTRY_KEYS, {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp", "fill_formless", "fill_www"})
         self.configure(work=dict(FLAGS, aliases=True))  # an `aliases` key is unknown: the whole file is refused
         self.assertEqual(self.tool("status", {})[0]["code"], "capability_disabled")
 

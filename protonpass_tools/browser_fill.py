@@ -623,6 +623,12 @@ def _fill_login(core, args, open_page, sleep):
             pass
 
 
+def _origin_hint(receipt):
+    """The core's non-secret origin hints, passed on as they are when they are origins: ``matched_origin`` (the twin the login was chosen by)
+    and ``near_origin`` (a twin exists in a vault without ``fill_www``)."""
+    return {name: receipt[name] for name in ("matched_origin", "near_origin") if type(receipt.get(name)) is str and url_origin(receipt[name]) == receipt[name]}
+
+
 def _fill_page(core, origin, item_id, item_title, cdp, sleep):
     page = _Page(cdp)
     nonce = secrets.token_hex(16)
@@ -634,9 +640,11 @@ def _fill_page(core, origin, item_id, item_title, cdp, sleep):
     triple = (receipt.get("outcome"), receipt.get("code"), receipt.get("next_action"))
     if triple[0] != "ok":
         extra = {"candidates": receipt["candidates"]} if triple[0] == "ambiguous" and isinstance(receipt.get("candidates"), list) else {}
+        extra.update(_origin_hint(receipt))
         return _result(triple, filled=[], submitted=False, **extra)
     plan = {"nonce": nonce, "origin": origin, "values": receipt["credentials"]}
     chosen = {"vault": receipt["vault"], "item_id": receipt["item_id"]}  # non-secret: a later call can name the same login
+    chosen.update(_origin_hint(receipt))
     del receipt
     # From the write call on, the final check always runs, whatever the write does
     wrote, clean = Wrote(UNCERTAIN, None, None, True), False

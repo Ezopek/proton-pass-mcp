@@ -101,9 +101,10 @@ MAILBOX_NOT_UNIQUE = ("denied", "mailbox_not_unique", "contact_operator")
 _KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _ID_CONTROL = ("Cc", "Cf", "Zl", "Zp")
 _REASON_CONTROL = ("Cc", "Cf", "Cs", "Zl", "Zp")
-_VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp", "fill_formless"}
+_VAULT_ENTRY_KEYS = {"vault_id", "share_id", "search", "titles", "read", "create", "update", "trash", "fill", "fill_otp", "fill_formless", "fill_www"}
 _PREFIX = re.compile(r"[a-z0-9._-]{1,40}")  # a prefix the model names itself; the generated one is made of PREFIX_ALPHABET only
 _ORIGIN_AUTHORITY = re.compile(r"(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::(?P<port>[1-9][0-9]{0,4}))?")
+_IPV4 = re.compile(r"[0-9]+(?:\.[0-9]+){3}")
 _DEFAULT_PORTS = {"http": "80", "https": "443"}
 
 
@@ -172,7 +173,7 @@ def _build_vault(key, raw):
     if not _opaque_id(raw["vault_id"]) or not _opaque_id(raw["share_id"]):
         raise ConfigError("vault ids")
     flags = {}
-    for name in ("search", "titles", "create", "update", "trash", "fill", "fill_otp", "fill_formless"):
+    for name in ("search", "titles", "create", "update", "trash", "fill", "fill_otp", "fill_formless", "fill_www"):
         flags[name] = raw.get(name, False)
         if type(flags[name]) is not bool:
             raise ConfigError("flag")
@@ -182,7 +183,7 @@ def _build_vault(key, raw):
     if len(set(read)) != len(read):
         raise ConfigError("read")
     return VaultConfig(key, raw["vault_id"], raw["share_id"], flags["search"], flags["titles"], tuple(read),
-                       flags["create"], flags["update"], flags["trash"], flags["fill"], flags["fill_otp"], flags["fill_formless"])
+                       flags["create"], flags["update"], flags["trash"], flags["fill"], flags["fill_otp"], flags["fill_formless"], flags["fill_www"])
 
 
 def _build_snapshot(doc):
@@ -248,6 +249,21 @@ def url_origin(value):
         if port == _DEFAULT_PORTS[scheme]:
             port = None
     return "%s://%s%s" % (scheme, parsed.group("host"), "" if port is None else ":" + port)
+
+
+def www_twin(origin):
+    """The one other origin ``_fill`` may use when no login has exactly ``origin``: the same scheme and port with ``www.`` taken off the host,
+    or put in front of it. ``origin`` is canonical (``url_origin``). Only one ``www`` label, at any level (``www.www.x`` gives ``www.x``); an
+    IP host, or one that becomes an IP once ``www.`` is taken off, has none. No public-suffix list, no other prefix (``www2.``, ``m.``)."""
+    scheme, _, authority = origin.partition("://")
+    host, colon, port = authority.partition(":")
+    if host.startswith("["):
+        return None
+    stripped = host[4:] if host.startswith("www.") else ""
+    twin = stripped or "www." + host
+    if _IPV4.fullmatch(host) or _IPV4.fullmatch(twin):
+        return None
+    return "%s://%s%s%s" % (scheme, twin, colon, port)
 
 
 def _origins(urls):
@@ -692,13 +708,13 @@ class Core:
             for flag, names in ((vault.create, ("create.login", "create.note")), (vault.update, ("update.login", "update.note")),
                                 (vault.trash, ("trash.item", "trash.restore")), (vault.trash and vault.titles, (TRASH_LIST,)),
                                 (vault.fill, (FILL,)), (vault.fill and vault.fill_otp, ("fill.otp",)),
-                                (vault.fill and vault.fill_formless, ("fill.formless",)),
+                                (vault.fill and vault.fill_formless, ("fill.formless",)), (vault.fill and vault.fill_www, ("fill.www",)),
                                 (vault.create, ALIAS_CREATES), (vault.update, ("alias.disable", "alias.enable", "alias.set_mailbox")),
                                 (vault.titles, ("alias.list", "alias.mailboxes", "alias.contact_list"))):
                 for name in names:
                     if flag:
-                        # `fill.formless` is a setting of `fill`, not a bound backend operation of its own
-                        bound_name = FILL if name == "fill.formless" else name
+                        # `fill.formless` and `fill.www` are settings of `fill`, not a bound backend operation of its own
+                        bound_name = FILL if name in ("fill.formless", "fill.www") else name
                         operations[name] = {"enabled": contract is not None and bound_name in contract.operations, "reason_required": False}
             scope[key] = {
                 "titles": vault.titles,
@@ -926,7 +942,7 @@ class Core:
         bound = (session.directory, session.type, session.executable)
         release = self._acquire(session.directory, deadline)
         try:
-            candidates = []
+            listed = []
             for key in request.names:
                 vault = snapshot.vaults[key]
                 pair = (vault.vault_id, vault.share_id)
@@ -938,17 +954,28 @@ class Core:
                     raise _Refuse(verdict.triple, verdict.limit_reached, verdict.reason)
                 if verdict.unknown:
                     raise _Refuse(COVERAGE_UNKNOWN)  # a partial listing proves neither absence nor uniqueness: no selection from it
-                candidates += [(key, vault, record) for record in verdict.records
-                               if record.item_type == "login" and record.state == "active" and request.origin in _origins(record.urls)]
+                listed += [(key, vault, record, _origins(record.urls)) for record in verdict.records
+                           if record.item_type == "login" and record.state == "active"]
+            # Tier 1: exact origin, every vault. Only if it is empty, tier 2: the www / bare-host twin, in vaults with `fill_www` only.
+            # The tiers never mix, and every later step (title checks, the re-check of the snapshot) stays within the tier in use.
+            twin = www_twin(request.origin)
+            candidates = [match for match in listed if request.origin in match[3]]
+            request.selected_origin = request.origin
+            if not candidates and twin is not None:
+                candidates = [match for match in listed if match[1].fill_www and twin in match[3]]
+                request.selected_origin = twin
+                if not candidates and any(twin in match[3] for match in listed):  # a twin exists only in vaults without `fill_www`
+                    return _receipt(FILL, NO_MATCHING_LOGIN, observed_at, near_origin=twin)
+            extra = {} if request.selected_origin == request.origin else {"matched_origin": request.selected_origin}
             matches = [match for match in candidates if request.item_id in (None, match[2].id)]
             if not matches:
                 raise _Refuse(NO_MATCHING_LOGIN)
             if len(matches) > 1:
                 matches.sort(key=lambda match: (match[0], match[2].id))
-                candidates = [dict({"vault": key, "item_id": record.id}, **({"title": record.title} if vault.titles else {}))
-                              for key, vault, record in matches[:limits.result_limit]]
-                return _receipt(FILL, AMBIGUOUS, observed_at, candidates=candidates)
-            key, vault, record = matches[0]
+                listing = [dict({"vault": key, "item_id": record.id}, **({"title": record.title} if vault.titles else {}))
+                           for key, vault, record, _ in matches[:limits.result_limit]]
+                return _receipt(FILL, AMBIGUOUS, observed_at, candidates=listing, **extra)
+            key, vault, record, _ = matches[0]
             if request.item_title is not None:
                 if not vault.titles:
                     raise _Refuse(PERMISSION_DENIED)  # a vault that does not show titles cannot be chosen by one: nothing is compared
@@ -997,7 +1024,7 @@ class Core:
                     raise _Refuse(OTP_EXPIRING)
                 time.sleep(pause)
             self._precheck(FILL, request, key, pair, bound, contract, deadline)  # nothing bound changed while the secrets were read
-            return _receipt(FILL, OK, observed_at, credentials=credentials, vault=key, item_id=record.id)
+            return _receipt(FILL, OK, observed_at, credentials=credentials, vault=key, item_id=record.id, **extra)
         finally:
             release()
 
@@ -1023,7 +1050,7 @@ class Core:
             raise _Refuse(triple, triple is RESOURCE_UNAVAILABLE)
         item = result.value
         if (type(item) is not dict or item.get("state") != "active" or item.get("revision") != record.revision
-                or request.origin not in _origins(item.get("urls", ()))
+                or request.selected_origin not in _origins(item.get("urls", ()))
                 or (request.item_title is not None and item.get("name") != record.title)):  # a rename that kept the revision
             raise _Refuse(SNAPSHOT_CHANGED)
         return item

@@ -33,6 +33,14 @@ network). It offers twenty-one tools. Only `read_login` and `read_note` return a
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
   refused as `origin_changed` and nothing is written.
+  **The `www` twin (`fill_www`).** Off by default. In a vault with `fill` and `fill_www` on, when no login in any vault with `fill` has exactly the page's
+  origin, a login saved for its twin is used: the same scheme and port, with `www.` taken off the host or put in front of it (`https://example.com`
+  and `https://www.example.com`; one `www` label only, never `www2.` or `m.`; an IP address has no twin). The exact origin always wins, and
+  the two never mix: `ambiguous`, `item_id` and `item_title` work within the one that is in use. A result that used the twin carries
+  `matched_origin` (also on `ambiguous`, and in the audit log). With the flag off, `no_matching_login` carries `near_origin` when a vault with `fill` has
+  a login for the twin: tell the user to add the page's origin to that item or to turn on `fill_www`. Everything on the page side stays exact:
+  the tab, the inspection, a page that moves away, and the form's `action` (a form on `www.` that posts to the bare host, or the reverse, is still
+  `origin_changed`).
   **Pages without a form.** When none of the fields has a form, the vault's `fill_formless` decides: off, the answer is `form_not_submittable` before
   any secret is read; on, the values are typed and the page is submitted by clicking the one sign-in button around the last field (a button with
   `type=submit`, else one with a sign-in word such as `sign in`, `continue`, `next`, `verify`; never one with `google`, `register`, `forgot`, `show`,
@@ -237,7 +245,7 @@ A value outside the range, or one that is not a whole number, stops the server a
 **Configuration.** One JSON file, by default `~/.config/proton-pass-mcp/config.json` (create it mode 0600 in a 0700 directory). It uses
 the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork
 release), the backend session (`session.directory`) and, per vault, the permissions `search`, `titles`, `read`, `create`, `update`,
-`trash`, `fill`, `fill_otp` and `fill_formless`. Every permission is off unless the file turns it on; `fill_otp` and `fill_formless` take effect only together with `fill`, and `status` reports each as an operation (`fill.otp`, `fill.formless`) of the vault.
+`trash`, `fill`, `fill_otp`, `fill_formless` and `fill_www`. Every permission is off unless the file turns it on; `fill_otp`, `fill_formless` and `fill_www` take effect only together with `fill`, and `status` reports each as an operation (`fill.otp`, `fill.formless`, `fill.www`) of the vault.
 The alias tools use `create`, `update` and `titles`; there is no key of their own, and any other key still refuses the whole file.
 Paths are absolute (no `~`). The file is read again on every call, so a change applies to the next call without a restart; the server
 never writes it. A missing or invalid file fails closed: every call answers `unavailable` with the code `capability_disabled`.
