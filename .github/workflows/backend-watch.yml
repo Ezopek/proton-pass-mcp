@@ -19,7 +19,7 @@ concurrency:
 jobs:
   backend-watch:
     name: backend-watch
-    runs-on: [self-hosted, ezop]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       GOFLAGS: -mod=readonly
