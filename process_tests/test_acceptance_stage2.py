@@ -105,8 +105,7 @@ class FixtureFiles(unittest.TestCase):
 class Publication(unittest.TestCase):
     """The publication rule over the files of this suite that are about the procedure (the offline suite's sweep cannot see this directory)."""
 
-    WORDS = ("ezop" + "nas", "paper" + "clip", "lau" + "ra", "her" + "mes", "out" + "line", "wi" + "ki", "dd" + "ns", "/m" + "nt/", "/ho" + "me/",
-             "192" + r"\.168" + r"\.", "cla" + "ude", "co" + "pilot", "x" + "review", "EZ" + "O-[0-9]")
+    WORDS = ("/m" + "nt/", "/ho" + "me/", "192" + r"\.168" + r"\.", "EZ" + "O-[0-9]")  # generic patterns only; names are checked outside the repository
 
     def test_no_internal_name_in_this_file_or_the_other_process_test_of_the_procedure(self):
         pattern = re.compile("|".join(self.WORDS), re.I)
