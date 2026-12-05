@@ -178,8 +178,7 @@ class Procedure(unittest.TestCase):
 class Publication(unittest.TestCase):
     """The publication rule of the repository over the files of the tooling (the gate has no ``git`` to run the sweep with)."""
 
-    WORDS = ("ezop" + "nas", "paper" + "clip", "lau" + "ra", "her" + "mes", "out" + "line", "wi" + "ki", "dd" + "ns", "/m" + "nt/", "/ho" + "me/",
-             "192" + r"\.168" + r"\.", "cla" + "ude(?! in Chrome)", "co" + "pilot", "x" + "review", "EZ" + "O-[0-9]")
+    WORDS = ("/m" + "nt/", "/ho" + "me/", "192" + r"\.168" + r"\.", "EZ" + "O-[0-9]")  # generic patterns only; names are checked outside the repository
 
     def test_no_internal_name_in_the_tooling_its_tests_its_procedure_or_its_example(self):
         pattern = re.compile("|".join(self.WORDS), re.I)
