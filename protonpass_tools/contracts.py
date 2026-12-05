@@ -119,6 +119,7 @@ class VaultConfig:
     fill: bool = False  # independent standing permission to log in on the open browser page with a login whose URLs give its exact origin
     fill_otp: bool = False  # ... and to type its TOTP code too; takes effect only together with `fill`; default off
     fill_formless: bool = False  # ... and to fill and submit a page whose fields sit in no <form>; takes effect only together with `fill`; default off
+    fill_www: bool = False  # ... and to use a login saved for the `www.` / bare-host twin of the page origin when none has the origin itself; takes effect only together with `fill`; default off
 
     def __post_init__(self):
         object.__setattr__(self, "read", tuple(self.read))

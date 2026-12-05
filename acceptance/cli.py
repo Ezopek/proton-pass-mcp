@@ -21,15 +21,15 @@ VALUE_FREE_TOOLS = ("status", "search", "run_with_secret", "list_aliases", "list
 
 def build_config(executable, session_dir, vault_id, share_id, other=None):
     """The separate test configuration: the test account's session and the synthetic vault with a neutral name. Without ``other`` (stage 1)
-    the vault has fill, fill_otp and fill_formless on and titles, nothing else. With ``other``, a ``(vault_id, share_id)`` pair (stages 2 and 3), the vault
+    the vault has fill, fill_otp and fill_formless on (fill_www off) and titles, nothing else. With ``other``, a ``(vault_id, share_id)`` pair (stages 2 and 3), the vault
     also has search, the read selectors and ``create``, ``update`` and ``trash`` on, and a second synthetic vault is added: search on, titles
     off, nothing readable, and the three write permissions named and off (B2 relies on that)."""
     vaults = {VAULT: {"vault_id": vault_id, "share_id": share_id, "search": other is not None, "titles": True,
-                      "read": list(READABLE) if other else [], "fill": True, "fill_otp": True, "fill_formless": True}}
+                      "read": list(READABLE) if other else [], "fill": True, "fill_otp": True, "fill_formless": True, "fill_www": False}}
     if other:
         vaults[VAULT].update(create=True, update=True, trash=True)
         vaults[OTHER_VAULT] = {"vault_id": other[0], "share_id": other[1], "search": True, "titles": False, "read": [], "fill": False,
-                               "fill_otp": False, "fill_formless": False, "create": False, "update": False, "trash": False}
+                               "fill_otp": False, "fill_formless": False, "fill_www": False, "create": False, "update": False, "trash": False}
     return {"schema": "protonpass-tools.config/v1", "session": {"directory": session_dir, "type": "user", "executable": executable},
             "vaults": vaults}
 

@@ -61,7 +61,8 @@ def _status(server, arguments):
 def _login(server, arguments):
     """Fill the login form of the one open tab with this origin. The audit names the chosen vault and item (opaque ids) on success only."""
     result = fill_login(server.core, arguments, server.open_page)
-    return result, result.get("vault"), result.get("item_id")
+    matched = result.get("matched_origin")
+    return (result, result.get("vault"), result.get("item_id"), {"matched_origin": matched}) if matched else (result, result.get("vault"), result.get("item_id"))
 
 
 _VAULT_KEY = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")  # the shape the configuration gives a vault key
@@ -186,7 +187,10 @@ TOOLS = {
                        "ok means the form was filled and submitted, not that the user is signed in: check the resulting page and call "
                        "login again when the site shows a next step (for example username, then password, then code). "
                        "no_matching_login can mean that the saved URL's origin differs from the sign-in page's origin; the tools cannot "
-                       "set URLs, so the user has to add the exact origin to the item in Proton Pass.",
+                       "set URLs, so the user has to add the exact origin to the item in Proton Pass. When no_matching_login carries "
+                       "near_origin, a login is saved for that www / bare-host twin of the page's origin but the vault does not allow it: tell "
+                       "the user to add the page's origin to that item or to turn on fill_www for the vault. When a result carries "
+                       "matched_origin, the login was saved for that twin origin and was used because no login has the page's origin.",
         "inputSchema": {"type": "object",
                         "properties": {"origin": {"type": "string", "description": "scheme://host[:port] of the open login page"},
                                        "item_id": {"type": "string", "description": "one candidate item id from an ambiguous result"},
