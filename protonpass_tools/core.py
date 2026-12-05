@@ -51,6 +51,15 @@ OPERATIONS = ("status", "discover", "read.login", "read.note", TRASH_LIST, FILL)
 PREFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"  # the characters of a prefix this server makes up ...
 PREFIX_LENGTH = 10  # ... and how many
 MIN_OTP_VALIDITY_S = 4  # a TOTP code with less than this left when it is handed over is not typed: one wait for the next code, else refused
+MIN_OTP_VALIDITY_RANGE_S = (4, 20)  # the values the server setting accepts: above the browser write budget (WRITE_TIMEOUT_S, 3 s), well inside one 30 s period
+
+
+def check_min_otp_validity(value):
+    """The setting as a whole number of seconds inside ``MIN_OTP_VALIDITY_RANGE_S``; anything else raises ``ValueError``."""
+    low, high = MIN_OTP_VALIDITY_RANGE_S
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError("the minimum TOTP validity must be a whole number of seconds from %d to %d" % (low, high))
+    return value
 OTP_PERIOD_SLACK_S = 0.5  # the wait for the next code ends this long after the backend's `expires` (it rounds up)
 OTP_DEADLINE_MARGIN_S = 10  # the wait happens only when this much of the deadline is left after it (two backend reads)
 NOTE_SELECTOR = "note.body"  # the one fixed selector of read.note (Story 2.1) and of the note writes
@@ -551,7 +560,8 @@ def _fail(triple, retain=False, limit_reached=False, reason=None):
 
 
 class Core:
-    def __init__(self, *, host_identity, config_locator, port, contracts=(), limits=Limits()):
+    def __init__(self, *, host_identity, config_locator, port, contracts=(), limits=Limits(), min_otp_validity_s=MIN_OTP_VALIDITY_S):
+        self._min_otp_validity_s = check_min_otp_validity(min_otp_validity_s)
         self._host = host_identity
         self._locator = config_locator
         self._port = port
@@ -865,7 +875,7 @@ class Core:
         3. A page whose fields sit in no `<form>` needs `fill_formless` (``form_not_submittable`` before `items get`). A page with a code field needs `fill_otp` (``permission_denied`` before `items get`) and an item with a seed, and every field the page
            has needs a value in the item (``field_missing``, after `items get`): nothing is returned for a form that could not be filled in
            full. The TOTP code is `items totp`, which reads the item itself and carries no revision, so a second `items get` follows it and
-           must match the same snapshot; a code with fewer than MIN_OTP_VALIDITY_S left at that point is dropped and, at most once and only if the deadline allows, the next period's code is read and checked the same way; otherwise ``otp_expiring``. The seed is in the
+           must match the same snapshot; a code with fewer than the minimum validity (``MIN_OTP_VALIDITY_S``, a server setting) left at that point is dropped and, at most once and only if the deadline allows, the next period's code is read and checked the same way; otherwise ``otp_expiring``. The seed is in the
            raw `items get` answer inside this process, as the password is; it is never copied into a receipt, a log line or an argument.
 
         The returned receipt holds ``credentials`` (secret, for the caller's process only). Each listing counts
@@ -938,7 +948,7 @@ class Core:
                     raise _Refuse(SCHEMA_MISMATCH)
                 self._fill_item(*step)  # the same snapshot again after the code was read
                 now = time.monotonic()
-                if expires - (now - fetched_at) >= MIN_OTP_VALIDITY_S:
+                if expires - (now - fetched_at) >= self._min_otp_validity_s:
                     credentials["otp"] = code
                     break
                 # too short to type: the code is dropped; wait once for the next period (the backend's `expires`, not a fixed

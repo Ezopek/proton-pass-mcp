@@ -1,7 +1,7 @@
 """Stdio MCP server for Proton Pass: JSON-RPC 2.0 over stdin/stdout, standard library only (no SDK, no network).
 
 Run it with the system Python in isolated mode:
-``/usr/bin/python3 -B -I /path/to/server.py [--config FILE] [--audit-log FILE] [--cdp-endpoint HOST:PORT] [--browser-user-data-dir DIR]``.
+``/usr/bin/python3 -B -I /path/to/server.py [--config FILE] [--audit-log FILE] [--cdp-endpoint HOST:PORT] [--browser-user-data-dir DIR] [--min-otp-validity SECONDS]``.
 
 One JSON message per line in each direction. The server answers ``initialize``, ``ping``, ``tools/list`` and ``tools/call``; a message
 without an ``id`` is a notification and gets no reply. Nothing but JSON-RPC messages is written to stdout.
@@ -27,7 +27,8 @@ from protonpass_tools.cdp import DEFAULT_ENDPOINT, default_user_data_dir, make_o
 from protonpass_tools.child import run_child  # noqa: E402
 from protonpass_tools.contracts import ITEM_TYPES, LOGIN_SELECTORS, SELECTORS, STATES, Limits  # noqa: E402
 from protonpass_tools.core import (  # noqa: E402
-    DISCOVER_MODES, LOGIN_WRITE_SELECTORS, NOTE_SELECTOR, PROJECTIONS, TRASH_LIST, internal_failure_receipt,
+    DISCOVER_MODES, LOGIN_WRITE_SELECTORS, MIN_OTP_VALIDITY_RANGE_S, MIN_OTP_VALIDITY_S, NOTE_SELECTOR, PROJECTIONS, TRASH_LIST,
+    check_min_otp_validity, internal_failure_receipt,
 )
 from protonpass_tools.secret_run import ENV_NAME, run_with_secret  # noqa: E402
 
@@ -550,9 +551,9 @@ def _send(stdout, reply):
     stdout.flush()
 
 
-def serve(stdin, stdout, config_path, audit_path, open_page=None):
+def serve(stdin, stdout, config_path, audit_path, open_page=None, min_otp_validity_s=MIN_OTP_VALIDITY_S):
     """Serve JSON-RPC lines from the binary stream ``stdin`` to ``stdout`` until end of input. ``open_page``: see ``cdp.make_open_page``."""
-    server = Server(build_core(config_path, COMMUNITY_BACKEND_VALUE), audit_path, open_page)
+    server = Server(build_core(config_path, COMMUNITY_BACKEND_VALUE, min_otp_validity_s), audit_path, open_page)
     while True:
         line = stdin.readline(MAX_LINE + 1)
         if not line:
@@ -579,6 +580,13 @@ def _endpoint(text):
     return text
 
 
+def _min_otp_validity(text):
+    try:
+        return check_min_otp_validity(int(text) if re.fullmatch(r"[0-9]+", text) else text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("%r is not accepted: %s" % (text, error)) from None
+
+
 def main(argv=None, stdin=None, stdout=None):
     parser = argparse.ArgumentParser(prog="server.py", description="Stdio MCP server for Proton Pass.")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="operator configuration file (default: %(default)s)")
@@ -589,6 +597,9 @@ def main(argv=None, stdin=None, stdout=None):
     parser.add_argument("--browser-user-data-dir", metavar="DIR",
                         help="user-data directory whose DevToolsActivePort file names the browser (Edge, Brave, Beta, Chromium; "
                              "default: Chrome Stable)")
+    parser.add_argument("--min-otp-validity", type=_min_otp_validity, default=MIN_OTP_VALIDITY_S, metavar="SECONDS",
+                        help="seconds a TOTP code must still be valid when login types it, a whole number from %d to %d (default: %%(default)s)"
+                             % MIN_OTP_VALIDITY_RANGE_S)
     opts = parser.parse_args(argv)
     if opts.cdp_endpoint and opts.browser_user_data_dir:
         parser.error("--browser-user-data-dir cannot be combined with --cdp-endpoint")
@@ -601,7 +612,7 @@ def main(argv=None, stdin=None, stdout=None):
     audit_path = os.path.abspath(os.path.expanduser(opts.audit_log))
     try:
         serve(sys.stdin.buffer if stdin is None else stdin, sys.stdout.buffer if stdout is None else stdout, config_path, audit_path,
-              open_page)
+              open_page, opts.min_otp_validity)
     except BrokenPipeError:
         pass
     return 0

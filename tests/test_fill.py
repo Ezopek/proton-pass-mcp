@@ -17,7 +17,7 @@ from unittest import mock
 from protonpass_tools import community_cli as cc
 from protonpass_tools import live
 from protonpass_tools.contracts import Limits
-from protonpass_tools.core import Core, load_config, url_origin
+from protonpass_tools.core import MIN_OTP_VALIDITY_RANGE_S, MIN_OTP_VALIDITY_S, Core, check_min_otp_validity, load_config, url_origin
 from protonpass_tools.pass_cli import ProcessOutcome
 from tests.support import EXE, FIELD_MISSING, SCOPE_DENIED, SCOPE_FAIL, UPSTREAM, HarnessCase, make_config
 from tests.support.fake_community_cli import FakeCommunityCli, seed_login
@@ -98,10 +98,10 @@ class FillCase(HarnessCase):
         self.write_config(make_config({"work": vault("V-1", "S-1", **(self.WORK if work is None else work)),
                                        "home": vault("V-2", "S-2", **(self.HOME if home is None else home))}, session=SESSION))
 
-    def new_core(self, runner=None, limits=None):
+    def new_core(self, runner=None, limits=None, **extra):
         contract = dataclasses.replace(live.COMMUNITY_CONTRACT, platform_pin=(sys.platform, platform.machine()))
         return Core(host_identity=live.COMMUNITY_HOST, config_locator=self.config_path, port=cc.CommunityAdapter(runner or self.cli),
-                    contracts=(contract,), **({} if limits is None else {"limits": limits}))
+                    contracts=(contract,), **({} if limits is None else {"limits": limits}), **extra)
 
     def fill(self, origin=ORIGIN, vault="work", username=True, password=True, otp=False, **extra):
         args = {"origin": origin, "username": username, "password": password, "otp": otp}
@@ -692,6 +692,53 @@ class TotpWait(FillCase):
         for value in ("111111", "222222"):
             self.assertNotIn(value, logs)
             self.assertNotIn(value, " ".join(" ".join(call[0]) for call in self.cli.calls))
+
+
+    # the minimum validity is a setting of the Core: 4 s when unset, and a configured value moves the point where ``login`` waits
+
+    def test_unset_it_is_four_seconds(self):
+        self.assertEqual(MIN_OTP_VALIDITY_S, 4)
+        self.answers = [("111111", 3), ("222222", 25)]
+        self.fill(otp=True)
+        self.assertEqual(len(self.clock.sleeps), 1)  # 3 s left is below the default 4 s
+
+    def test_a_larger_value_makes_a_code_with_five_seconds_left_wait(self):
+        self.answers = [("111111", 5), ("222222", 25)]
+        self.core = self.new_core(min_otp_validity_s=8)
+        self.assertEqual(self.fill(otp=True)["credentials"]["otp"], "222222")
+        self.assertEqual(self.clock.sleeps, [5.5])
+
+    def test_the_same_code_is_typed_at_once_with_the_default(self):
+        self.answers = [("111111", 5)]
+        self.assertEqual(self.fill(otp=True)["credentials"]["otp"], "111111")
+        self.assertEqual(self.clock.sleeps, [])
+
+    def test_a_value_equal_to_the_time_left_is_enough(self):
+        self.answers = [("111111", 9)]
+        self.core = self.new_core(min_otp_validity_s=9)
+        self.assertEqual(self.fill(otp=True)["credentials"]["otp"], "111111")
+
+    def test_a_second_code_below_the_configured_value_is_refused(self):
+        self.answers = [("111111", 5), ("222222", 7)]
+        self.core = self.new_core(min_otp_validity_s=8)
+        self.assertEqual(self.fill(otp=True)["code"], "otp_expiring")
+
+    def test_the_range_is_above_the_browser_write_budget_and_inside_one_period(self):
+        from protonpass_tools import browser_fill
+        low, high = MIN_OTP_VALIDITY_RANGE_S
+        self.assertGreater(low, browser_fill.WRITE_TIMEOUT_S)
+        self.assertLessEqual(high, 30)
+        self.assertEqual(low, MIN_OTP_VALIDITY_S)
+        for good in (low, high):
+            self.assertEqual(check_min_otp_validity(good), good)
+
+    def test_a_value_outside_the_range_or_not_a_whole_number_is_refused(self):
+        for bad in (3, 21, 0, -4, 4.0, 4.5, "4", None, True):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    self.new_core(min_otp_validity_s=bad)
+                with self.assertRaises(ValueError):
+                    check_min_otp_validity(bad)
 
 
 class TotpGuards(FillCase):
