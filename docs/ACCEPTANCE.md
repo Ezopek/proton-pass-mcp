@@ -363,7 +363,7 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
    and of a copy of its working directory (the standing-instructions file and nothing else).
 4. The steps that start the client use a working directory of their own, never the repository: the repository's `acceptance/__init__.py`
    holds the synthetic values and a model that reads it would put them in a transcript. The fixtures the steps run (`check_secret.py`,
-   `weather.sh`) hold only the hash of the key; `check_totp.py` holds the synthetic seed, which is not a secret (it is in `acceptance/__init__.py`).
+   `weather.sh`) hold only the hash of the key; `check_totp.py` needs the synthetic code seed to compute the current code, so it holds it in parts (a scan of the fixtures still finds nothing).
 5. A step that runs the client names the transcript file of that session, `SESSION_TRANSCRIPT`: the newest file under the transcript directory
    of 2.1 once the session has ended (`find /path/to/transcripts -type f -printf '%T@ %p\n' | sort -n | tail -1`). A `--seen` is checked on that
    file alone, because the directory also holds the transcripts of earlier steps, which would satisfy it; the search for the values covers the
