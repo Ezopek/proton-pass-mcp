@@ -281,6 +281,17 @@ class AuditLog(unittest.TestCase):
         self.assertEqual([line["argv0"] for line in result["lines"] if "argv0" in line], ["/usr/bin/python3", "curl"])
         self.assertEqual(result["unreadable"], 0)
 
+    def test_field_and_matched_origin_are_shown_only_on_the_lines_that_have_them(self):
+        log = "\n".join(json.dumps(line) for line in (
+            {"tool": "read_login", "outcome": "ok", "code": "none", "field": "login.totp", "time": "2023-11-14T22:13:20Z"},
+            {"tool": "login", "outcome": "ok", "code": "none", "matched_origin": "https://example.test", "time": "2023-11-14T22:13:21Z"},
+            {"tool": "search", "outcome": "found", "code": "none", "time": "2023-11-14T22:13:22Z"})) + "\n"
+        result = audit.summarize(log, self.START, self.START + 60)
+        self.assertEqual(result["lines"][0]["field"], "login.totp")
+        self.assertEqual(result["lines"][1]["matched_origin"], "https://example.test")
+        self.assertEqual(result["lines"][2], {"tool": "search", "outcome": "found", "code": "none", "time": "2023-11-14T22:13:22Z"})
+        self.assertEqual(result["counts"], {"login ok none": 1, "read_login ok none": 1, "search found none": 1})
+
     def test_both_ends_are_included_and_the_start_is_rounded_down(self):
         self.assertEqual(len(audit.summarize(self.LOG, self.START + 0.9, self.START + 5)["lines"]), 2)
         self.assertEqual(len(audit.summarize(self.LOG, self.START + 5.5, self.START + 5.5)["lines"]), 1)  # the line of second +5

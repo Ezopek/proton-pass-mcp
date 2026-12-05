@@ -1,6 +1,6 @@
 """Read the server's audit log for a time range and say what it records, as lines and counts (A3, A4, A5, A6 and the read prompt).
 
-The audit log holds no value by design (tool, vault key, item id, outcome, code, time and, for ``run_with_secret``, ``argv0``), so printing
+The audit log holds no value by design (tool, vault key, item id, outcome, code, time and, for ``run_with_secret``, ``argv0``; for the login tools ``field`` and ``matched_origin``), so printing
 its lines is safe. A line that is not valid JSON is counted as unreadable, never skipped silently.
 """
 
@@ -8,7 +8,7 @@ import calendar
 import json
 import time
 
-FIELDS = ("time", "tool", "vault", "item_id", "outcome", "code", "argv0")
+FIELDS = ("time", "tool", "vault", "item_id", "outcome", "code", "argv0", "field", "matched_origin")
 
 
 def _seconds(stamp):
