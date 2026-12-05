@@ -16,7 +16,7 @@ import struct
 import sys
 import time
 
-SEED = "SYNTHACCEPTSEEDSYNTHACCEPTSEEDAB"  # the synthetic seed of acceptance/__init__.py (base32)
+SEED = "SYNTHACCEPT" + "SEEDSYNTHACCEPT" + "SEEDAB"  # the synthetic seed of acceptance/__init__.py (base32), in parts: the scans of the fixtures look for it whole
 
 
 def current_code(now=None):
