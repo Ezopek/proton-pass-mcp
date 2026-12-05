@@ -10,7 +10,7 @@ from . import (CODE_PORT, NOTE_BODY, NOTE_TITLE, OTHER_PORT, OTHER_SECRET, OTHER
                USERNAME, VAULT, WEATHER_TITLE, audit, control, origin, totp)
 
 
-READABLE = ["login.password", "login.username", "note.body"]  # what the synthetic vault lets a read or run_with_secret use (stage 2)
+READABLE = ["login.password", "login.totp", "login.username", "note.body"]  # what the synthetic vault lets a read or run_with_secret use (stage 2)
 MANAGE_SCENARIOS = ("b1", "b2", "cleanup", "c1", "c2")
 TAG = re.compile(r"[A-Za-z0-9-]{1,32}")
 # What ``call`` may run: none of them returns a secret value to the caller. The four alias tools are the ones C4 and the exit step need after C1;

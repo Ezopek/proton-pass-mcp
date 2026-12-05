@@ -13,6 +13,7 @@
       "titles": true,
       "read": [
         "login.password",
+        "login.totp",
         "login.username",
         "note.body"
       ],

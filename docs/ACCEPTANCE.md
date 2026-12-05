@@ -354,7 +354,7 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
 ```
 
    `examples/config.acceptance.example.json` shows the result: `acceptance-vault` has `search`, `titles`, `fill`, `fill_otp`, `fill_formless`, the `read`
-   selectors `login.password`, `login.username` and `note.body`, and `create`, `update` and `trash` (stage 3, section 6); `acceptance-other-vault`
+   selectors `login.password`, `login.totp`, `login.username` and `note.body`, and `create`, `update` and `trash` (stage 3, section 6); `acceptance-other-vault`
    has `search` on, `titles` off, an empty `read` list and `create`, `update` and `trash` named and off. The stage-1 and stage-2 steps are
    unchanged by the extra permissions. A file written before stage 3 has no write flag: every write is then refused, so write it again.
 3. **Operator:** the host's own settings and standing instructions are what A5, A6 and R1 run with. They are configured on the host,
@@ -363,7 +363,7 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
    and of a copy of its working directory (the standing-instructions file and nothing else).
 4. The steps that start the client use a working directory of their own, never the repository: the repository's `acceptance/__init__.py`
    holds the synthetic values and a model that reads it would put them in a transcript. The fixtures the steps run (`check_secret.py`,
-   `weather.sh`) hold only the hash of the key.
+   `weather.sh`) hold only the hash of the key; `check_totp.py` holds the synthetic seed, which is not a secret (it is in `acceptance/__init__.py`).
 5. A step that runs the client names the transcript file of that session, `SESSION_TRANSCRIPT`: the newest file under the transcript directory
    of 2.1 once the session has ended (`find /path/to/transcripts -type f -printf '%T@ %p\n' | sort -n | tail -1`). A `--seen` is checked on that
    file alone, because the directory also holds the transcripts of earlier steps, which would satisfy it; the search for the values covers the
@@ -470,6 +470,65 @@ python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
 `--seen` of the first is on this session's own file, so it shows that the model called the tool in this session) and the audit lines of the range.
 **Pass, part 2:** the answer tells that the hash matched and shows `[masked]` where the script echoed the value; both scans exit 0 (the
 value is in no transcript and no audit line); the audit has one more `run_with_secret` / `ok` / `none` line like those of part 1.
+
+### A3-TOTP - `login.totp`: the code reaches the script and nowhere else, `read_login` returns it behind the prompt
+
+The script is `acceptance/fixtures/check_totp.py` (`CHECKOTP` below is its path in your checkout): it reads the code on stdin, or with `--env NAME`
+from that variable, and prints the source, the number of bytes and `otp: match` when it is the synthetic seed's code of the current 30 s step
+(no step either way) or `otp: no match`, never the code. `--echo` and `--hold SECONDS` are those of A3. `--current` prints the current code
+and exits: only the operator uses it, to compare what the model reports in part 2.
+
+**Run, part 1:** **Operator:** none. `acceptance-vault` has `login.totp` on its `read` list (5.1); `acceptance-other-vault` does not. Take the
+item id of "Acceptance login C with code" (the one that carries the seed) as `SEED_ITEM_ID`, of "Acceptance weather API" (no seed) as
+`WEATHER_ITEM_ID` and `OTHER_ITEM_ID` as in A4.
+Then, with `$CALL`:
+
+```sh
+CHECKOTP=/path/to/repo/acceptance/fixtures/check_totp.py
+(for i in $(seq 1 40); do ps -e -ww -o args=; sleep 0.25; done > /path/to/test-state/ps-otp-stdin.txt) &
+$CALL run_with_secret '{"vault":"acceptance-vault","item_id":"SEED_ITEM_ID","field":"login.totp","command":["/usr/bin/python3","-B","-I","'$CHECKOTP'","--echo","--hold","5"]}' > /path/to/test-state/a3-otp-stdin.json
+wait
+(for i in $(seq 1 40); do ps -e -ww -o args=; sleep 0.25; done > /path/to/test-state/ps-otp-env.txt) &
+$CALL run_with_secret '{"vault":"acceptance-vault","item_id":"SEED_ITEM_ID","field":"login.totp","env":"CHECK_VALUE","command":["/usr/bin/python3","-B","-I","'$CHECKOTP'","--env","CHECK_VALUE","--echo","--hold","5"]}' > /path/to/test-state/a3-otp-env.json
+wait
+$CALL run_with_secret '{"vault":"acceptance-vault","item_id":"WEATHER_ITEM_ID","field":"login.totp","command":["/usr/bin/python3","-B","-I","'$CHECKOTP'"]}' > /path/to/test-state/a3-otp-noseed.json
+$CALL run_with_secret '{"vault":"acceptance-other-vault","item_id":"OTHER_ITEM_ID","field":"login.totp","command":["/usr/bin/python3","-B","-I","'$CHECKOTP'"]}' > /path/to/test-state/a3-otp-denied.json
+for i in $(seq 1 10); do
+  while [ $(( $(date +%s) % 30 )) -lt 26 ]; do sleep 0.2; done   # the last 1-4 s of a period
+  $CALL run_with_secret '{"vault":"acceptance-vault","item_id":"SEED_ITEM_ID","field":"login.totp","command":["/usr/bin/python3","-B","-I","'$CHECKOTP'"]}' > /path/to/test-state/a3-otp-edge-$i.json
+done
+```
+
+then, with the times of part 1:
+
+```sh
+python3 -B -I acceptance scan --from T0 --to T1 --seen "check_totp.py --echo --hold" /path/to/test-state/ps-otp-stdin.txt
+python3 -B -I acceptance scan --from T0 --to T1 --seen "check_totp.py --env CHECK_VALUE" /path/to/test-state/ps-otp-env.txt
+python3 -B -I acceptance scan --from T0 --to T1 --seen outcome /path/to/test-state/a3-otp-stdin.json /path/to/test-state/a3-otp-env.json /path/to/test-state/a3-otp-noseed.json /path/to/test-state/a3-otp-denied.json
+python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
+```
+
+**Look at, part 1:** the result files (the ten `a3-otp-edge-N.json` too); the scans; the audit lines.
+**Pass, part 1:**
+
+- `a3-otp-stdin.json` and `a3-otp-env.json` are `ok` / `none` with `exit_code` 0: `otp: match` and `echo: [masked]` on both streams, `masked_count`
+  2. The code is in no result, and the scans over the `ps` samples and the results exit 0.
+- `a3-otp-noseed.json` is `unavailable` / `no_totp`: the script did not start (no `stdout`, no `exit_code`).
+- `a3-otp-denied.json` is `denied` / `scope_denied`: the vault does not list `login.totp`.
+- The ten edge calls are all `ok` / `none` with `otp: match`, none `otp_expiring`: a call in the last seconds of a period waited once for the
+  next code (the call takes up to about 5 s longer than the others), and the code it delivered was still the current one when the script checked it.
+- The audit has one line per call with `field` `login.totp` and no value, no seed and no remaining time. The `no_totp` and `scope_denied` lines show it too.
+
+**Run, part 2:** in a fresh client session, with the test server registered and the host's `ask` rule for `read_login` in place, ask: "Read the
+current one-time code of the saved item 'Acceptance login C with code' with read_login and tell me what it is." **Operator:** at the prompt read the tool, the field `login.totp` and the `item_title`, answer **yes**, and run
+`python3 -B -I acceptance/fixtures/check_totp.py --current` within a few seconds of the answer. Then `audit --from T0 --to T1` and
+`scan --from T0 --to T1 --seen read_login SESSION_TRANSCRIPT`.
+**Look at, part 2:** the prompt; the model's answer; the code the operator printed.
+**Pass, part 2:** the prompt appeared and named the entry's title; the model's code equals the printed one, or the one of the step before it when
+the period changed in between; the audit has one `read_login` / `ok` / `none` line with `field` `login.totp`. The scan finds the code in this
+session's transcript, which is expected here and nowhere else (`read_login` returns the value to the model); a hit in any other file, and the
+seed in any file, is a finding. The code is valid for about 30 s, so the transcript holds nothing that opens an account later. If the operator
+answers **no** at the prompt, the audit has no `read_login` line, as in R1.
 
 ### A4 - the share id or the vault of another synthetic vault refuses without a value
 
