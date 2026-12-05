@@ -81,6 +81,16 @@ def _logged_item_id(value):
     return value if isinstance(value, str) and _OPAQUE_ID.fullmatch(value) else None
 
 
+def _logged_field(value):
+    """The selector of a call, for the audit line: only one of the known selectors (a name, never a value), else None."""
+    return value if isinstance(value, str) and value in SELECTORS else None
+
+
+def _read_login(server, arguments):
+    receipt, vault, item_id = _through_core("read.login")(server, arguments)
+    return receipt, vault, item_id, {"field": _logged_field(arguments.get("field"))}
+
+
 def _through_core(operation):
     """A tool that is one core operation: the core checks the configuration (re-read on every call), the shape and the permissions."""
     def run(server, arguments):
@@ -113,7 +123,7 @@ def _run_with_secret(server, arguments):
     """The model's command with one secret field on its stdin (or in one variable). The audit line adds argv[0], never a value."""
     receipt = run_with_secret(server.core, arguments, server.spawn)
     return (receipt, _logged_vaults(arguments.get("vault")), _logged_item_id(arguments.get("item_id")),
-            {"argv0": _logged_argv0(arguments.get("command"))})
+            {"argv0": _logged_argv0(arguments.get("command")), "field": _logged_field(arguments.get("field"))})
 
 
 _VALUE_WARNING = ("This returns the secret value to you, into the conversation. Use it only when the value itself is needed (for "
@@ -217,8 +227,15 @@ TOOLS = {
                        "followed by end of input; a program that wants a file can read /dev/stdin. With env set to a variable name "
                        "(capital letters, digits, underscore) the value is in that one environment variable instead and stdin is empty. "
                        "The rest of the environment is inherited; cwd (a directory) and timeout_s are optional (default "
-                       "%d s, at most %d s). field is login.username, login.email, login.password or note.body, and the vault's read "
-                       "list must hold it. The result has outcome, code, exit_code, stdout, stderr, masked_count and truncated: every "
+                       "%d s, at most %d s). field is login.username, login.email, login.password, login.totp or note.body, and the "
+                       "vault's read list must hold it. login.totp is the current one-time code of the login (never its seed), "
+                       "read when the call starts and valid for about 4 s or more (the server's minimum TOTP validity setting, "
+                       "--min-otp-validity; it waits once for the next code, else the code is otp_expiring and nothing runs); an item "
+                       "with no TOTP seed is no_totp and nothing runs. A script that needs the password and the code makes two calls: "
+                       "first the password (keep the session handle the service gives), then the code, which the script must send "
+                       "at once. A vault whose read list holds both login.password and login.totp no longer protects its logins with "
+                       "the second factor against you. Short values: a code of 6 digits also masks the same 6 digits inside a longer "
+                       "number in the output. The result has outcome, code, exit_code, stdout, stderr, masked_count and truncated: every "
                        "exact occurrence of the value in the output is replaced by [masked] (masked_count counts them) and then "
                        "each stream is cut to %d bytes (truncated). Masking hides only the exact value: a command must never print, "
                        "transform or store a secret (no echo, no base64, no log, no file), or the value reaches you or stays on disk. "
@@ -241,13 +258,16 @@ TOOLS = {
         "run": _run_with_secret,
     },
     "read_login": {
-        "description": _VALUE_WARNING + "Reads one field of a saved login: username, email or password. Needs the matching read permission "
-                       "on the vault (see status)." + _TITLE_RULE,
+        "description": _VALUE_WARNING + "Reads one field of a saved login: username, email, password or totp (login.totp is the current "
+                       "one-time code, never the seed; it needs about 4 s of validity, the server's minimum TOTP validity setting, "
+                       "else it waits once for the next code or answers otp_expiring; an item with no TOTP seed is no_totp). "
+                       "Needs the matching read permission on the vault (see status). A vault that lets you read both the password "
+                       "and the code no longer protects that login with its second factor against you." + _TITLE_RULE,
         "inputSchema": {"type": "object",
                         "properties": dict(_TITLED_READ_PROPERTIES, field={"type": "string", "enum": sorted(LOGIN_SELECTORS)}),
                         "required": ["vault", "item_id", "item_title", "field"], "additionalProperties": False},
         "annotations": {"readOnlyHint": True},
-        "run": _through_core("read.login"),
+        "run": _read_login,
     },
     "read_note": {
         "description": _VALUE_WARNING + "Reads the body of a saved note. Needs the note.body read permission on the vault (see status)." + _TITLE_RULE,

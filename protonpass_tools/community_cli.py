@@ -608,13 +608,18 @@ class CommunityAdapter:
             if role == "fill_list" and (request.selector_id != "fill" or "fill" not in contract.operations):
                 raise ValueError("the bound contract or operation does not allow a fill listing")
             return {"main": build_list_argv(exe, share)}
+        if role in ("totp_get", "totp_code"):
+            if request.selector_id != "login.totp" or request.selector_id not in contract.selector_map or "read.login" not in contract.operations:
+                raise ValueError("the bound contract or selector does not allow a code read")
+            return {"main": (build_get_argv if role == "totp_get" else build_totp_argv)(exe, share, request.item_id)}
         if role in ("fill_get", "fill_totp"):
             if request.selector_id != "fill" or "fill" not in contract.operations:
                 raise ValueError("the bound contract or operation does not allow a fill")
             build = build_get_argv if role == "fill_get" else build_totp_argv
             return {"main": build(exe, share, request.item_id)}
         if role == "read":
-            if request.selector_id not in LOGIN_SELECTORS or request.selector_id not in contract.selector_map:
+            if (request.selector_id not in LOGIN_SELECTORS or request.selector_id == "login.totp"  # the seed is never a value to read
+                    or request.selector_id not in contract.selector_map):
                 raise ValueError("the bound contract or selector does not allow a login read")
             return {"main": build_get_argv(exe, share, request.item_id), "kind": "login", "key": contract.selector_map[request.selector_id]}
         if role == "note":
@@ -801,10 +806,10 @@ class CommunityAdapter:
             if role in ("discovery", "fill_list"):
                 records, complete = parse_item_list(outcome.stdout, request, request.contract, rich=role == "fill_list")
                 return PortResult("qualified_success", "exited", contained, out_n, err_n, None, records, complete)
-            if role == "fill_get":
+            if role in ("fill_get", "totp_get"):
                 value = parse_fill_item(outcome.stdout, request, request.contract)
                 return PortResult("qualified_success", "exited", contained, out_n, err_n, value=value)
-            if role == "fill_totp":
+            if role in ("fill_totp", "totp_code"):
                 return PortResult("qualified_success", "exited", contained, out_n, err_n, value=parse_totp(outcome.stdout))
             if role in ("read", "note"):
                 value = parse_item_value(outcome.stdout, request, plan["kind"], plan["key"])

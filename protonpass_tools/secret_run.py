@@ -130,7 +130,7 @@ def _receipt(triple, **extra):
 
 
 def _read_operation(field):
-    return ("read.note", {}) if field == NOTE_FIELD else ("read.login", {"field": field})
+    return ("read.note", {}) if field == NOTE_FIELD else ("read.login", {"field": field})  # login.totp: the core returns the current code
 
 
 def conclude(termination, exit_code, out, err):

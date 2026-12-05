@@ -107,7 +107,7 @@ class InvalidConfigs(HarnessCase):
 
     def test_H1_unknown_or_future_selectors(self):
         # Story 2.1 made `note.body` a valid selector (test_note.py); every other note spelling stays unknown
-        for selector in ("note.text", "note", "NOTE.BODY", "note.body ", "login.totp", "login.url", "login", "",
+        for selector in ("note.text", "note", "NOTE.BODY", "note.body ", "login.totp ", "login.url", "login", "",
                          "LOGIN.PASSWORD", "login.password "):
             with self.subTest(selector=selector):
                 cfg = config(vaults={"work": vault(read=[selector])})

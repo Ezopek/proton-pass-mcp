@@ -21,6 +21,8 @@ VOCAB_CODES = {"none", "unknown_operation", "invalid_request", "invalid_reason",
                "title_mismatch", "title_not_unique", "form_not_submittable",
                # CHANGED (create_alias): the chosen mailbox address is part of another mailbox's address
                "mailbox_not_unique",
+               # CHANGED (login.totp): the item has no TOTP seed
+               "no_totp",
                # CHANGED (run_with_secret): how a command ends
                "spawn_failed", "timeout"}
 VOCAB_NEXT = {"none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope"}

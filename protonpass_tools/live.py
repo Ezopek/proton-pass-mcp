@@ -121,7 +121,8 @@ COMMUNITY_CONTRACT = CapabilityContract(
                           "alias.mailboxes", "alias.disable", "alias.enable", "alias.contact_create",
                           "alias.contact_list", "alias.set_mailbox"}),
     # gates which login selectors are bound; the read itself takes this key of the `items get` JSON
-    selector_map={"login.username": "username", "login.email": "email", "login.password": "password"},
+    selector_map={"login.username": "username", "login.email": "email", "login.password": "password",
+                  "login.totp": "totp"},  # totp: bound, but read through `items get` + `items totp`, never as the seed
     state_map={"Active": "active", "Trashed": "trashed"},
     covered_states=frozenset({"active"}),
     restrictions_proved=True,
