@@ -16,4 +16,10 @@
 // worker. Every call needs a slot of a process-wide pool (MaxActiveWorkers); when all are taken a
 // call is refused as SpawnFailed. A leader that survives SIGKILL for longer than ReapBound keeps its
 // slot until it is reaped.
+//
+// On Windows the process starts in a Job Object (kill on close, no breakaway) in place of a process
+// group, and the access rule of the session directory, the backend file and their ancestors is a
+// DACL check (dacl_rule.go) in place of the file mode. The job is assigned right after the start,
+// so a descendant started before that escapes; the backend starts none, and a command chosen by a
+// model (run_with_secret) is not run on Windows yet.
 package runner
