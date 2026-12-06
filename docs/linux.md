@@ -46,7 +46,7 @@ Run this yourself, in a terminal. The backend asks for what it needs there; noth
 HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" "$PPM_DIR/backend/proton" account login
 ```
 
-A first sign-in of an account can stop at Proton's human verification (CAPTCHA), which only a person can complete. Use a dedicated test
+A first sign-in of an account can stop at Proton's human verification (CAPTCHA), which only a person can complete: a verify link opens in the browser, and you press Enter in the terminal once the page says verified. Use a dedicated test
 account for acceptance, never your personal one. To end the session, run the same command with `account logout`.
 
 **4. Configure**

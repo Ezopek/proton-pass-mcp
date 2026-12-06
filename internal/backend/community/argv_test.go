@@ -311,3 +311,15 @@ func TestTheMaximumFramesInputEncodesWhole(t *testing.T) {
 		t.Fatal("one byte more was accepted")
 	}
 }
+
+func TestTheServerNeverRunsTheBackendUpdate(t *testing.T) {
+	exe := "proton"
+	for _, rest := range [][]string{{"update"}, {"update", "--output=json"}, {"self-update"}, {"pass", "update"}, {"account", "update"}} {
+		if community.ArgvAllowed(append([]string{exe}, rest...), exe) {
+			t.Fatalf("admitted %v", rest)
+		}
+	}
+	if community.PROFILE.Environment(syntheticSession)["PROTON_NO_UPDATE_CHECK"] != "1" {
+		t.Fatal("the update check is not off")
+	}
+}
