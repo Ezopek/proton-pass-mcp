@@ -903,7 +903,7 @@ configurations); all are identical in both servers, none is a known difference.
 ## Stage G5: `run_with_secret` on Linux (`internal/secretrun`, `internal/child`)
 
 `protonpass_tools/secret_run.py` is `internal/secretrun` (the request check, `Capture`, the receipt) and `protonpass_tools/child.py` is
-`internal/child` (Linux; a build for another system starts nothing and answers `spawn_failed`, until the Windows stage). The tool is served by
+`internal/child` (Linux and Windows; a build for another system starts nothing and answers `spawn_failed`). The tool is served by
 `internal/mcp` through `secretrun.Run`: the audit line carries the vault, the item id, `argv0` and `field` as Python writes them
 (`audit.Vaults`, `audit.ItemID`, `secretrun.AuditFields`), and a panic anywhere in the call is the fixed internal-failure receipt, audited without
 those details.
@@ -1189,3 +1189,19 @@ How the Python tests were translated:
 | `tests/test_alias_contacts.py::Permissions.test_no_flag_or_another_vault_means_every_tool_is_refused_before_the_backend` | `TestNoFlagOrAnotherVaultMeansEveryToolIsRefusedBeforeTheBackend` (`internal/mcp`) |
 | `tests/test_alias_contacts.py::Permissions.test_the_status_shows_each_new_operation_under_its_own_flag` | `TestTheStatusShowsEachNewOperationUnderItsOwnFlag` (`internal/mcp`) |
 | `tests/test_alias_contacts.py::TheAuditLog.test_the_audit_lines_name_the_tool_the_vault_and_the_item_and_no_address_or_title` | `TestTheAuditLinesNameTheToolTheVaultAndTheItemAndNoAddressOrTitle` (`internal/mcp`) |
+
+## Stage G13: `run_with_secret` on Windows (`internal/child`)
+
+No Python test is translated here: Python has no Windows build. `child_windows.go` is the Windows form of `child_linux.go` (plan §5.3, Z5):
+the command is created suspended (`CREATE_SUSPENDED`), assigned to a Job Object without breakaway rights, and only then resumed, so it has run
+no instruction and started no process before the job holds it; there is no window in which a descendant can escape. The job is terminated on
+every way out (the Linux rule "kill the group on every way out"). A failure before the resume is `spawn_failed` (the command never ran).
+The masking and capture tests of G5 (`internal/secretrun`, the vectors) use fake processes and run on both systems.
+
+| Case | Go test |
+|---|---|
+| A background process of a command that has exited does not outlive the call (20 runs, the grandchild starts at the first instruction) | `TestAChildThatOutlivesItsLeaderDoesNotOutliveTheCall` (Windows) |
+| A timeout kills the whole job, a grandchild included | `TestATimeoutKillsTheWholeJobAGrandchildIncluded` (Windows) |
+| A child cannot break away from the job | `TestAChildCannotBreakAwayFromTheJob` (Windows) |
+| Stdin, the one environment variable and the output reach the command | `TestStdinEnvironmentAndOutputReachTheCommand` (Windows) |
+| The exit code; a program that does not exist is not started | `TestTheExitCodeIsReportedAsItIs`, `TestAProgramThatDoesNotExistIsNotStarted` (Windows) |

@@ -10,7 +10,7 @@ This repository is being ported from Python to Go, with native Windows support. 
   Linux (`tar.gz`) and Windows (`zip`) are built by `scripts/release.sh` and published as drafts only. Each holds the server, the pinned
   backend as `backend/proton` (`backend/proton.exe` on Windows), `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES`, and `SHA256SUMS` covers both
   archives. Install a Linux archive as described in [docs/linux.md](https://github.com/Ezopek/proton-pass-mcp/blob/main/docs/linux.md);
-- the Go server is not yet accepted against a live account, and Windows is not yet checked end to end (`run_with_secret` included), so
+- the Go server is not yet accepted against a live account, and Windows is not yet checked end to end, so
   there is no published release.
 
 ## Layout
@@ -29,7 +29,7 @@ This repository is being ported from Python to Go, with native Windows support. 
 ## Windows
 
 The Go port runs natively on Windows (`windows/amd64`) as well as on Linux (`linux/amd64`); `docs/windows.md` is the install guide. Windows
-has one limit for now: `run_with_secret` is not available on Windows yet (it answers `unavailable` and starts nothing). The Python server
+runs every tool, `run_with_secret` included (its command runs in a Job Object). The Python server
 runs only on Linux. Windows access control (the session directory, the backend file and their parent directories) is checked by the code,
 see `docs/windows.md`.
 

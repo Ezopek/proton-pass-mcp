@@ -1,6 +1,6 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package child
 
-// Run starts nothing off Linux: the process boundary of run_with_secret on Windows is a later stage.
+// Run starts nothing off Linux and Windows.
 func Run(Spec) Result { return Result{Termination: SpawnFailed} }

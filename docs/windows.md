@@ -1,8 +1,6 @@
 # Installing on Windows
 
-Native Windows (`windows/amd64`), with this limit for now: **`run_with_secret` is not available on Windows yet.** The tool answers
-`unavailable` / `capability_disabled` and starts nothing. The other tools follow the port's progress, the same as on Linux. macOS and
-`arm64` are not supported.
+Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS and `arm64` are not supported.
 
 ## 1. Install
 
@@ -49,8 +47,9 @@ tree is killed.
 
 ## 3. Limits
 
-- `run_with_secret` is not available (see above).
 - The audit log is a file in your profile; unlike on Linux its access is not checked (`--audit-log`: choose a path in your profile).
 - An 8.3 short name in a path (`RUNNER~1`) is refused as not real: write the long name.
-- The Job Object is assigned right after the backend starts. The backend starts no processes of its own, so nothing escapes; a command chosen by
-  a model, which could, will be started inside the job from its first instruction when `run_with_secret` comes to Windows.
+- `run_with_secret` starts the command suspended, puts it into a Job Object and only then lets it run, so nothing it starts can be outside
+  the job. When the call ends, the deadline passes or an output limit is crossed, the whole job is killed, a background process included.
+  The command is searched on the `PATH` of the server (with the usual executable extensions), not through a shell, so a `.bat` or a
+  shell built-in needs `cmd.exe` named in the command.
