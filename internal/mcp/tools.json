@@ -1,0 +1,771 @@
+[
+  {
+    "name": "status",
+    "description": "Show which vaults this server can use and which permissions are on for each, and whether the backend is ready. Takes no arguments and never returns a secret value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "login",
+    "description": "Sign in to a website: fills and submits the login form of an already open browser tab with the saved credential for exactly this origin. The credential is never returned to you; the result is only a fixed code (for example ok, ambiguous, ambiguous_tab, browser_required, no_matching_login, origin_changed) and, for ambiguous, the candidate item ids and titles. Open the site's login page in a tab first, then call this with its origin, written exactly as scheme://host[:port] with no path (for example https://www.example.com). When several saved logins match, call again with item_id and item_title set to one candidate's item id and title, copied exactly. A candidate listed without a title key cannot be chosen: tell the user. The tab must be the only open tab with that origin: close any other. When you have finished the work, close the tab you opened: left-over tabs with the same origin make the next call fail with ambiguous_tab. Never type a password or a code yourself. When a page asks for a sign-in, call login instead of asking the user for the password. ok means the form was filled and submitted, not that the user is signed in: check the resulting page and call login again when the site shows a next step (for example username, then password, then code). no_matching_login can mean that the saved URL's origin differs from the sign-in page's origin; the tools cannot set URLs, so the user has to add the exact origin to the item in Proton Pass. When no_matching_login carries near_origin, a login is saved for that www / bare-host twin of the page's origin but the vault does not allow it: tell the user to add the page's origin to that item or to turn on fill_www for the vault. When a result carries matched_origin, the login was saved for that twin origin and was used because no login has the page's origin.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "description": "scheme://host[:port] of the open login page"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "one candidate item id from an ambiguous result"
+        },
+        "item_title": {
+          "type": "string",
+          "description": "that candidate's title, copied exactly; required with item_id"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "search",
+    "description": "Find items in the vaults this server can use. Returns only metadata: id and type of each match, and the title only for a vault whose titles permission is on; never a secret value. Say where to look with vaults (keys from status). Without query it lists; with query it matches the words in the title (mode title_contains), or set mode to item_id_exact or title_exact. The result carries coverage: when coverage.complete is false the list may be missing items, so an empty matches list does not mean there is no such item. Use the id with read_login, read_note or run_with_secret.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vaults": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "vault keys, as status shows them"
+        },
+        "query": {
+          "type": "string",
+          "description": "title words, an exact title or an item id, by mode"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "enumerate",
+            "item_id_exact",
+            "title_exact",
+            "title_contains"
+          ],
+          "description": "default: enumerate without query, title_contains with query"
+        },
+        "type_filter": {
+          "type": "string",
+          "enum": [
+            "note",
+            "login",
+            "alias",
+            "credit_card",
+            "identity",
+            "ssh_key",
+            "wifi",
+            "custom"
+          ]
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "active",
+              "trashed"
+            ]
+          },
+          "minItems": 1,
+          "description": "default: active only"
+        },
+        "projection": {
+          "type": "string",
+          "enum": [
+            "id_type",
+            "id_type_title"
+          ],
+          "description": "id_type_title needs the vault's titles permission"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "vaults",
+        "projection",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "run_with_secret",
+    "description": "Run a command with one secret field of a saved item, without the value ever reaching you. command is the argv array (no shell: the first element is the program, the rest its arguments; use [\"sh\", \"-c\", ...] yourself if you need one). The value goes to the command's stdin by default, exactly its bytes with no newline added, followed by end of input; a program that wants a file can read /dev/stdin. With env set to a variable name (capital letters, digits, underscore) the value is in that one environment variable instead and stdin is empty. The rest of the environment is inherited; cwd (a directory) and timeout_s are optional (default 30 s, at most 300 s). field is login.username, login.email, login.password, login.totp or note.body, and the vault's read list must hold it. login.totp is the current one-time code of the login (never its seed), read when the call starts and valid for about 4 s or more (the server's minimum TOTP validity setting, --min-otp-validity; it waits once for the next code, else the code is otp_expiring and nothing runs); an item with no TOTP seed is no_totp and nothing runs. A script that needs the password and the code makes two calls: first the password (keep the session handle the service gives), then the code, which the script must send at once. A vault whose read list holds both login.password and login.totp no longer protects its logins with the second factor against you. Short values: a code of 6 digits also masks the same 6 digits inside a longer number in the output. The result has outcome, code, exit_code, stdout, stderr, masked_count and truncated: every exact occurrence of the value in the output is replaced by [masked] (masked_count counts them) and then each stream is cut to 65536 bytes (truncated). Masking hides only the exact value: a command must never print, transform or store a secret (no echo, no base64, no log, no file), or the value reaches you or stays on disk. Never let the value reach a command line (argv), for example through sh -c '... $VAR ...' in env mode: other local processes can read argv and masking does not cover it; prefer stdin. On timeout the whole process group is killed and the result is outcome unknown, code timeout: what the command did is not known and it is not run again. Nothing is retried.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "field": {
+          "type": "string",
+          "enum": [
+            "login.email",
+            "login.password",
+            "login.totp",
+            "login.username",
+            "note.body"
+          ]
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "program and arguments; the value is never part of it"
+        },
+        "env": {
+          "type": "string",
+          "pattern": "[A-Z_][A-Z0-9_]*",
+          "description": "deliver the value in this variable instead of on stdin"
+        },
+        "cwd": {
+          "type": "string",
+          "description": "directory to run in (default: the server's own)"
+        },
+        "timeout_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 300.0
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "field",
+        "command"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_login",
+    "description": "This returns the secret value to you, into the conversation. Use it only when the value itself is needed (for example to show it to the user, who asked for it); to use a secret in a process, use run_with_secret instead, which keeps the value out of the conversation. Reads one field of a saved login: username, email, password or totp (login.totp is the current one-time code, never the seed; it needs about 4 s of validity, the server's minimum TOTP validity setting, else it waits once for the next code or answers otp_expiring; an item with no TOTP seed is no_totp). Needs the matching read permission on the vault (see status). A vault that lets you read both the password and the code no longer protects that login with its second factor against you. item_title must be the item's exact title (every character, copied from a search result, not retyped); it is compared with the real title before the value is read, and a different title is refused with title_mismatch, a title another item of the vault also has with title_not_unique. The vault must have the titles permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "item_title": {
+          "type": "string",
+          "description": "the item's title, copied exactly from a search result for this item_id (a search with projection id_type_title, which needs the vault's titles permission)"
+        },
+        "field": {
+          "type": "string",
+          "enum": [
+            "login.email",
+            "login.password",
+            "login.totp",
+            "login.username"
+          ]
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "item_title",
+        "field"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "read_note",
+    "description": "This returns the secret value to you, into the conversation. Use it only when the value itself is needed (for example to show it to the user, who asked for it); to use a secret in a process, use run_with_secret instead, which keeps the value out of the conversation. Reads the body of a saved note. Needs the note.body read permission on the vault (see status). item_title must be the item's exact title (every character, copied from a search result, not retyped); it is compared with the real title before the value is read, and a different title is refused with title_mismatch, a title another item of the vault also has with title_not_unique. The vault must have the titles permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "item_title": {
+          "type": "string",
+          "description": "the item's title, copied exactly from a search result for this item_id (a search with projection id_type_title, which needs the vault's titles permission)"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "item_title"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "create_login",
+    "description": "Create a new login in a vault. title is the entry's name; fields holds any of login.username, login.email and login.password (a title alone is allowed). The title is the name of the entry, not a secret: with the community backend it is passed to it as a command-line argument, which other processes of the same user can see. The values in fields are tool arguments, which you see; they go to the backend on its standard input and are never repeated in the result or the audit log. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's create permission (see status). It does not search for an existing entry, so it can make a duplicate. Never replaces or deletes anything.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "login.email": {
+              "type": "string"
+            },
+            "login.password": {
+              "type": "string"
+            },
+            "login.username": {
+              "type": "string"
+            }
+          },
+          "minProperties": 0,
+          "additionalProperties": false
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "title",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "create_note",
+    "description": "Create a new note in a vault. title is the entry's name; fields may hold note.body, the text of the note. The title is the name of the entry, not a secret: with the community backend it is passed to it as a command-line argument, which other processes of the same user can see. The values in fields are tool arguments, which you see; they go to the backend on its standard input and are never repeated in the result or the audit log. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's create permission (see status). It does not search for an existing entry, so it can make a duplicate. Never replaces or deletes anything.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "note.body": {
+              "type": "string"
+            }
+          },
+          "minProperties": 0,
+          "additionalProperties": false
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "title",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "update_login",
+    "description": "Change fields of a saved login. fields names the ones to set (login.username, login.email, login.password) and must not be empty: the backend is asked to change only those, and every other field keeps its value. The title cannot be changed. The values in fields are tool arguments, which you see; they go to the backend on its standard input and are never repeated in the result or the audit log. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's update permission (see status). The old value of a field you set is overwritten and not kept.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "login.email": {
+              "type": "string"
+            },
+            "login.password": {
+              "type": "string"
+            },
+            "login.username": {
+              "type": "string"
+            }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "update_note",
+    "description": "Change the body of a saved note: fields must hold note.body, the new text, which replaces the old one. The title cannot be changed. The values in fields are tool arguments, which you see; they go to the backend on its standard input and are never repeated in the result or the audit log. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's update permission (see status). The old text is overwritten and not kept.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "note.body": {
+              "type": "string"
+            }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "trash_item",
+    "description": "Move one saved item to the vault's trash. The trash is recoverable: trash_restore brings the item back with everything in it, and trash_list shows what is in it. Nothing is deleted for good and this server cannot empty the trash. Acts on exactly the one item you name. The trash does not stop an alias: an alias in the trash keeps forwarding mail. Only disabling it stops the mail. To stop the mail of an email alias, use disable_alias, not this. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's trash permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "trash_list",
+    "description": "List the items in one vault's trash: id, type and title of each, never a field value. Use an id with trash_restore. When complete is false the list may be missing items. Needs the vault's trash and titles permissions (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "trash_restore",
+    "description": "Bring one item back out of the vault's trash, with everything in it. Take the id from trash_list. Acts on exactly the one item you name. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's trash permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the item id from search"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "create_alias",
+    "description": "Create a new email alias in a vault: an address that forwards mail to one of the user's own mailboxes, so a website gets the alias and not the real address. title is the entry's name, for example the website the alias is for. The address is a prefix plus the domain Proton offers: leave prefix out and the server makes up a random one (10 characters of a to z and 0 to 9); if you give one it must be 1 to 40 characters of a to z, 0 to 9, dot, underscore and hyphen, and it must not tell who the user is. mailbox is optional: the exact address of one of the user's verified mailboxes, as list_mailboxes shows it; without it the account's default mailbox is used. A mailbox that is not listed or not verified is refused before anything is created, and so is one whose address is part of another mailbox's address (mailbox_not_unique). The new alias is enabled. The title is the name of the entry, not a secret: with the community backend it is passed to it as a command-line argument, which other processes of the same user can see. The result shows the alias address and your mailbox's address; they are personal data, so use them only for what the user asked. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. The result carries item_id, address, mailbox and enabled. If it is uncertain_write, call list_aliases before you try again: a second create makes a second alias, and Proton limits how many there can be. This server cannot delete an alias for good. Needs the vault's create permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mailbox": {
+          "type": "string",
+          "minLength": 1,
+          "description": "optional: a verified mailbox address from list_mailboxes, written exactly"
+        },
+        "prefix": {
+          "type": "string",
+          "pattern": "^[a-z0-9._-]{1,40}$",
+          "description": "optional: the part before the @; default: random"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "list_aliases",
+    "description": "List the email aliases of one vault: id, title, address and whether it is enabled, for each. Aliases in the trash are not listed (trash_list shows them without the address); an alias in the trash keeps forwarding mail. When complete is false the list may be missing items. The result shows the alias address and your mailbox's address; they are personal data, so use them only for what the user asked. Needs the vault's titles permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "list_mailboxes",
+    "description": "List the mailboxes an email alias can forward to: address, whether it is the default and whether it is verified. The mailboxes belong to the account, not to the vault; vault says which vault's permission applies. The result shows the alias address and your mailbox's address; they are personal data, so use them only for what the user asked. Needs the vault's titles permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "disable_alias",
+    "description": "Stop an email alias: mail sent to it is no longer forwarded. This is the only way to stop its mail; The trash does not stop an alias: an alias in the trash keeps forwarding mail. Only disabling it stops the mail. enable_alias turns it on again. The item must be an alias that is not in the trash (restore it first with trash_restore); anything else is refused before anything changes. An alias that is already disabled is left as it is and the result says change none, so calling again is safe. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's update permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the alias's item id, from list_aliases"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "enable_alias",
+    "description": "Turn an email alias on again after disable_alias: mail sent to it is forwarded again. The item must be an alias that is not in the trash; anything else is refused before anything changes. An alias that is already enabled is left as it is and the result says change none, so calling again is safe. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's update permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the alias's item id, from list_aliases"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "create_alias_contact",
+    "description": "Make an address that writes to one person as the alias, so a reply does not show the user's real address: mail sent to the returned reverse_address reaches email as though the alias had written it. email is that person's address, one word with an @ in it. The item must be an alias that is not in the trash; anything else is refused before anything changes. The reverse address is read back from the alias's contacts after the create; if that read does not show the new contact the result is uncertain_write: call list_alias_contacts before you try again, and do not create the contact a second time. This needs a paid Proton plan; on a free plan the create fails and the result is uncertain_write. The addresses in the result are the correspondent's and the alias's reverse address, which are personal data: use them only for what the user asked. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. The result carries item_id, email and reverse_address. This server cannot block, allow or delete a contact. Needs the vault's create permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the alias's item id, from list_aliases"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "description": "the correspondent's email address, written exactly"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "list_alias_contacts",
+    "description": "List the contacts of one email alias: for each, the person's email, the reverse_address to write to in order to reach them as the alias and, when the backend says it, whether the contact is blocked. The item must be an alias that is not in the trash. Contacts need a paid Proton plan. The addresses in the result are the correspondent's and the alias's reverse address, which are personal data: use them only for what the user asked. Needs the vault's titles permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the alias's item id, from list_aliases"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "set_alias_mailbox",
+    "description": "Change where an email alias forwards its mail: afterwards it forwards to exactly the one mailbox you name, and to no other. mailbox is the exact address of one of the user's verified mailboxes, as list_mailboxes shows it; one that is not listed or not verified is refused before anything changes, and so is one whose address is part of another mailbox's address (mailbox_not_unique). The item must be an alias that is not in the trash. An alias that already forwards to exactly that mailbox is left as it is and the result says change none, so calling again is safe. The result is read back with the alias's own record; if that does not show the mailbox it is uncertain_write. The result shows the alias address and your mailbox's address; they are personal data, so use them only for what the user asked. The result is a receipt: outcome, code and change (made, none or unknown), and for a create the new item id when known. The outcome uncertain_write (code commit_unknown, change unknown) means the item may or may not have changed: look at it with search before you try again. Nothing is retried. Needs the vault's update permission (see status).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "vault": {
+          "type": "string",
+          "description": "the vault key from status, not an id"
+        },
+        "item_id": {
+          "type": "string",
+          "description": "the alias's item id, from list_aliases"
+        },
+        "reason": {
+          "type": "string",
+          "description": "optional: why you are doing this"
+        },
+        "mailbox": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a verified mailbox address from list_mailboxes, written exactly"
+        }
+      },
+      "required": [
+        "vault",
+        "item_id",
+        "mailbox"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  }
+]
