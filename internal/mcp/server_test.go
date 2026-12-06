@@ -389,3 +389,17 @@ func TestToolsJSONIsCompleteAndWellFormed(t *testing.T) {
 		t.Errorf("%d tools", len(tools))
 	}
 }
+
+func TestLifecycleIsNotEnforced(t *testing.T) {
+	// Python serves any request in any order and answers every initialize; so does the Go server.
+	h := newHarness(t)
+	replies := h.exchange(rpc(1, "tools/list", nil), rpc(2, "tools/call", msg{"name": "status"}))
+	if len(replies) != 2 || replies[0]["result"].(msg)["tools"] == nil || receipt(t, replies[1])["operation"] != "status" {
+		t.Fatalf("before initialize: %v", replies)
+	}
+	replies = h.exchange(initMsg("2025-06-18"), rpc(2, "initialize", msg{"protocolVersion": "2024-11-05"}), rpc(3, "initialize", msg{"protocolVersion": "1999-01-01"}))
+	got := []any{replies[0]["result"].(msg)["protocolVersion"], replies[1]["result"].(msg)["protocolVersion"], replies[2]["result"].(msg)["protocolVersion"]}
+	if got[0] != "2025-06-18" || got[1] != "2024-11-05" || got[2] != "2025-06-18" {
+		t.Fatalf("repeated initialize: %v", got)
+	}
+}

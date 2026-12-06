@@ -68,6 +68,12 @@ type conn struct {
 	out   io.Writer
 	limit int
 
+	// initState: the SDK refuses every request but ping before initialize, and a second initialize; Python serves them
+	// in any order. A first request that is no initialize is therefore preceded by an initialize of our own (its answer
+	// is not written), and a repeated initialize is answered by the middleware.
+	initialized bool
+	queue       []jsonrpc.Message
+
 	pending sync.WaitGroup // the forwarded request that has no response yet
 
 	writeMu   sync.Mutex
@@ -98,6 +104,12 @@ func (c *conn) next() (jsonrpc.Message, error) {
 		// taken before the answer to the last request is written, which also means that the end
 		// of the input never cuts off an answer still being computed.
 		c.pending.Wait()
+		if len(c.queue) > 0 {
+			msg := c.queue[0]
+			c.queue = c.queue[1:]
+			c.track(msg)
+			return msg, nil
+		}
 		line, tooLong, err := c.readLine()
 		if err != nil {
 			return nil, err
@@ -126,10 +138,39 @@ func (c *conn) next() (jsonrpc.Message, error) {
 			c.reply(CodeInvalidRequest, "invalid request")
 			continue
 		}
-		if req, ok := msg.(*jsonrpc.Request); ok && req.IsCall() {
+		if req, ok := msg.(*jsonrpc.Request); ok && req.IsCall() && !c.initialized && req.Method != "initialize" {
+			c.queue = append(c.queue, &jsonrpc.Request{Method: "notifications/initialized"}, msg)
+			msg = syntheticInitialize()
+		}
+		c.track(msg)
+		return msg, nil
+	}
+}
+
+var syntheticID = mustID("proton-pass-mcp/initialize")
+
+func mustID(s string) jsonrpc.ID {
+	id, err := jsonrpc.MakeID(s)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
+func syntheticInitialize() jsonrpc.Message {
+	params := []byte(`{"protocolVersion":"` + ProtocolVersions[0] + `","capabilities":{},"clientInfo":{"name":"","version":""}}`)
+	return &jsonrpc.Request{ID: syntheticID, Method: "initialize", Params: params}
+}
+
+// track records what is handed to the SDK: initialize is seen, and a request awaits its response.
+func (c *conn) track(msg jsonrpc.Message) {
+	if req, ok := msg.(*jsonrpc.Request); ok {
+		if req.Method == "initialize" {
+			c.initialized = true
+		}
+		if req.IsCall() {
 			c.pending.Add(1)
 		}
-		return msg, nil
 	}
 }
 
@@ -210,6 +251,10 @@ func (c *conn) Write(ctx context.Context, msg jsonrpc.Message) error {
 		cp := *resp
 		cp.Error = sanitize(resp.Error)
 		msg = &cp
+	}
+	if resp, ok := msg.(*jsonrpc.Response); ok && resp.ID == syntheticID {
+		c.pending.Done() // the answer to our own initialize
+		return nil
 	}
 	data, err := jsonrpc.EncodeMessage(msg)
 	if err != nil {

@@ -114,6 +114,12 @@ func (s *server) middleware(next sdk.MethodHandler) sdk.MethodHandler {
 			}
 		}
 		res, err := next(ctx, method, req)
+		if err != nil && method == "initialize" {
+			// the SDK refuses a second initialize; Python answers every one
+			if params, ok := req.GetParams().(*sdk.InitializeParams); ok && params != nil {
+				return raw{Result: &sdk.InitializeResult{}, body: initializeBody(negotiate(params.ProtocolVersion), s.opts.Version)}, nil
+			}
+		}
 		if err != nil {
 			return res, err
 		}
@@ -127,6 +133,15 @@ func (s *server) middleware(next sdk.MethodHandler) sdk.MethodHandler {
 		}
 		return res, nil
 	}
+}
+
+func negotiate(requested string) string {
+	for _, v := range ProtocolVersions {
+		if v == requested {
+			return v
+		}
+	}
+	return ProtocolVersions[0]
 }
 
 func initializeBody(protocolVersion, version string) []byte {
