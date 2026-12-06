@@ -10,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Ezopek/proton-pass-mcp/internal/backendlock"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
+	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 func TestThePinIsTheLinuxBinaryHashOfTheLock(t *testing.T) {
@@ -37,7 +39,7 @@ func TestTheContractIsExactlyTheOneObserved(t *testing.T) {
 	if c.ID != "community-proton-cli-v5.6.0-ezop.1-v3" || !c.RestrictionsProved || len(c.ErrorClasses) != 0 {
 		t.Errorf("%+v", c)
 	}
-	if c.PlatformPin != [2]string{"linux", "x86_64"} || !reflect.DeepEqual(c.SessionTypes, map[string]bool{"user": true}) {
+	if c.PlatformPin != qualification.PlatformPin() || !reflect.DeepEqual(c.SessionTypes, map[string]bool{"user": true}) {
 		t.Errorf("%+v", c)
 	}
 	if c.HostPin != (contract.HostIdentity{Product: "proton-cli", Version: "5.6.0-ezop.1"}) {
@@ -229,5 +231,15 @@ func TestUnusableLocatorsFailClosedEvenForStatus(t *testing.T) {
 		if r["outcome"] != "unavailable" || r["code"] != "capability_disabled" || r["scope"] != nil {
 			t.Errorf("%s: %v", name, r)
 		}
+	}
+}
+
+func TestThePortPinIsTheLockedHashOfThisPlatform(t *testing.T) {
+	want, err := PinFor(runtime.GOOS + "/" + runtime.GOARCH)
+	if err != nil {
+		t.Skip("no pin for this platform")
+	}
+	if got := platformPin(); got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

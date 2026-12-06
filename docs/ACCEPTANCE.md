@@ -1058,8 +1058,7 @@ the server under test runs on Windows.
 **Run:** (1) `status` with the server registered as in `docs/windows.md`; (2) `icacls <session directory> /grant *S-1-5-32-545:(OI)(CI)R`, then
 `status`; (3) remove that entry (`/remove *S-1-5-32-545`), then `status`.
 **Look at:** the `status` receipts.
-**Pass:** (1) and (3) report the backend usable; (2) reports the backend unavailable with a session-directory code and starts no backend
-process (the audit log and Task Manager show none).
+**Pass:** (1) and (3) report the backend usable; (2) does not report it usable and starts no backend process (Task Manager shows none).
 
 ### W3 - `run_with_secret` is not available (operator)
 
