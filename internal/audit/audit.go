@@ -8,6 +8,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/Ezopek/proton-pass-mcp/internal/strictjson"
@@ -56,6 +58,41 @@ func Append(path string, r Record) error {
 	n, err := f.Write(line)
 	if err != nil || n != len(line) {
 		return errors.New("audit log")
+	}
+	return nil
+}
+
+var (
+	vaultKey = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)  // the shape the configuration gives a vault key
+	opaqueID = regexp.MustCompile(`^[A-Za-z0-9_=+/.~-]{1,512}$`) // what a Proton item id looks like
+)
+
+// Vaults is the client-chosen vault key (a string) or keys (a list of strings) of a call, for the
+// audit line: only text shaped like a key is written, joined with commas; nil when there is none.
+func Vaults(value any) any {
+	var keys []any
+	switch v := value.(type) {
+	case string:
+		keys = []any{v}
+	case []any:
+		keys = v
+	}
+	var kept []string
+	for _, k := range keys {
+		if s, ok := k.(string); ok && vaultKey.MatchString(s) {
+			kept = append(kept, s)
+		}
+	}
+	if len(kept) == 0 {
+		return nil
+	}
+	return strings.Join(kept, ",")
+}
+
+// ItemID is the client-chosen item id for the audit line when it has the shape of one, else nil.
+func ItemID(value any) any {
+	if s, ok := value.(string); ok && opaqueID.MatchString(s) {
+		return s
 	}
 	return nil
 }

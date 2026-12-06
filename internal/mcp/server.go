@@ -14,7 +14,10 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Ezopek/proton-pass-mcp/internal/audit"
+	"github.com/Ezopek/proton-pass-mcp/internal/child"
+	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
+	"github.com/Ezopek/proton-pass-mcp/internal/secretrun"
 	"github.com/Ezopek/proton-pass-mcp/internal/strictjson"
 )
 
@@ -46,6 +49,10 @@ type Options struct {
 	// Core serves the tools that are ported. Without one, the server uses a core with no
 	// configuration, which fails closed.
 	Core *core.Core
+	// Reader is the selected read of run_with_secret; the default is Core. Spawn is its process
+	// boundary; the default is child.Run. Tests replace both.
+	Reader secretrun.Reader
+	Spawn  child.Func
 }
 
 type tool struct {
@@ -80,6 +87,12 @@ func New(opts Options) (*sdk.Server, error) {
 	}
 	if opts.Core == nil {
 		opts.Core = core.New(core.Options{Now: opts.Now})
+	}
+	if opts.Reader == nil {
+		opts.Reader = opts.Core
+	}
+	if opts.Spawn == nil {
+		opts.Spawn = child.Run
 	}
 	s := &server{opts: opts, known: map[string]bool{}}
 	srv := sdk.NewServer(&sdk.Implementation{Name: Name, Version: opts.Version}, &sdk.ServerOptions{
@@ -198,7 +211,10 @@ func (s *server) logCall(tool string, vault, outcome, code any, more audit.Recor
 	for k, v := range more {
 		rec[k] = v
 	}
-	rec["tool"], rec["vault"], rec["item_id"], rec["outcome"], rec["code"], rec["time"] = tool, vault, nil, outcome, code, audit.Time(s.opts.Now())
+	if _, named := rec["item_id"]; !named { // a tool that names its item passes it in more
+		rec["item_id"] = nil
+	}
+	rec["tool"], rec["vault"], rec["outcome"], rec["code"], rec["time"] = tool, vault, outcome, code, audit.Time(s.opts.Now())
 	return audit.Append(s.opts.AuditPath, rec) == nil
 }
 
@@ -209,14 +225,43 @@ func (s *server) handler(name string) sdk.ToolHandler {
 			return nil, &jsonrpc.Error{Code: CodeInvalidParams, Message: "invalid arguments"}
 		}
 		rcpt := s.receipt(name, disabled)
-		if name == "status" {
+		var vault any
+		var more audit.Record
+		switch name {
+		case "status":
 			rcpt = s.opts.Core.Call("status", decodeArguments(req.Params.Arguments))
+		case secretrun.Operation:
+			rcpt, vault, more = s.runWithSecret(req.Params.Arguments)
 		}
-		if !s.logCall(name, nil, rcpt["outcome"], rcpt["code"], nil) {
+		if !s.logCall(name, vault, rcpt["outcome"], rcpt["code"], more) {
 			rcpt = s.receipt(name, [3]string{"unavailable", "audit_unavailable", "contact_operator"})
 		}
 		return result(rcpt)
 	}
+}
+
+// runWithSecret is the tool: the model's command with one secret field on its stdin (or in one
+// variable). The audit line adds the vault, the item id, argv[0] and the field, never a value. A
+// failure that is not an answer is the fixed internal-failure receipt, audited without any of them.
+func (s *server) runWithSecret(arguments json.RawMessage) (rcpt map[string]any, vault any, more audit.Record) {
+	defer func() {
+		if recover() != nil { // no panic value is carried
+			rcpt, vault, more = s.opts.Core.FailureReceipt(secretrun.Operation), nil, nil
+		}
+	}()
+	args := &strictjson.Object{Values: map[string]any{}}
+	if len(arguments) > 0 {
+		if doc, err := strictjson.Parse(arguments); err == nil {
+			if obj, ok := doc.(*strictjson.Object); ok {
+				args = obj
+			}
+		}
+	}
+	env := secretrun.Env{Reader: s.opts.Reader, Spawn: s.opts.Spawn, Limits: contract.DefaultLimits(), Now: s.opts.Now}
+	rcpt = secretrun.Run(env, args)
+	more = audit.Record(secretrun.AuditFields(args))
+	more["item_id"] = audit.ItemID(args.Values["item_id"])
+	return rcpt, audit.Vaults(args.Values["vault"]), more
 }
 
 // decodeArguments is the arguments object of a call that validArguments accepted: empty when absent or null.
