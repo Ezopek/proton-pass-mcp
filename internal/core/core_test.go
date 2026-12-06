@@ -221,9 +221,9 @@ func TestUnusableLocatorsAndFilesFailClosedEvenForStatus(t *testing.T) {
 	}
 }
 
-func TestEveryOtherOperationFailsClosedUntilItsStageAndUnknownOnesAreDenied(t *testing.T) {
+func TestOperationsOfLaterStagesFailClosedAndUnknownOnesAreDenied(t *testing.T) {
 	c := bound(writeConfig(t, searchVault()))
-	for _, op := range []string{"discover", "read.login", "read.note", "fill", "trash.list", "alias.create"} {
+	for _, op := range []string{"fill", "alias.create", "alias.list"} {
 		r := c.Call(op, map[string]any{})
 		if r["operation"] != op || r["outcome"] != "unavailable" || r["code"] != "capability_disabled" {
 			t.Errorf("%s: %v", op, r)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/audit"
 	"github.com/Ezopek/proton-pass-mcp/internal/child"
+	"github.com/Ezopek/proton-pass-mcp/internal/config"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/secretrun"
@@ -218,31 +219,96 @@ func (s *server) logCall(tool string, vault, outcome, code any, more audit.Recor
 	return audit.Append(s.opts.AuditPath, rec) == nil
 }
 
+// servedTools are the tools the core answers; every other tool answers the fixed disabled receipt until its stage ports it.
+var servedTools = map[string]string{
+	"status": "status", "search": "discover", "read_login": "read.login", "read_note": "read.note",
+	"create_login": "create.login", "create_note": "create.note", "update_login": "update.login", "update_note": "update.note",
+	"trash_item": "trash.item", "trash_list": "trash.list", "trash_restore": "trash.restore",
+}
+
+// answers are the outcomes of a tool that are no error (default: ok only).
+var answers = map[string][]string{"search": {"ok", "found", "not_found", "ambiguous"}}
+
+func loggedField(value any) any {
+	if s, ok := value.(string); ok && contains(config.Selectors, s) {
+		return s
+	}
+	return nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *server) handler(name string) sdk.ToolHandler {
 	return func(_ context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-		if !validArguments(req.Params.Arguments) {
+		args, ok := decodeArguments(req.Params.Arguments)
+		if !ok {
 			s.logCall(name, nil, "denied", "invalid_request", nil)
 			return nil, &jsonrpc.Error{Code: CodeInvalidParams, Message: "invalid arguments"}
 		}
-		rcpt := s.receipt(name, disabled)
+		var rcpt map[string]any
 		var vault any
 		var more audit.Record
-		switch name {
-		case "status":
-			rcpt = s.opts.Core.Call("status", decodeArguments(req.Params.Arguments))
-		case secretrun.Operation:
+		if operation, ok := servedTools[name]; ok {
+			rcpt, vault, more = s.core(name, operation, args)
+		} else if name == secretrun.Operation {
 			rcpt, vault, more = s.runWithSecret(req.Params.Arguments)
+		} else {
+			rcpt = s.receipt(name, disabled)
 		}
 		if !s.logCall(name, vault, rcpt["outcome"], rcpt["code"], more) {
-			rcpt = s.receipt(name, [3]string{"unavailable", "audit_unavailable", "contact_operator"})
+			failed := s.receipt(name, [3]string{"unavailable", "audit_unavailable", "contact_operator"})
+			if _, has := rcpt["change"]; has { // a write must still tell the caller what it did
+				for _, k := range []string{"change", "item_id", "vault", "binding"} {
+					if v, has := rcpt[k]; has {
+						failed[k] = v
+					}
+				}
+			}
+			rcpt = failed
 		}
-		return result(rcpt)
+		return result(name, rcpt)
 	}
 }
 
-// runWithSecret is the tool: the model's command with one secret field on its stdin (or in one
-// variable). The audit line adds the vault, the item id, argv[0] and the field, never a value. A
-// failure that is not an answer is the fixed internal-failure receipt, audited without any of them.
+// core is a tool that is one core operation: the core checks the configuration (read again on every call), the shape and the
+// permissions. The audit line names the vault(s) and the item the model named, and for a create the new item's id, never a value.
+func (s *server) core(name, operation string, args map[string]any) (rcpt map[string]any, vault any, more audit.Record) {
+	if name == "search" {
+		if _, has := args["mode"]; !has { // mode is optional: no query lists, a query is a words-in-the-title match
+			args["mode"] = "enumerate"
+			if _, q := args["query"]; q {
+				args["mode"] = "title_contains"
+			}
+		}
+	}
+	rcpt = s.opts.Core.Call(operation, args)
+	if name == "status" {
+		return rcpt, nil, nil
+	}
+	vault = audit.Vaults(args["vaults"])
+	if _, has := args["vault"]; has {
+		vault = audit.Vaults(args["vault"])
+	}
+	more = audit.Record{"item_id": audit.ItemID(args["item_id"])}
+	switch name {
+	case "create_login", "create_note":
+		more["item_id"] = audit.ItemID(rcpt["item_id"])
+	case "read_login":
+		more["field"] = loggedField(args["field"])
+	}
+	return rcpt, vault, more
+}
+
+// runWithSecret is the tool: the model's command with one secret field on its stdin (or in one variable). The audit line adds the
+// vault, the item id, argv[0] and the field, never a value. A failure that is not an answer is the fixed internal-failure receipt,
+// audited without any of them.
 func (s *server) runWithSecret(arguments json.RawMessage) (rcpt map[string]any, vault any, more audit.Record) {
 	defer func() {
 		if recover() != nil { // no panic value is carried
@@ -264,36 +330,55 @@ func (s *server) runWithSecret(arguments json.RawMessage) (rcpt map[string]any, 
 	return rcpt, audit.Vaults(args.Values["vault"]), more
 }
 
-// decodeArguments is the arguments object of a call that validArguments accepted: empty when absent or null.
-func decodeArguments(arguments json.RawMessage) map[string]any {
-	args := map[string]any{}
+// decodeArguments is the arguments object of a call: empty when absent or null; false when it is anything but an object.
+func decodeArguments(arguments json.RawMessage) (map[string]any, bool) {
 	if len(arguments) == 0 {
-		return args
-	}
-	_ = json.Unmarshal(arguments, &args) // null leaves it empty; an object was checked by validArguments
-	return args
-}
-
-// validArguments: absent, null or an object.
-func validArguments(arguments json.RawMessage) bool {
-	if len(arguments) == 0 {
-		return true
+		return map[string]any{}, true
 	}
 	doc, err := strictjson.Parse(arguments)
 	if err != nil {
-		return false
+		return nil, false
 	}
-	_, isObject := doc.(*strictjson.Object)
-	return doc == nil || isObject
+	if doc == nil {
+		return map[string]any{}, true
+	}
+	obj, isObject := doc.(*strictjson.Object)
+	if !isObject {
+		return nil, false
+	}
+	return plain(obj).(map[string]any), true
+}
+
+// plain turns a strict JSON document into maps and slices; numbers stay literals, so an integer stays distinguishable from a float.
+func plain(v any) any {
+	switch x := v.(type) {
+	case *strictjson.Object:
+		m := make(map[string]any, len(x.Keys))
+		for _, k := range x.Keys {
+			m[k] = plain(x.Values[k])
+		}
+		return m
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = plain(e)
+		}
+		return out
+	}
+	return v
 }
 
 // result renders a receipt as the Python server does: json.dumps(receipt, sort_keys=True).
-func result(rcpt map[string]any) (*sdk.CallToolResult, error) {
+func result(tool string, rcpt map[string]any) (*sdk.CallToolResult, error) {
 	text, err := pythonDumps(rcpt)
 	if err != nil {
 		return nil, err
 	}
-	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}, IsError: rcpt["outcome"] != "ok"}, nil
+	isError := true
+	for _, outcome := range append([]string{"ok"}, answers[tool]...) {
+		isError = isError && rcpt["outcome"] != outcome
+	}
+	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}, IsError: isError}, nil
 }
 
 // pythonDumps is json.dumps(v, sort_keys=True): keys sorted, ", " and ": " separators, ASCII only.
