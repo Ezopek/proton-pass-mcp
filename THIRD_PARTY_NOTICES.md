@@ -34,6 +34,15 @@ SOFTWARE.
 ```
 
 Nothing else in this repository is copied from a third-party project. The test fixtures model the JSON shapes that the CLIs print and
-are written for this repository with synthetic values. The plugin starts `proton-cli` (MIT, see above) or the official Proton `pass-cli`
-(GPL-3.0) as a separate process that the user installs; neither is bundled or redistributed here, so their licence texts are not
-reproduced here.
+are written for this repository with synthetic values.
+
+## Release archives
+
+The release archives (`tar.gz` for Linux, `zip` for Windows) do bundle the pinned backend: the `proton-cli` fork
+[Ezopek/proton-cli](https://github.com/Ezopek/proton-cli) at the release named in `backend.lock.json`, installed as `backend/proton`
+(`backend/proton.exe` on Windows) and started as a separate process. Its licence is the MIT text above. Each archive carries its own
+`THIRD_PARTY_NOTICES`, written by `tools/notices` for that platform, with the licence and notice files of every Go module linked into the
+server and into the backend, and the licence of the Go standard library. The Windows backend links modules that the Linux one does not, among
+them `github.com/ProtonMail/winhello` (which the build uses in place of `github.com/go-ctap/winhello`) and `github.com/minio/selfupdate`
+with its NOTICE file; `tools/archivecheck` fails a release whose Windows notices do not list both. The official Proton `pass-cli` (GPL-3.0)
+is not bundled or redistributed, so its licence text is not reproduced here.

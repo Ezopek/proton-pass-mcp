@@ -372,3 +372,15 @@ The synthetic command is a copy of the test binary that acts as `process_tests/f
 | `...test_a_value_that_cannot_be_in_a_variable_is_not_started_with_env` | `TestAValueWithANulByteCannotBePutInAVariableAndIsNotStarted` |
 | `Containment.test_a_timeout_kills_the_whole_group_a_grandchild_included_and_starts_the_command_once` | `TestATimeoutKillsTheWholeGroupAGrandchildIncludedAndStartsTheCommandOnce` (the audit line of a timeout: `TestARefusalAndATimeoutAreAuditedWithTheirCodes`) |
 | `...test_a_process_left_behind_by_a_command_that_has_exited_does_not_outlive_the_call` | `TestAProcessLeftBehindByACommandThatHasExitedDoesNotOutliveTheCall` |
+
+## G10 - release tooling
+
+Test map of this stage. The stage adds no behaviour of the server and translates no Python test; the Python server has no release tooling.
+
+| Part | Test |
+|---|---|
+| `tools/notices` (module lists from a binary's build information, licence and notice files, rendering, refusal of a module without a licence) | `tools/notices` tests, copied with the tool (`docs/provenance.md`) |
+| the layout of both archives: exact file set, the backend equal to the pinned binary, Windows notices naming `github.com/ProtonMail/winhello` and `github.com/minio/selfupdate`, `SHA256SUMS` covering both archives with the right hashes | `tools/archivecheck` `TestAGoodReleasePasses`, `TestARelease`, `TestSums`, `TestAStrayFileInTheDirectory`, `TestRunUsage`; `scripts/release.sh` runs the tool on its own output |
+| the workflow creates a draft only, attests the archives, uses a GitHub-hosted runner | `tools/archivecheck` `TestReleaseWorkflow` |
+| Linux install and `status` from the archive | `docs/ACCEPTANCE.md` section 9, steps L1 and L2 (by hand, live) |
+
