@@ -49,6 +49,20 @@ behind a survivor. The same command runs in CI (`.github/workflows/mutation.yml`
 The tool is a development tool only: nothing of it is imported by the product, which stays standard-library only. To raise the pinned
 version, follow the header of `scripts/mutation-requirements.txt`.
 
+## The Go port
+
+The Go server has the same advisory run with [gremlins](https://github.com/go-gremlins/gremlins) (`.github/workflows/mutation-go.yml`, pinned
+version, one job per package, never red on survivors). Its scope is the Go counterpart of the table above: `internal/core` (permissions,
+titles, aliases, the choice of the login), `internal/fill` (the browser fill), `internal/cdp`, `internal/backend/community` (argv and parsers)
+and `internal/secretrun` (masking and the argument checks). To run one package locally:
+
+```
+go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
+gremlins unleash ./internal/secretrun
+```
+
+Survivors are classified as below (B, C, D, E). The Python run stays until the Python server is removed; the Go workflow replaces it then.
+
 ## Why this does not weaken the offline test guards
 
 The tests import the package `tests`, which installs the audit hook of `tests/support/guards.py` (it refuses sockets, processes including
