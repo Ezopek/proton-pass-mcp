@@ -270,7 +270,7 @@ func checkReleaseChecksums(ctx context.Context, c *http.Client, url, asset, want
 func install(target, member string, data []byte) (string, error) {
 	dir := filepath.Join(target, "backend")
 	dest := filepath.Join(dir, member)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- the directory the operator names for the install
 		return "", checkErr(CheckInstall, "%v", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".fetch-*")
@@ -295,7 +295,7 @@ func install(target, member string, data []byte) (string, error) {
 	if err := tmp.Close(); err != nil {
 		return "", checkErr(CheckInstall, "%v", err)
 	}
-	if err := os.Chmod(name, 0o755); err != nil {
+	if err := os.Chmod(name, 0o755); err != nil { // #nosec G302 -- the installed backend must be executable
 		return "", checkErr(CheckInstall, "%v", err)
 	}
 	if err := os.Rename(name, dest); err != nil {

@@ -16,6 +16,6 @@ func backendBinding(stderr io.Writer) live.Binding {
 			return runner.New(executable, sessionDirectory, pin, community.RunnerProfile{})
 		},
 		NewAdapter: func(r contract.ProcessRunner) live.Adapter { return community.New(r) },
-		Warn:       func(text string) { io.WriteString(stderr, text+"\n") },
+		Warn:       func(text string) { _, _ = io.WriteString(stderr, text+"\n") },
 	}
 }

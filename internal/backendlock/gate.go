@@ -266,7 +266,7 @@ func openRegular(path string) (readFile, error) {
 	if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
 		return nil, errNotRegular
 	}
-	return os.Open(path)
+	return os.Open(path) // #nosec G304 -- the caller names the backend file: that is the check
 }
 
 // safeVersion returns what the probe reported if it is short printable ASCII

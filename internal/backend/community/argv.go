@@ -138,7 +138,7 @@ func eq(a []string, b ...string) bool {
 		return false
 	}
 	for i := range a {
-		if a[i] != b[i] {
+		if a[i] != b[i] { // #nosec G602 -- the lengths are equal, checked above
 			return false
 		}
 	}
