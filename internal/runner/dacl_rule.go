@@ -30,7 +30,7 @@ const (
 	sidSystem          = "S-1-5-18"
 	sidAdministrators  = "S-1-5-32-544"
 	sidTrustedInstall  = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
-	rightsUntrustedDir = fileReadData | fileWriteData | fileAppendData | rightWriteDAC | rightWriteOwner | genericRead | genericWrite | genericAll
+	rightsUntrustedDir = fileReadData | fileWriteData | fileAppendData | fileDeleteChild | rightDelete | rightWriteDAC | rightWriteOwner | genericRead | genericWrite | genericAll
 	rightsUntrustedBin = fileWriteData | fileAppendData | rightDelete | rightWriteDAC | rightWriteOwner | genericWrite | genericAll
 	// Creating new entries (FILE_WRITE_DATA, FILE_APPEND_DATA on a directory) is allowed in an ancestor:
 	// it is the Windows counterpart of a sticky directory, and C:\ could not pass without it.

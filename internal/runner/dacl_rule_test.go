@@ -31,6 +31,8 @@ func TestTheRuleForTheSessionDirectory(t *testing.T) {
 		"the Users group may write":                       {private(allow(users, fileWriteData, 0)), false},
 		"Everyone may append":                             {private(allow(every, fileAppendData, 0)), false},
 		"a generic read right counts":                     {private(allow(users, genericRead, 0)), false},
+		"a right to delete a child counts":                {private(allow(users, fileDeleteChild, 0)), false},
+		"a right to delete counts, inherited too":         {private(allow(users, rightDelete, aceInheritOnly)), false},
 		"a right to change the DACL counts":               {private(allow(users, rightWriteDAC, 0)), false},
 		"an inherit-only entry reaches the session files": {private(allow(users, rights, aceInheritOnly)), false},
 		"CREATOR OWNER is the user":                       {private(allow(sidCreatorOwner, genericAll, aceInheritOnly)), true},

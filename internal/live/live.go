@@ -161,10 +161,11 @@ type Settings struct {
 func BuildCore(s Settings, b Binding) *core.Core {
 	opts := core.Options{ConfigLocator: s.ConfigPath, MinOTPValiditySeconds: s.MinOTPValiditySeconds}
 	if s.LiveBackend != "" {
-		if s.LiveBackend == CommunityBackend && b.NewRunner != nil && b.NewAdapter != nil {
+		pin := platformPin()
+		if s.LiveBackend == CommunityBackend && b.NewRunner != nil && b.NewAdapter != nil && pin != "" { // no pin: an unsupported platform
 			host := CommunityHost
 			opts.Host = &host
-			opts.Port = NewPort(platformPin(), b.NewRunner, b.NewAdapter)
+			opts.Port = NewPort(pin, b.NewRunner, b.NewAdapter)
 			opts.Contracts = []*contract.Contract{CommunityContract()}
 		} else {
 			warn := b.Warn
