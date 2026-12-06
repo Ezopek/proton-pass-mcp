@@ -87,3 +87,99 @@ Each later pull request moves its files from this list to a table like the one a
 | G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` |
 | G6 (`login`) | `tests/test_login.py`, `test_login_totp.py`, `test_fill.py`, `test_fill_www.py`, `test_formless.py`, `test_browser_fill.py`, `test_cdp.py`, `test_cdp_active_port.py`; `process_tests/test_cdp_loopback.py` |
 | G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_matrix_coverage.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
+
+## Stage G2: runner (`internal/runner`)
+
+`protonpass_tools/runner.py` is `internal/runner` (Linux; a Windows build answers `unsupported_platform` until G11). The runner has no default
+profile: the argv shapes, the stdin rule and the environment of the backend are a `Profile` given to `runner.New` (the community profile is
+`internal/backend/community`). The tests use a stand-in profile with the shapes the Python process tests use, because those shapes are what the
+translated assertions are written against. The synthetic executable of the tests is a copy of the test binary named `sentinel`
+(`sentinel_test.go`, the Go form of `process_tests/fixtures/sentinel.py`).
+
+Mechanism changes, with the same rule (plan §5.2): goroutines instead of threads and `selectors`; `waitid(WNOWAIT)` instead of `pidfd_open`
+(the leader's exit is seen without reaping it, so the group is still killed before the reap); a leader that outlives the reap bound is reaped by
+its own goroutine, which gives the slot back, instead of by a later admission that polls the list.
+
+### `process_tests/test_runner.py`
+
+| Python | Go (`internal/runner`) |
+|---|---|
+| `RefusalTests.test_foreign_executable_and_session_directory` | `TestForeignExecutableAndSessionDirectory` |
+| `...test_invalid_argv_shapes_and_alphabet` | `TestInvalidArgvShapesAndAlphabet` (the cases about Python types, such as bytes or a list, cannot be written in Go) |
+| `...test_invalid_limits_and_timeouts` | `TestInvalidLimitsAndTimeouts` (typed limits: no `True`, `1.0`, `"1"`, NaN) |
+| `...test_hash_mismatch_vanished_and_changed_binary` | `TestHashMismatchVanishedAndChangedBinary` |
+| `...test_session_directory_that_became_insecure_or_a_symlink` | `TestSessionDirectoryThatBecameInsecureOrASymlink` |
+| `...test_swap_between_lstat_and_open_is_refused_by_the_post_hash_recheck` | `TestSwapBetweenLstatAndOpenIsRefusedByThePostHashRecheck` |
+| `FiniteTimeBoundTests.test_caller_grace_is_the_reap_bound_plus_half_a_second` | `TestCallerGraceIsTheReapBoundPlusHalfASecond` |
+| `...test_hash_and_stat_checks_the_deadline_between_chunks_and_fails_closed` | `TestHashAndStatChecksTheDeadlineBetweenChunksAndFailsClosed` |
+| `...test_slow_cooperative_hashing_is_cut_at_the_deadline_and_nothing_spawns` | `TestSlowCooperativeHashingIsCutAtTheDeadlineAndNothingSpawns` |
+| `...test_non_cooperative_blocked_verification_is_bounded_and_never_spawns_afterwards` | `TestNonCooperativeBlockedVerificationIsBoundedAndNeverSpawnsAfterwards` |
+| `...test_slow_popen_returns_timeout_in_bound_and_the_late_process_is_killed_and_reaped` | `TestSlowSpawnReturnsTimeoutInBoundAndTheLateProcessIsKilledAndReaped` |
+| `...test_probe_version_has_the_same_bound_and_cleans_up_a_late_process` | `TestProbeVersionHasTheSameBoundAndCleansUpALateProcess` |
+| `...test_probe_version_with_slow_hashing_never_spawns` | `TestProbeVersionWithSlowHashingNeverSpawns` |
+| `...test_positive_control_slow_but_in_budget_hashing_still_succeeds` | `TestPositiveControlSlowButInBudgetHashingStillSucceeds` |
+| `...test_positive_control_slow_but_in_budget_spawn_still_succeeds` | `TestPositiveControlSlowButInBudgetSpawnStillSucceeds` |
+| `...test_the_slot_is_released_last_after_the_outcome_is_published_and_the_worker_has_finished` | `TestTheSlotIsReleasedLastAfterTheOutcomeIsPublishedAndTheWorkerHasFinished` (the check that the thread is gone becomes: `Run` waits for the worker's last act) |
+| `...test_an_unreaped_leader_keeps_its_slot_until_a_nonblocking_reap_confirms_it` | `TestAnUnreapedLeaderKeepsItsSlotUntilItIsReaped` (the reaper goroutine gives the slot back; no admission polling) |
+| `...test_a_child_forked_but_not_yet_published_is_a_visible_limit_that_ends_when_popen_returns` | `TestAChildStartedButNotYetPublishedIsAVisibleLimitThatEndsWhenTheStartReturns` |
+| `...test_the_admission_pool_is_shared_by_every_runner_instance` | `TestTheAdmissionPoolIsSharedByEveryRunnerInstance` |
+| `...test_caller_kills_a_published_process_when_the_worker_hangs_after_spawn` | `TestCallerKillsAPublishedProcessWhenTheWorkerHangsAfterSpawn` |
+| `...test_a_worker_paused_before_popen_never_spawns_once_the_caller_abandoned` | `TestAWorkerPausedBeforeTheStartNeverSpawnsOnceTheCallerAbandoned` |
+| `...test_a_worker_paused_before_popen_never_spawns_once_the_deadline_passed` | `TestAWorkerPausedBeforeTheStartNeverSpawnsOnceTheDeadlinePassed` |
+| `...test_stuck_workers_keep_their_admission_slot_and_later_calls_fail_closed` | `TestStuckWorkersKeepTheirAdmissionSlotAndLaterCallsFailClosed` |
+| `...test_hash_and_stat_refuses_a_fifo_and_a_directory_without_blocking` | `TestHashAndStatRefusesAFifoAndADirectoryWithoutBlocking` |
+| `...test_failure_to_start_the_worker_is_spawn_failed_because_nothing_ran` | `TestFailureToStartTheWorkerIsSpawnFailedBecauseNothingRan` |
+| `PostSpawnFailureTests.test_failures_right_after_popen_are_timeouts_and_the_process_is_killed_and_reaped` | `TestFailuresRightAfterTheStartAreTimeoutsAndTheProcessIsKilledAndReaped` (the four Python failure points, allocation, `pidfd_open`, `set_blocking` and the selector, are four steps that Go does not have; one hook right after the start, as an error and as a panic, stands for them) |
+| `...test_failures_right_after_popen_on_the_version_probe_are_timeouts_too` | the same test, second half |
+| `...test_an_exception_escaping_the_supervisor_is_timeout_after_spawn_and_spawn_failed_before` | `TestAnExceptionEscapingTheSupervisorIsTimeoutAfterSpawnAndSpawnFailedBefore` |
+| `...test_a_popen_that_itself_fails_is_spawn_failed_because_nothing_started` | `TestAStartThatItselfFailsIsSpawnFailedBecauseNothingStarted` |
+| `...test_the_kill_and_reap_block_starts_in_the_same_try_as_popen` | not translated: an AST check of Python source. The Go counterpart is that `supervise` kills and reaps in one place after the start, whatever happened in between (`TestExceptionDuringSupervisionStillKillsAndReapsTheGroup`, `TestFailuresRightAfterTheStart...`) |
+| `StdinTests.test_the_whole_payload_reaches_the_child_and_nothing_else_changes` | `TestTheWholePayloadReachesTheChildAndNothingElseChanges` |
+| `...test_both_kinds_are_allowed_and_nothing_else_may_carry_stdin` | `TestBothKindsAreAllowedAndNothingElseMayCarryStdin` |
+| `...test_a_create_without_a_payload_and_malformed_creates_are_refused_and_run_nothing` | `TestACreateWithoutAPayloadAndMalformedCreatesAreRefusedAndRunNothing` |
+| `...test_the_payload_never_appears_in_a_repr_or_in_the_outcome` | `TestThePayloadNeverAppearsInTheOutcomeOrTheRunner` (`contract.ProcessSpec` has no redacting formatter: `%v` of a spec shows `Stdin`; see the stage report) |
+| `...test_a_child_that_ignores_or_closes_stdin_does_not_hang_the_runner` | `TestAChildThatIgnoresOrClosesStdinDoesNotHangTheRunner` |
+| `...test_the_deadline_still_binds_while_the_child_does_not_read_its_stdin` | `TestTheDeadlineStillBindsWhileTheChildDoesNotReadItsStdin` |
+| `...test_the_outcome_says_whether_the_pipe_accepted_the_whole_template_and_never_that_the_child_consumed_it` | `TestTheOutcomeSaysWhetherThePipeAcceptedTheWholeTemplateAndNeverThatTheChildConsumedIt` |
+| `...test_a_timeout_or_limit_with_an_unsent_tail_reports_it_too` | `TestATimeoutOrLimitWithAnUnsentTailReportsItToo` |
+| `...test_the_feed_is_complete_only_when_every_byte_was_accepted` | not translated: it tests Python's `_Feed` with a mocked `os.write`. The Go writer is a goroutine; its rule (complete only when the pipe accepted every byte) is shown end to end by the two tests above (child closes stdin: `false`; the pipe took it whole: `true`) |
+| `...test_output_limits_still_bind_with_a_payload` | `TestOutputLimitsStillBindWithAPayload` |
+| `AdapterThroughRunnerTests.*` (8 tests), `CoreEndToEndTests.*`, `CreateEndToEndTests.*` | not translated here: they test the reference `pass_cli` adapter and the core through the runner. The community adapter through the runner is tested with the adapter (G2, `internal/backend/community`), the core with G3 |
+| `SandboxGateTests.*`, `StaticTests.*` | not translated: they test the Python harness's `bwrap` gate and AST checks of Python imports. The Go counterparts are the module's dependency list (`go.mod`, reviewed in each pull request) and the `gate` job's `go vet`, `gosec` and `govulncheck` |
+
+### `process_tests/test_runner_spawn.py`
+
+| Python | Go (`internal/runner`) |
+|---|---|
+| `ConstructionTests.test_valid_runner_and_constant_repr` | `TestValidRunnerAndConstantString` (`String`, `%+v` and `%#v` are constant) |
+| `...test_invalid_session_directories_are_rejected_not_repaired` | `TestInvalidSessionDirectoriesAreRejectedNotRepaired` |
+| `...test_session_directory_ancestor_writability_rules` | `TestSessionDirectoryAncestorWritabilityRules` |
+| `...test_config_errors_carry_no_chained_path_in_tracebacks` | `TestConfigErrorsCarryNoPathInTheirText` |
+| `...test_a_foreign_owner_of_the_session_directory_is_refused` | `TestAForeignOwnerOfTheSessionDirectoryIsRefused` |
+| `...test_a_foreign_owner_of_the_executable_is_refused` | `TestAForeignOwnerOfTheExecutableIsRefused` |
+| `...test_public_config_errors_have_no_raw_exception_in_their_chain` | `TestPublicConfigErrorsHaveNoWrappedCause` |
+| `...test_runtime_failure_of_pidfd_open_makes_the_platform_unsupported` | not translated: Go does not use `pidfd_open`. The platform refusal is `TestTheBoundaryIsUnsupportedOffLinux` (non-Linux build) |
+| `...test_a_processspec_subclass_is_refused` | not translated: a Go struct has no subclass |
+| `...test_invalid_executables_are_rejected` | `TestInvalidExecutablesAreRejected` |
+| `...test_invalid_pins_and_max_timeouts_are_rejected` | `TestInvalidPinsAndMaxTimeoutsAreRejected`, `TestAnInvalidProfileIsRefused` (new: no profile, no runner) |
+| `...test_key_provider_is_keyword_only_and_accepts_only_none_or_the_exact_string_fs` | not translated: `key_provider` is a setting of the reference `pass_cli` backend; the community backend's environment is its profile's (`internal/backend/community`) |
+| `...test_key_provider_is_checked_before_any_filesystem_work_hashing_or_spawn` | not translated: same reason |
+| `...test_sha256_file_streams_and_never_follows_symlinks` | `TestSHA256FileStreamsAndNeverFollowsSymlinks` |
+| `RunTests.test_success_returns_exact_bytes_and_is_never_contained` | `TestSuccessReturnsExactBytesAndIsNeverContained` |
+| `...test_nonzero_and_signal_exits_are_exited_with_that_code` | `TestNonzeroAndSignalExitsAreExitedWithThatCode` |
+| `...test_default_scenario_echoes_the_item_id` | `TestDefaultScenarioEchoesTheItemID` |
+| `...test_overflow_is_limit_and_never_exited` | `TestOverflowIsLimitAndNeverExited` |
+| `...test_exact_limit_boundary` | `TestExactLimitBoundary` |
+| `...test_hang_times_out_within_the_deadline_plus_bounded_reap` | `TestHangTimesOutWithinTheDeadlinePlusBoundedReap` |
+| `...test_pipe_holder_gets_a_short_finite_drain_grace_then_timeout` | `TestPipeHolderGetsAShortFiniteDrainGraceThenTimeout` |
+| `...test_descendant_that_closed_its_pipes_is_killed_after_a_normal_exit` | `TestDescendantThatClosedItsPipesIsKilledAfterANormalExit` |
+| `...test_setsid_escapee_survives_and_containment_stays_false` | `TestSetsidEscapeeSurvivesAndContainmentStaysFalse` |
+| `...test_exception_during_supervision_still_kills_and_reaps_the_group` | `TestExceptionDuringSupervisionStillKillsAndReapsTheGroup` |
+| `...test_child_environment_is_exactly_three_keys_with_a_hostile_parent_environment` | `TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment` |
+| `...test_explicit_none_key_provider_keeps_the_three_key_environment`, `test_filesystem_session_mode_*` (4), `test_neither_the_spec_nor_the_mode_flag_can_choose_environment_names_or_values` | not translated: the `fs` key-provider mode belongs to `pass_cli`. The Go guarantee, that the environment is exactly what the profile returns and that `ProcessSpec` has no field that could add to it, is the previous test plus the type itself |
+| `...test_child_has_no_network_real_home_or_keyctl` | not translated: it needs the Python gate's `bwrap` sandbox to show a denied network and keyring; outside it the Go child shares the host's. The scrubbed environment and the private session are shown by the environment test |
+| `...test_concurrent_calls_on_one_runner_never_mix_values` | `TestConcurrentCallsOnOneRunnerNeverMixValues` |
+| `...test_wrong_timeout_budget_is_enforced_per_runner_maximum` | `TestWrongTimeoutBudgetIsEnforcedPerRunnerMaximum` |
+| `...test_probe_version_runs_only_the_version_argv_with_small_limits` | `TestProbeVersionRunsOnlyTheVersionArgvWithSmallLimits` |
+| `...test_no_sentinel_in_repr_exception_text_or_logs` | `TestNoSentinelInStringErrorTextOrOutcomeFields` (the runner never logs: it imports no logger) |
+| `FilesystemSessionModeAdapterTests.*` (2) | not translated: the `pass_cli` adapter in `fs` mode |

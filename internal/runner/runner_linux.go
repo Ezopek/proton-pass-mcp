@@ -517,3 +517,6 @@ func (r *Runner) killAndReap(c *call, proc *os.Process) *os.ProcessState {
 	}
 	return c.state
 }
+
+// GoString is constant too, so that %#v never shows a path.
+func (*Runner) GoString() string { return "Runner()" }

@@ -69,3 +69,6 @@ func isPin(s string) bool {
 	}
 	return true
 }
+
+// Unwrap is nil: a ConfigError never carries a cause.
+func (e *ConfigError) Unwrap() error { return nil }
