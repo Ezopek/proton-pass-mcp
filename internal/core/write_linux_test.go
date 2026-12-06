@@ -19,7 +19,7 @@ import (
 
 // ---- Create -----------------------------------------------------------------------------------------------------
 
-func TestACreateLoginSendsTheContentOnStdinOnlyAndIdentifiesTheNewItem(t *testing.T) {
+func TestALoginCreateSendsTheContentOnStdinOnlyAndIdentifiesTheNewItem(t *testing.T) {
 	r := gbWriteRig(t, nil)
 	receipt := gbCreateLogin(r, nil)
 	wantTriple(t, receipt, core.OK)
