@@ -1,0 +1,71 @@
+package runner
+
+import (
+	"time"
+
+	"github.com/Ezopek/proton-pass-mcp/internal/contract"
+)
+
+// Limits and bounds of the boundary.
+const (
+	MaxStreamLimit    = 32 * 1024 * 1024
+	MaxTimeoutCeiling = 3600 * time.Second
+	DefaultMaxTimeout = 300 * time.Second
+	DrainGrace        = time.Second // how long pipes may stay open after the leader has exited
+	ReapBound         = time.Second // bound on the final wait after SIGKILL
+	CallerGrace       = ReapBound + 500*time.Millisecond
+	MaxActiveWorkers  = 16 // running plus abandoned workers, across every runner in this process
+	MaxStdinBytes     = 1024 * 1024
+	versionLimit      = 4096
+)
+
+// ConfigError is a configuration or refusal reason. It carries only a fixed code: no cause, no path, no output.
+type ConfigError struct{ Code string }
+
+func (e *ConfigError) Error() string { return e.Code }
+
+func fail(code string) error { return &ConfigError{Code: code} }
+
+// Profile is what the runner asks before it spawns: the admissible argv, stdin and environment of
+// one backend CLI. The runner has no default profile.
+type Profile interface {
+	// ArgvAllowed is true only for the shapes the adapter can express; argv[0] must be the executable.
+	ArgvAllowed(argv []string, executable string) bool
+	// StdinFits is true when spec.Stdin is acceptable for spec.Argv.
+	StdinFits(spec contract.ProcessSpec, executable string) bool
+	// Environment is the complete child environment ("KEY=value"), built from the session directory and fixed constants.
+	Environment(sessionDirectory string) []string
+}
+
+// Option configures New.
+type Option func(*options)
+
+type options struct{ maxTimeout time.Duration }
+
+// WithMaxTimeout sets the most a call may ask for (default 300 s; at most one hour).
+func WithMaxTimeout(d time.Duration) Option { return func(o *options) { o.maxTimeout = d } }
+
+func isLimit(n int) bool { return n >= 0 && n <= MaxStreamLimit }
+
+func isTimeout(d, maximum time.Duration) bool { return d > 0 && d <= maximum }
+
+func refused() contract.ProcessOutcome {
+	return contract.ProcessOutcome{Termination: contract.SpawnFailed, StdinWritten: true}
+}
+
+func timedOut() contract.ProcessOutcome {
+	return contract.ProcessOutcome{Termination: contract.Timeout, StdinWritten: true}
+}
+
+func isPin(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
