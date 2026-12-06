@@ -63,8 +63,7 @@ SCOPE = (
                                                                  "_row")),
     ("community_alias", "protonpass_tools.community_cli", "CommunityAdapter", ("_plan_alias",)),
 )
-COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg",
-          os.path.join("testdata", "fold_title_vectors.json"))  # what scripts/test_offline.py binds, and the config
+COPIED = ("protonpass_tools", "tests", "examples", "acceptance", "docs", "server.py", "setup.cfg")  # what scripts/test_offline.py binds, and the config
 SANDBOX_ENV = {"PATH": "/usr/bin", "HOME": "/nonexistent-home", "TMPDIR": "/scratch", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 STATUS = {1: "killed", 0: "survived", -24: "timeout", 33: "uncovered", 5: "uncovered"}  # mutmut's exit codes for one mutant
 
@@ -123,7 +122,6 @@ def prepare(work):
         if os.path.isdir(source):
             shutil.copytree(source, os.path.join(work, part), ignore=ignore)
         else:
-            os.makedirs(os.path.dirname(os.path.join(work, part)), exist_ok=True)
             shutil.copy(source, os.path.join(work, part))
 
 
