@@ -168,6 +168,7 @@ func writeRecord(name string, extra map[string]any) {
 		env[k] = v
 	}
 	var fds []int
+	var fdLinks []string
 	for fd := 3; fd < 64; fd++ {
 		var st syscall.Stat_t
 		if syscall.Fstat(fd, &st) != nil {
@@ -176,13 +177,14 @@ func writeRecord(name string, extra map[string]any) {
 		// the Go runtime's own epoll and event descriptors are not inherited ones
 		if link, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err == nil && !strings.HasPrefix(link, "anon_inode:") {
 			fds = append(fds, fd)
+			fdLinks = append(fdLinks, link)
 		}
 	}
 	cwd, _ := os.Getwd()
 	pgid, _ := syscall.Getpgid(0)
 	sid, _ := unix.Getsid(0)
 	rec := map[string]any{"argv": os.Args, "env": env, "pid": os.Getpid(), "pgid": pgid, "sid": sid, "cwd": cwd,
-		"stdin": stdin, "fds": fds}
+		"stdin": stdin, "fds": fds, "fd_links": fdLinks}
 	for k, v := range extra {
 		rec[k] = v
 	}

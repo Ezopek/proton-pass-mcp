@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -417,6 +418,7 @@ func statusConfig(t *testing.T, vault string) string {
 }
 
 func TestStatusReportsTheScopeNotAnErrorAndLogsOneOkLine(t *testing.T) {
+	skipOffLinux(t)
 	h := newHarness(t)
 	h.core = core.New(core.Options{ConfigLocator: statusConfig(t,
 		`{"example-vault": {"vault_id": "V-1", "share_id": "S-1", "search": true, "titles": true, "read": ["login.password"], "fill": true}}`)})
@@ -450,5 +452,14 @@ func TestAStatusWithArgumentsIsInvalidAndAnErrorResult(t *testing.T) {
 	rc := receipt(t, replies[1])
 	if replies[1]["result"].(msg)["isError"] != true || rc["outcome"] != "denied" || rc["code"] != "invalid_request" {
 		t.Fatalf("%v", replies[1])
+	}
+}
+
+// skipOffLinux: these tests drive POSIX paths and the Linux platform pin; the Windows job runs the
+// OS-independent tests until Windows support (G11).
+func skipOffLinux(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux-only until Windows support")
 	}
 }

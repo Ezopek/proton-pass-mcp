@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -235,6 +236,7 @@ func TestDefaultPlatformPinComesFromThisProcess(t *testing.T) {
 }
 
 func TestLstatOnlyStatesOverExactlyTwoFixedPaths(t *testing.T) {
+	skipOffLinux(t)
 	home := t.TempDir()
 	bin := filepath.Join(home, ".local", "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
@@ -263,6 +265,7 @@ func TestLstatOnlyStatesOverExactlyTwoFixedPaths(t *testing.T) {
 }
 
 func TestAPathComponentThatIsAFileMakesTheCandidateAbsent(t *testing.T) {
+	skipOffLinux(t)
 	home := t.TempDir()
 	os.WriteFile(filepath.Join(home, ".local"), []byte("x"), 0o600)
 	p, _ := ProposeCandidates(home)
@@ -332,5 +335,14 @@ func TestAMatchWithoutFactsIsNotReportedAsObserved(t *testing.T) {
 	c := Compatibility{Status: "matches_vendor_claim", Claim: &VendorClaims[0]}
 	if !reflect.DeepEqual(Describe(nil, &c)["official_executable"], map[string]any{"observed": false, "sha256": nil, "vendor_claim_match": false, "version_verified": false}) {
 		t.Error("observed without facts")
+	}
+}
+
+// skipOffLinux: these tests drive POSIX paths and the Linux platform pin; the Windows job runs the
+// OS-independent tests until Windows support (G11).
+func skipOffLinux(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux-only until Windows support")
 	}
 }

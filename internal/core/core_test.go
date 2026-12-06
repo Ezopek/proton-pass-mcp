@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -70,6 +71,7 @@ func enabled(scope map[string]any, op string) bool {
 }
 
 func TestStatusReportsTheScopeAndNoValue(t *testing.T) {
+	skipOffLinux(t)
 	path := writeConfig(t, `{"example-vault": {"vault_id": "V-1", "share_id": "S-1", "search": true, "titles": true, "read": ["login.password"], "fill": true}}`)
 	r := bound(path).Call("status", map[string]any{})
 	scope := scopeOf(t, r)
@@ -112,6 +114,7 @@ func sameSet(a, b []string) bool {
 }
 
 func TestFillAndFillOTPAreOffUnlessTheFileTurnsThemOn(t *testing.T) {
+	skipOffLinux(t)
 	for extra, want := range map[string][]string{
 		``:                                 nil,
 		`, "fill": true`:                   {"fill"},
@@ -137,6 +140,7 @@ func TestStatusTakesNoArguments(t *testing.T) {
 }
 
 func TestAChangeToTheFileTakesEffectOnTheNextCall(t *testing.T) {
+	skipOffLinux(t)
 	path := writeConfig(t, vaultJSON(``))
 	c := bound(path)
 	if _, ok := c.Call("status", nil)["scope"].(map[string]any)["example-vault"]; !ok {
@@ -241,5 +245,14 @@ func TestTheReceiptShape(t *testing.T) {
 	}
 	if f := c.FailureReceipt("bogus"); f["operation"] != "unknown" || f["code"] != "capability_disabled" {
 		t.Errorf("%v", f)
+	}
+}
+
+// skipOffLinux: these tests drive POSIX paths and the Linux platform pin; the Windows job runs the
+// OS-independent tests until Windows support (G11).
+func skipOffLinux(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux-only until Windows support")
 	}
 }
