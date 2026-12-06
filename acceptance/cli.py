@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import sys
 
 from . import (CODE_PORT, NOTE_BODY, NOTE_TITLE, OTHER_PORT, OTHER_SECRET, OTHER_TITLE, OTHER_VAULT, PASSWORD, PORT, PORTS, SECRET, SEED,
@@ -67,9 +68,29 @@ def site_state(attempts, fields, flags=()):
                       for key in sorted({(f["variant"], f["port"], f["name"], f["value"]) for f in flags})]}
 
 
+def _server_command(args):
+    """The argv start from ``--server-command`` (``shlex`` rules), or None for the Python server."""
+    text = getattr(args, "server_command", None)
+    return shlex.split(text) if text else None
+
+
+def _factory(args, given):
+    """The session factory: the one a test passes, else the real session of the command ``--server-command`` names."""
+    from . import process
+
+    command = _server_command(args)
+    if given or not command:
+        return given or process.ServerSession
+    return lambda *a: process.ServerSession(*a, command=command)
+
+
 def _build():
     parser = argparse.ArgumentParser(prog="acceptance", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    def server_option(p):
+        p.add_argument("--server-command", help="the server to run, as a command line (default: the Python server.py); the Go binary: its path. "
+                       "--config, --audit-log and --cdp-endpoint are added to it")
     sub.add_parser("serve", help="serve the synthetic site on the three loopback ports until interrupted")
     p = sub.add_parser("items", help="print the synthetic saved logins the procedure needs (JSON); --stage 2: the items of stage 2")
     p.add_argument("--stage", type=int, choices=(1, 2), default=1)
@@ -96,6 +117,7 @@ def _build():
     p.add_argument("--work-dir", required=True, help="a private directory: the server's home and working directory")
     p.add_argument("--audit-log", required=True)
     p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
+    server_option(p)
     p.add_argument("tool", choices=VALUE_FREE_TOOLS)
     p.add_argument("arguments", nargs="?", default="{}", help="the tool's arguments as one JSON object")
     p = sub.add_parser("manage", help="B1, B2, C1, C2: the management and alias tools through a fresh server process, as one scripted run (JSON verdict)")
@@ -105,6 +127,7 @@ def _build():
     p.add_argument("--work-dir", required=True, help="a private directory: the servers' home and working directory")
     p.add_argument("--audit-log", required=True)
     p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
+    server_option(p)
     p.add_argument("--tag", help="b1, c1 and cleanup: the run's tag, letters, digits and dashes (it ends the titles of the items B1 and C1 create)")
     p = sub.add_parser("control", help="B1, B2: compare the backend's own item JSON on standard input with the synthetic values (no value printed)")
     p.add_argument("--type", dest="kind", choices=("login", "note"), required=True)
@@ -120,6 +143,7 @@ def _build():
     p.add_argument("--config", required=True, help="the test configuration")
     p.add_argument("--audit-log", required=True)
     p.add_argument("--log-dir", required=True, help="a new directory for the run's stream, errors and exit status")
+    server_option(p)
     p = sub.add_parser("profile-check", help="T9: search the form history and password store of a browser profile directory")
     p.add_argument("--from", dest="start", type=float, required=True)
     p.add_argument("--to", dest="end", type=float, required=True)
@@ -129,6 +153,7 @@ def _build():
     p.add_argument("--work-dir", required=True, help="an empty private directory for the audit logs")
     p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
     p.add_argument("--origin", action="append", help="one per session (default: origins A and B of the site)")
+    server_option(p)
     return parser
 
 
@@ -149,7 +174,7 @@ def _parallel(args, session_factory=None, open_page_factory=None, site_get=None,
     """A7. The four callables default to the real ones (a ``server.py`` process, the CDP client, the site over HTTP); a test passes fakes."""
     from . import parallel, process
 
-    session_factory = session_factory or process.ServerSession
+    session_factory = _factory(args, session_factory)
     site_get = site_get or process.site_get
     site_reset = site_reset or process.site_reset
     if open_page_factory is None:
@@ -178,7 +203,7 @@ def _parallel(args, session_factory=None, open_page_factory=None, site_get=None,
 
 
 def _call(args, session_factory=None):
-    """A2-A4: one call to a fresh ``server.py`` process; prints the tool's result (none of these tools returns a value)."""
+    """A2-A4: one call to a fresh server process; prints the tool's result (none of these tools returns a value)."""
     from . import process
 
     try:
@@ -188,7 +213,7 @@ def _call(args, session_factory=None):
     if type(arguments) is not dict:
         print("the arguments are not one JSON object")
         return 2
-    session_factory = session_factory or process.ServerSession
+    session_factory = _factory(args, session_factory)
     work = os.path.abspath(args.work_dir)
     os.makedirs(work, mode=0o700, exist_ok=True)
     session = session_factory(os.path.abspath(args.config), os.path.abspath(args.audit_log), args.cdp_endpoint, work)
@@ -208,7 +233,7 @@ def _manage(args, session_factory=None):
     if args.scenario in ("b1", "c1", "cleanup") and not (args.tag and TAG.fullmatch(args.tag)):
         print("--tag is needed: 1 to 32 letters, digits and dashes")
         return 2
-    session_factory = session_factory or process.ServerSession
+    session_factory = _factory(args, session_factory)
     config, audit_log, work = os.path.abspath(args.config), os.path.abspath(args.audit_log), os.path.abspath(args.work_dir)
     os.makedirs(work, mode=0o700, exist_ok=True)
 
@@ -241,7 +266,8 @@ def _probe(args, runner=None):
 
     runner = runner or process.run_probe
     mcp_file = os.path.join(os.path.abspath(args.log_dir), "mcp.json")
-    mcp = probe.mcp_config(process.SERVER, os.path.abspath(args.config), os.path.abspath(args.audit_log))
+    mcp = probe.mcp_config(process.SERVER, os.path.abspath(args.config), os.path.abspath(args.audit_log),
+                            command=_server_command(args))
     status = runner(probe.client_argv(args.client, args.model, os.path.abspath(args.settings), mcp_file), os.path.abspath(args.cwd),
                     os.path.abspath(args.log_dir), mcp, probe.TIMEOUT_S)
     print("client exit status %d; files in %s" % (status, os.path.abspath(args.log_dir)))
