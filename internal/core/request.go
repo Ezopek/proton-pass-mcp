@@ -602,6 +602,9 @@ var parsers = map[string]parser{
 	"create.login": parseWrite(true, true), "create.note": parseWrite(true, false),
 	"update.login": parseWrite(false, true), "update.note": parseWrite(false, false),
 	"trash.item": parseTrash, "trash.restore": parseTrash, trashList: parseTrashList,
+	"alias.create": parseAliasCreate, "alias.list": parseTrashList, "alias.mailboxes": parseTrashList,
+	"alias.disable": parseTrash, "alias.enable": parseTrash, "alias.contact_list": parseTrash,
+	"alias.contact_create": parseAliasAddress("email"), "alias.set_mailbox": parseAliasAddress("mailbox"),
 }
 
 // untitledParsers are the reads whose call no one approves by entry name.

@@ -72,8 +72,7 @@ Parity is checked three ways:
 `internal/mcp/tools.json` is the `tools/list` array of `server.py` (names, descriptions, input schemas, annotations),
 dumped once. The harness compares what the Go server answers with what the Python server answers. Until the Python
 server is removed the two must agree; afterwards this file is the source.
-The tools of the core (stage G3) are served by `internal/core`. Until their stage ports them, `login`, `run_with_secret` and the eight
-alias tools answer `unavailable` / `capability_disabled` and are audited, as the Python server does with a missing configuration.
+The tools of the core (stage G3) are served by `internal/core`. Until their stage ports them, `login` and `run_with_secret` answer `unavailable` / `capability_disabled` and are audited, as the Python server does with a missing configuration.
 
 ## Other test files, by stage
 
@@ -82,7 +81,7 @@ Each later pull request moves its files from this list to a table like the one a
 | Stage | Python test files |
 |---|---|
 | G2 (backend boundary, Linux) | `process_tests/test_runner.py`, `test_runner_spawn.py`, `test_community.py`, `test_qualification.py`, `test_live.py`; `tests/test_community.py`, `test_adapter.py`, `test_private_transport.py`, `test_live.py`, `test_backend_watch.py`, `test_build_core.py` |
-| G4 (aliases) | `tests/test_alias.py`, `test_alias_contacts.py` |
+| G4 (aliases) | translated in "Stage G4" below |
 | G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` (see "Stage G5" below; what needs the core's reads is listed there as G3) |
 | G6 (`login`) | `tests/test_login.py`, `test_login_totp.py`, `test_fill.py`, `test_fill_www.py`, `test_formless.py`, `test_browser_fill.py`, `test_cdp.py`, `test_cdp_active_port.py`; `process_tests/test_cdp_loopback.py` |
 | G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
@@ -90,8 +89,7 @@ Each later pull request moves its files from this list to a table like the one a
 ## Stage G3: the core tools (`internal/core`, `internal/mcp`)
 
 `protonpass_tools/core.py` (status, discover, read.login, read.note, the three write kinds, trash.list and the policy layer) is
-`internal/core`; the tool handlers and the audit line are `internal/mcp`. The operations of later stages (`fill`, the eight alias
-operations) still answer the fixed `capability_disabled` receipt. The one value `login.totp` returns (the current code) is served here, because
+`internal/core`; the tool handlers and the audit line are `internal/mcp`. The operations of later stages (`fill`) still answer the fixed `capability_disabled` receipt; the eight alias operations are stage G4. The one value `login.totp` returns (the current code) is served here, because
 `read.login` is.
 
 How the Python tests were translated:
@@ -1028,3 +1026,166 @@ No Python test is translated here: Python has no Windows build. The new tests ca
 Differences from the Linux runner: no process-group kill but a Job Object; the digest is not cached (the file is hashed at every start); the
 caller's goroutine does the work (no worker and no abandoned call), under the same admission pool. The stand-in backend is the test binary
 itself, never built or copied into a temporary directory, so no test leaves a running `.exe` to delete.
+
+## Stage G4: the eight alias tools (`internal/core/alias.go`, `internal/core/request.go`)
+
+`create_alias`, `list_aliases`, `list_mailboxes`, `disable_alias`, `enable_alias`, `create_alias_contact`, `list_alias_contacts` and
+`set_alias_mailbox` are the alias operations of `protonpass_tools/core.py` (`_alias` and its steps), served through `internal/core`; the tool
+handlers are the ones of stage G3 (`create_alias` names the new item id in its audit line, as every create does). The value types of the alias
+steps (`Mailbox`, `Contact`, `AliasItem`, `AliasCreated`, `ContactCreated`) moved to `internal/contract`, so that the core reads them without
+importing the backend; `internal/backend/community` keeps its names as aliases of them.
+
+How the Python tests were translated:
+
+- **Tool-level tests** run the real server, the real core and the real community adapter over the fake CLI (`newAliasRig`,
+  `internal/mcp/alias_helpers_linux_test.go`), as the Python `AliasCase` does. Where the Python test patches an internal (`secrets.choice`, `Core._acquire`,
+  `_write_triple`) the Go test is `not translated` below, with the reason.
+- **Adapter, parser and decision tests** are in `internal/backend/community/alias_test.go` and `internal/core/alias_decisions_test.go`.
+- **Types.** The Python cases that pass a non-string argument element, a list for a tuple or a non-dict item cannot be written in Go and are dropped; the
+  cases of the wrong JSON type at the tool boundary are kept.
+- **Differential harness.** `testdata/differential/corpus.json` has 163 new cases for the refusal paths of the eight tools (shape, scope by flag, reason,
+  a missing configuration, the prefix, mailbox and address rules, the audit line); both servers answer them identically.
+
+### tests/test_alias.py
+
+| Python | Go |
+|---|---|
+| `tests/test_alias.py::ArgvShapes.test_the_three_new_shapes_are_accepted_by_the_check_the_builders_and_the_profile` | `TestTheThreeNewShapesAreAcceptedByTheCheckTheBuildersAndTheProfile` (`internal/backend/community`) |
+| `tests/test_alias.py::ArgvShapes.test_every_other_form_is_refused` | `TestEveryOtherFormIsRefused` (the non-string and list-not-tuple argv cases cannot be written in Go) |
+| `tests/test_alias.py::ArgvShapes.test_the_prefix_is_accepted_at_its_bounds_and_the_title_may_be_long_and_spaced` | `TestThePrefixIsAcceptedAtItsBoundsAndTheTitleMayBeLongAndSpaced` |
+| `tests/test_alias.py::ArgvShapes.test_a_builder_refuses_what_the_check_refuses` | `TestABuilderRefusesWhatTheCheckRefuses` |
+| `tests/test_alias.py::ArgvShapes.test_no_stdin_is_allowed_for_any_of_them` | `TestNoStdinIsAllowedForAnyOfThem` |
+| `tests/test_alias.py::Parsers.test_the_mailbox_list_keeps_the_address_the_default_and_the_verified_flag_only` | `TestTheMailboxListKeepsTheAddressTheDefaultAndTheVerifiedFlagOnly` |
+| `tests/test_alias.py::Parsers.test_a_mailbox_row_needs_only_its_four_fields` | `TestAMailboxRowNeedsOnlyItsFourFields` |
+| `tests/test_alias.py::Parsers.test_a_partial_or_odd_mailbox_list_is_malformed` | `TestAPartialOrOddMailboxListIsMalformed` |
+| `tests/test_alias.py::Parsers.test_a_create_result_gives_the_item_and_the_address_only_when_it_fits_the_prefix` | `TestACreateResultGivesTheItemAndTheAddressOnlyWhenItFitsThePrefix` |
+| `tests/test_alias.py::Parsers.test_a_write_result_may_be_the_bare_object_or_carry_every_key_it_can` | `TestAWriteResultMayBeTheBareObjectOrCarryEveryKeyItCan` |
+| `tests/test_alias.py::Parsers.test_the_alias_key_is_no_part_of_any_other_create` | `TestTheAliasKeyIsNoPartOfAnyOtherCreate` |
+| `tests/test_alias.py::Parsers.test_an_item_is_read_for_its_alias_facts_and_nothing_else` | `TestAnItemIsReadForItsAliasFactsAndNothingElse` |
+| `tests/test_alias.py::Parsers.test_a_listing_row_is_read_strictly` | `TestAListingRowIsReadStrictly` |
+| `tests/test_alias.py::Parsers.test_a_listing_row_keeps_the_alias_and_its_status_for_an_alias_only_and_never_judges_them` | `TestAListingRowKeepsTheAliasAndItsStatusForAnAliasOnlyAndNeverJudgesThem` |
+| `tests/test_alias.py::Decisions.test_the_default_mailbox_is_used_when_none_is_named` | `internal/core` `TestTheDefaultMailboxIsUsedWhenNoneIsNamed` |
+| `tests/test_alias.py::Decisions.test_a_named_mailbox_must_be_listed_exactly_and_verified` | `TestANamedMailboxMustBeListedExactlyAndVerified` |
+| `tests/test_alias.py::Decisions.test_no_default_two_defaults_or_an_unverified_default_are_refused` | `TestNoDefaultTwoDefaultsOrAnUnverifiedDefaultAreRefused` |
+| `tests/test_alias.py::Decisions.test_an_address_that_another_mailbox_contains_is_not_unique_whoever_is_verified` | `TestAnAddressThatAnotherMailboxContainsIsNotUniqueWhoeverIsVerified` |
+| `tests/test_alias.py::Decisions.test_a_created_alias_must_be_the_one_asked_for_in_all_four_things` | `TestACreatedAliasMustBeTheOneAskedForInAllFourThings` |
+| `tests/test_alias.py::Decisions.test_a_toggle_needs_an_active_alias_with_a_status` | `TestAToggleNeedsAnActiveAliasWithAStatus` |
+| `tests/test_alias.py::Decisions.test_the_prefix_is_ten_characters_of_the_alphabet_each_drawn_from_the_secrets_module` | `TestThePrefixIsTenCharactersOfTheAlphabetEachDrawnFromTheOperatingSystem` (the mock of Python's `secrets.choice` is not translated: Go draws from `crypto/rand`; the test checks length, alphabet and variety) |
+| `tests/test_alias.py::Uncontained.test_all_five_tools_work_with_a_runner_that_reports_no_containment` | `internal/mcp` `TestAllFiveToolsWorkWithARunnerThatReportsNoContainment` |
+| `tests/test_alias.py::Uncontained.test_a_step_that_is_not_validated_is_still_upstream_unavailable` | `TestAStepThatIsNotValidatedIsStillUpstreamUnavailable` |
+| `tests/test_alias.py::AdapterRoles.test_a_step_asked_for_by_another_operation_or_an_unbound_contract_never_starts_a_process` | `internal/backend/community` `TestAStepAskedForByAnotherOperationOrAnUnboundContractNeverStartsAProcess` (the non-string title case cannot be written in Go) |
+| `tests/test_alias.py::AdapterRoles.test_a_step_of_its_own_operation_runs` | `TestAStepOfItsOwnOperationRuns` |
+| `tests/test_alias.py::AdapterRoles.test_an_item_of_another_share_in_a_step_is_a_scope_mismatch` | `TestAnItemOfAnotherShareInAStepIsAScopeMismatch` |
+| `tests/test_alias.py::CreateAlias.test_a_create_without_options_uses_a_random_prefix_and_the_default_mailbox` | `TestACreateWithoutOptionsUsesARandomPrefixAndTheDefaultMailbox` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_the_argv_of_the_create_has_exactly_the_five_options_with_the_default_mailbox_named` | `TestTheArgvOfTheCreateHasExactlyTheFiveOptionsWithTheDefaultMailboxNamed` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_named_mailbox_is_used_when_it_is_verified_and_listed_exactly` | `TestANamedMailboxIsUsedWhenItIsVerifiedAndListedExactly` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_prefix_the_model_names_is_used_at_the_bounds_of_its_pattern` | `TestAPrefixTheModelNamesIsUsedAtTheBoundsOfItsPattern` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_prefix_outside_the_pattern_is_refused_before_the_backend_is_asked` | `TestAPrefixOutsideThePatternIsRefusedBeforeTheBackendIsAsked` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_other_arguments_are_refused_before_the_backend_is_asked` | `TestOtherArgumentsAreRefusedBeforeTheBackendIsAsked` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_reason_is_accepted_and_never_sent` | `TestAReasonIsAcceptedAndNeverSent` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_mailbox_that_is_not_listed_exactly_or_not_verified_is_refused_before_anything_is_written` | `TestAMailboxThatIsNotListedExactlyOrNotVerifiedIsRefusedBeforeAnythingIsWritten` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_no_default_mailbox_or_an_unverified_one_is_refused_and_the_model_may_name_one` | `TestNoDefaultMailboxOrAnUnverifiedOneIsRefusedAndTheModelMayNameOne` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_mailbox_whose_address_another_contains_is_refused_because_the_backend_would_pick_the_other` | `TestAMailboxWhoseAddressAnotherContainsIsRefusedBecauseTheBackendWouldPickTheOther` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_an_incomplete_or_odd_mailbox_list_proves_nothing_and_stops_the_create` | `TestAnIncompleteOrOddMailboxListProvesNothingAndStopsTheCreate` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_control_read_that_does_not_show_what_was_asked_is_an_uncertain_write_with_the_id_and_no_second_create` | `TestAControlReadThatDoesNotShowWhatWasAskedIsAnUncertainWriteWithTheIdAndNoSecondCreate` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_control_read_that_fails_or_is_odd_is_an_uncertain_write_with_the_id` | `TestAControlReadThatFailsOrIsOddIsAnUncertainWriteWithTheId` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_configuration_that_changes_after_the_write_leaves_the_write_unproved_and_names_the_item` | `TestAConfigurationThatChangesAfterTheWriteLeavesTheWriteUnprovedAndNamesTheItem` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_configuration_that_changes_before_the_write_stops_it` | `TestAConfigurationThatChangesBeforeTheWriteStopsIt` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_failed_create_is_an_uncertain_write_and_is_never_repeated` | `TestAFailedCreateIsAnUncertainWriteAndIsNeverRepeated` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_create_result_that_does_not_fit_the_request_is_an_uncertain_write` | `TestACreateResultThatDoesNotFitTheRequestIsAnUncertainWrite` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_a_port_that_raises_after_the_write_started_is_an_uncertain_write` | `TestAPortThatRaisesAfterTheWriteStartedIsAnUncertainWrite` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_an_alias_in_a_vault_without_the_create_flag_is_refused_before_the_backend` | `TestAnAliasInAVaultWithoutTheCreateFlagIsRefusedBeforeTheBackend` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_the_audit_line_names_the_vault_and_the_new_id_and_no_address_prefix_mailbox_or_title` | `TestTheAuditLineNamesTheVaultAndTheNewIdAndNoAddressPrefixMailboxOrTitle` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_the_audit_line_of_an_uncertain_create_has_the_id_only_when_it_is_known` | `TestTheAuditLineOfAnUncertainCreateHasTheIdOnlyWhenItIsKnown` (`internal/mcp`) |
+| `tests/test_alias.py::OutOfTime.test_a_mailbox_list_that_comes_too_late_is_a_resource_limit_and_nothing_is_created` | `TestAMailboxListThatComesTooLateIsAResourceLimitAndNothingIsCreated` (`internal/mcp`) |
+| `tests/test_alias.py::OutOfTime.test_an_item_that_is_read_too_late_is_not_switched` | `TestAnItemThatIsReadTooLateIsNotSwitched` (`internal/mcp`) |
+| `tests/test_alias.py::OutOfTime.test_a_listing_that_comes_too_late_is_incomplete_never_a_list` | `TestAListingThatComesTooLateIsIncompleteNeverAList` (`internal/mcp`) |
+| `tests/test_alias.py::OutOfTime.test_a_control_read_that_comes_too_late_leaves_the_create_unproved` | `TestAControlReadThatComesTooLateLeavesTheCreateUnproved` (`internal/mcp`) |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_read_step_whose_port_raises_or_answers_with_no_result_is_upstream_unavailable_and_changes_nothing` | `TestAReadStepWhosePortRaisesOrAnswersWithNoResultIsUpstreamUnavailableAndChangesNothing` (`internal/mcp`) |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_read_step_that_ends_in_an_error_the_contract_does_not_know_is_upstream_unavailable` | `TestAReadStepThatEndsInAnErrorTheContractDoesNotKnowIsUpstreamUnavailable` (`internal/mcp`) |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_write_that_gets_no_result_back_is_an_uncertain_write` | `TestAWriteThatGetsNoResultBackIsAnUncertainWrite` (`internal/mcp`) |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_create_that_names_no_address_or_no_item_is_never_called_ok` | `TestACreateThatNamesNoAddressOrNoItemIsNeverCalledOk` (`internal/mcp`) |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_create_that_the_port_proved_is_called_ok_only_after_the_control_read` | `TestACreateThatThePortProvedIsCalledOkOnlyAfterTheControlRead` (`internal/mcp`) |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_write_the_port_says_was_not_started_changed_nothing` | `TestAWriteThePortSaysWasNotStartedChangedNothing` (`internal/mcp`) |
+| `tests/test_alias.py::Listing.test_the_five_tools_have_the_arguments_of_their_core_parsers` | `TestTheFiveToolsHaveTheArgumentsOfTheirCoreParsers` (`internal/mcp`) |
+| `tests/test_alias.py::Listing.test_disable_alias_and_trash_item_say_that_the_trash_does_not_stop_the_mail` | `TestDisableAliasAndTrashItemSayThatTheTrashDoesNotStopTheMail` (`internal/mcp`) |
+| `tests/test_alias.py::Listing.test_the_create_description_says_what_a_model_needs_to_know` | `TestTheCreateDescriptionSaysWhatAModelNeedsToKnow` (`internal/mcp`) |
+| `tests/test_alias.py::Listing.test_there_is_no_new_key_in_the_configuration` | `TestThereIsNoNewKeyInTheConfiguration` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_a_disable_and_an_enable_change_the_one_alias_and_say_so` | `TestADisableAndAnEnableChangeTheOneAliasAndSaySo` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_an_alias_that_is_already_so_is_left_alone_and_the_call_is_ok_with_no_change` | `TestAnAliasThatIsAlreadySoIsLeftAloneAndTheCallIsOkWithNoChange` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_something_that_is_not_an_alias_or_is_in_the_trash_is_refused_before_the_write` | `TestSomethingThatIsNotAnAliasOrIsInTheTrashIsRefusedBeforeTheWrite` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_a_status_that_is_neither_enabled_nor_disabled_is_a_schema_mismatch` | `TestAStatusThatIsNeitherEnabledNorDisabledIsASchemaMismatch` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_an_item_that_cannot_be_read_is_refused_before_the_write` | `TestAnItemThatCannotBeReadIsRefusedBeforeTheWrite` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_a_write_result_that_does_not_fit_is_an_uncertain_write_and_a_second_call_is_safe` | `TestAWriteResultThatDoesNotFitIsAnUncertainWriteAndASecondCallIsSafe` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_the_other_arguments_are_refused_before_the_backend_is_asked` | `TestTheOtherArgumentsAreRefusedBeforeTheBackendIsAsked` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_a_configuration_that_loses_the_flag_between_the_read_and_the_write_stops_the_write` | `TestAConfigurationThatLosesTheFlagBetweenTheReadAndTheWriteStopsTheWrite` (`internal/mcp`) |
+| `tests/test_alias.py::Toggle.test_the_audit_line_names_the_item_and_nothing_of_the_alias` | `TestTheAuditLineNamesTheItemAndNothingOfTheAlias` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_the_alias_listing_has_id_title_address_enabled_and_state_for_the_active_aliases_of_the_vault` | `TestTheAliasListingHasIdTitleAddressEnabledAndStateForTheActiveAliasesOfTheVault` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_a_partial_listing_is_incomplete_never_complete` | `TestAPartialListingIsIncompleteNeverComplete` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_the_answer_is_cut_at_the_result_limit_and_says_so` | `TestTheAnswerIsCutAtTheResultLimitAndSaysSo` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_a_row_without_an_address_or_with_a_status_of_another_word_is_a_schema_mismatch` | `TestARowWithoutAnAddressOrWithAStatusOfAnotherWordIsASchemaMismatch` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_a_row_of_the_trash_in_the_answer_is_no_answer` | `TestARowOfTheTrashInTheAnswerIsNoAnswer` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_a_failing_listing_is_not_an_empty_list` | `TestAFailingListingIsNotAnEmptyList` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_a_vault_with_no_alias_has_a_complete_empty_list` | `TestAVaultWithNoAliasHasACompleteEmptyList` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_the_mailbox_listing_has_the_address_the_default_and_the_verified_flag_only` | `TestTheMailboxListingHasTheAddressTheDefaultAndTheVerifiedFlagOnly` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_a_partial_mailbox_list_or_a_failing_one_is_no_answer` | `TestAPartialMailboxListOrAFailingOneIsNoAnswer` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_search_still_shows_an_alias_by_id_type_and_title_without_its_address` | `TestSearchStillShowsAnAliasByIdTypeAndTitleWithoutItsAddress` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_the_listings_take_a_vault_and_a_reason_only` | `TestTheListingsTakeAVaultAndAReasonOnly` (`internal/mcp`) |
+| `tests/test_alias.py::Listings.test_the_audit_lines_of_the_listings_have_no_item_and_no_address` | `TestTheAuditLinesOfTheListingsHaveNoItemAndNoAddress` (`internal/mcp`) |
+| `tests/test_alias.py::Permissions.test_each_flag_enables_its_own_tools_and_nothing_else` | `TestEachAliasFlagEnablesItsOwnToolsAndNothingElse` (`internal/mcp`) |
+| `tests/test_alias.py::Permissions.test_no_flag_means_every_tool_is_refused_before_the_backend_and_the_other_flags_do_not_help` | `TestNoFlagMeansEveryToolIsRefusedBeforeTheBackendAndTheOtherFlagsDoNotHelp` (`internal/mcp`) |
+| `tests/test_alias.py::Permissions.test_an_unknown_vault_is_refused_and_so_is_a_vault_that_has_only_the_other_flags` | `TestAnUnknownVaultIsRefusedAndSoIsAVaultThatHasOnlyTheOtherFlags` (`internal/mcp`) |
+| `tests/test_alias.py::Permissions.test_the_permissions_are_read_from_the_file_on_every_call` | `TestTheAliasPermissionsAreReadFromTheFileOnEveryCall` (`internal/mcp`) |
+| `tests/test_alias.py::Permissions.test_status_shows_each_alias_operation_under_its_own_flag` | `TestStatusShowsEachAliasOperationUnderItsOwnFlag` (`internal/mcp`) |
+| `tests/test_alias.py::Everything.test_the_whole_path_and_its_audit` | `TestTheWholePathAndItsAudit` (`internal/mcp`) |
+| `tests/test_alias.py::Boundaries.test_a_title_is_checked_against_the_size_of_a_write_request` | `TestATitleIsCheckedAgainstTheSizeOfAWriteRequest` (`internal/mcp`) |
+| `tests/test_alias.py::Boundaries.test_a_mailbox_of_one_character_is_looked_up_and_not_found` | `TestAMailboxOfOneCharacterIsLookedUpAndNotFound` (`internal/mcp`) |
+| `tests/test_alias.py::Boundaries.test_exactly_the_result_limit_of_aliases_is_a_complete_listing` | `TestExactlyTheResultLimitOfAliasesIsACompleteListing` (`internal/mcp`) |
+| `tests/test_alias.py::CreateAlias.test_the_prefix_comes_from_the_secrets_module_and_is_the_one_in_argv_and_in_the_address` | not translated: it patches Python's `secrets.choice`; `TestACreateWithoutOptionsUsesARandomPrefixAndTheDefaultMailbox` checks the 10-character `[a-z0-9]` prefix and that the argv and the address carry the same one |
+| `tests/test_alias.py::ThePortBehindTheCore.test_a_failure_of_the_core_itself_after_the_write_was_started_is_an_uncertain_write` | not translated: Python patches the private `_write_triple` to raise; the Go core has no such seam. A panic of the port is covered by `TestAWriteThatGetsNoResultBackIsAnUncertainWrite` |
+| `tests/test_alias.py::Boundaries.test_every_alias_call_takes_the_concurrency_slot_of_the_configured_session` | not translated: it patches Python's `Core._acquire`; the Go `acquire` is unexported. Every process of every alias test is checked to run in the configured session (`newAliasRig` cleanup), and the slot itself is the one of the other write tools |
+
+### tests/test_alias_contacts.py
+
+| Python | Go |
+|---|---|
+| `tests/test_alias_contacts.py::ArgvShapes.test_the_three_shapes_are_accepted_by_the_check_the_builders_and_the_profile` | `TestTheThreeShapesAreAcceptedByTheCheckTheBuildersAndTheProfile` (`internal/backend/community`) |
+| `tests/test_alias_contacts.py::ArgvShapes.test_every_other_form_is_refused` | `TestEveryOtherFormOfTheContactsIsRefused` (the non-string argv case cannot be written in Go) |
+| `tests/test_alias_contacts.py::ArgvShapes.test_the_frames_update_of_a_login_is_still_the_only_other_update` | `TestTheFramesUpdateOfALoginIsStillTheOnlyOtherUpdate` |
+| `tests/test_alias_contacts.py::ArgvShapes.test_a_builder_refuses_what_the_check_refuses` | `TestABuilderRefusesWhatTheCheckRefusesForTheContacts` |
+| `tests/test_alias_contacts.py::Parsers.test_a_contact_listing_keeps_the_id_the_two_addresses_and_the_blocked_flag_only` | `TestAContactListingKeepsTheIdTheTwoAddressesAndTheBlockedFlagOnly` |
+| `tests/test_alias_contacts.py::Parsers.test_a_row_needs_only_its_three_fields_and_a_missing_blocked_state_is_none` | `TestARowNeedsOnlyItsThreeFieldsAndAMissingBlockedStateIsNone` |
+| `tests/test_alias_contacts.py::Parsers.test_a_partial_or_odd_listing_is_malformed` | `TestAPartialOrOddListingIsMalformed` |
+| `tests/test_alias_contacts.py::Parsers.test_a_create_result_gives_the_contact_id_only_when_it_is_the_producers_object_for_this_address` | `TestACreateResultGivesTheContactIdOnlyWhenItIsTheProducersObjectForThisAddress` |
+| `tests/test_alias_contacts.py::AdapterRoles.test_a_step_asked_for_by_another_operation_or_an_unbound_contract_never_starts_a_process` | `TestAContactStepAskedForByAnotherOperationOrAnUnboundContractNeverStartsAProcess` |
+| `tests/test_alias_contacts.py::AdapterRoles.test_a_step_of_its_own_operation_runs` | `TestAContactStepOfItsOwnOperationRuns` |
+| `tests/test_alias_contacts.py::Uncontained.test_all_three_tools_work_with_a_runner_that_reports_no_containment` | `internal/mcp` `TestAllThreeToolsWorkWithARunnerThatReportsNoContainment` (and `TestAllThreeContactToolsWorkWithARunnerThatReportsNoContainmentOverTheAdapter`) |
+| `tests/test_alias_contacts.py::CreateContact.test_a_contact_is_made_and_its_reverse_address_comes_from_the_listing_after_the_write` | `TestAContactIsMadeAndItsReverseAddressComesFromTheListingAfterTheWrite` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_the_reverse_address_is_taken_from_the_row_the_create_named_not_from_another_contact_of_the_same_alias` | `TestTheReverseAddressIsTakenFromTheRowTheCreateNamedNotFromAnotherContactOfTheSameAlias` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_something_that_is_not_an_active_alias_is_refused_before_the_write` | `TestSomethingThatIsNotAnActiveAliasIsRefusedBeforeTheWrite` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_a_listing_that_does_not_show_the_contact_leaves_the_write_unproved_and_nothing_is_written_again` | `TestAListingThatDoesNotShowTheContactLeavesTheWriteUnprovedAndNothingIsWrittenAgain` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_a_listing_that_shows_two_rows_for_the_contact_another_address_or_nothing_usable_is_not_a_match` | `TestAListingThatShowsTwoRowsForTheContactAnotherAddressOrNothingUsableIsNotAMatch` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_the_case_of_the_address_does_not_matter_to_the_match_and_the_receipt_has_the_backends_spelling` | `TestTheCaseOfTheAddressDoesNotMatterToTheMatchAndTheReceiptHasTheBackendsSpelling` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_a_create_result_that_does_not_fit_is_an_uncertain_write_and_the_listing_is_not_asked` | `TestACreateResultThatDoesNotFitIsAnUncertainWriteAndTheListingIsNotAsked` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_a_plan_without_contacts_is_an_uncertain_write_like_any_failed_write` | `TestAPlanWithoutContactsIsAnUncertainWriteLikeAnyFailedWrite` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_the_address_and_the_other_arguments_are_checked_before_the_backend_is_asked` | `TestTheAddressAndTheOtherArgumentsAreCheckedBeforeTheBackendIsAsked` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_the_shortest_address_with_an_at_inside_and_a_one_character_item_id_and_a_reason_are_fine` | `TestTheShortestAddressWithAnAtInsideAndAOneCharacterItemIDAndAReasonAreFine` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::CreateContact.test_a_configuration_that_loses_the_flag_between_the_read_and_the_write_stops_the_write` | `TestCreateContactAConfigurationThatLosesTheFlagBetweenTheReadAndTheWriteStopsTheWrite` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::ListContacts.test_each_contact_has_its_address_its_reverse_address_and_the_blocked_state_and_nothing_else` | `TestEachContactHasItsAddressItsReverseAddressAndTheBlockedStateAndNothingElse` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::ListContacts.test_a_row_that_does_not_say_blocked_has_no_blocked_key_and_an_alias_without_contacts_has_an_empty_list` | `TestARowThatDoesNotSayBlockedHasNoBlockedKeyAndAnAliasWithoutContactsHasAnEmptyList` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::ListContacts.test_something_that_is_not_an_active_alias_is_refused_before_the_listing` | `TestListContactsSomethingThatIsNotAnActiveAliasIsRefusedBeforeTheListing` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::ListContacts.test_a_listing_that_is_partial_or_odd_is_a_schema_mismatch_and_gives_no_contact` | `TestAListingThatIsPartialOrOddIsASchemaMismatchAndGivesNoContact` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::ListContacts.test_the_other_arguments_are_refused` | `TestListContactsTheOtherArgumentsAreRefused` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_the_alias_is_pointed_at_the_one_mailbox_and_the_result_is_read_back` | `TestTheAliasIsPointedAtTheOneMailboxAndTheResultIsReadBack` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_an_alias_that_forwards_to_two_mailboxes_ends_with_exactly_one` | `TestAnAliasThatForwardsToTwoMailboxesEndsWithExactlyOne` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_an_alias_that_already_forwards_to_exactly_that_mailbox_is_left_alone` | `TestAnAliasThatAlreadyForwardsToExactlyThatMailboxIsLeftAlone` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_a_mailbox_that_is_unknown_unverified_or_only_part_of_another_is_refused_before_the_write` | `TestAMailboxThatIsUnknownUnverifiedOrOnlyPartOfAnotherIsRefusedBeforeTheWrite` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_something_that_is_not_an_active_alias_is_refused_before_the_account_is_asked` | `TestSetMailboxSomethingThatIsNotAnActiveAliasIsRefusedBeforeTheAccountIsAsked` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_a_result_that_does_not_show_the_mailbox_is_an_uncertain_write_and_nothing_is_written_again` | `TestAResultThatDoesNotShowTheMailboxIsAnUncertainWriteAndNothingIsWrittenAgain` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_a_result_that_shows_another_or_two_mailboxes_is_not_the_one_asked_for` | `TestAResultThatShowsAnotherOrTwoMailboxesIsNotTheOneAskedFor` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_a_write_or_a_read_back_that_fails_is_an_uncertain_write` | `TestAWriteOrAReadBackThatFailsIsAnUncertainWrite` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::SetMailbox.test_the_arguments_are_checked_before_the_backend_is_asked` | `TestSetMailboxTheArgumentsAreCheckedBeforeTheBackendIsAsked` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::Permissions.test_each_flag_enables_its_own_tool_and_nothing_else` | `TestContactsEachFlagEnablesItsOwnToolAndNothingElse` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::Permissions.test_no_flag_or_another_vault_means_every_tool_is_refused_before_the_backend` | `TestNoFlagOrAnotherVaultMeansEveryToolIsRefusedBeforeTheBackend` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::Permissions.test_the_status_shows_each_new_operation_under_its_own_flag` | `TestTheStatusShowsEachNewOperationUnderItsOwnFlag` (`internal/mcp`) |
+| `tests/test_alias_contacts.py::TheAuditLog.test_the_audit_lines_name_the_tool_the_vault_and_the_item_and_no_address_or_title` | `TestTheAuditLinesNameTheToolTheVaultAndTheItemAndNoAddressOrTitle` (`internal/mcp`) |
