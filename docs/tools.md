@@ -128,7 +128,7 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
     tools off on the client side if that is not wanted.
   - **`create_alias`** takes the entry's `title` (the name of the entry, for example the website; with the community backend it is an argument of the backend
     process, as for `create_login`), an optional `mailbox` and an optional `prefix`. Without `prefix` the server makes up 10 characters of `a-z0-9` with the
-    `secrets` module; a `prefix` the model gives must be 1 to 40 characters of `[a-z0-9._-]` or the call is `invalid_request` and nothing is written. The domain
+    `crypto/rand` package; a `prefix` the model gives must be 1 to 40 characters of `[a-z0-9._-]` or the call is `invalid_request` and nothing is written. The domain
     is the one Proton offers first (there is no domain argument). The mailbox is chosen before anything is written: the server lists the account's mailboxes;
     a named `mailbox` must be, character for character and with the case, the address of a **verified** mailbox of that list; without one the mailbox marked
     default is used and must be verified (both else `invalid_request`, `change: none`). The backend would pick a mailbox whose address equals or *contains*
