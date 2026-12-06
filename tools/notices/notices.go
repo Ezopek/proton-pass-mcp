@@ -132,7 +132,7 @@ func licenseFiles(dir string) ([]licenseFile, error) {
 			if !strings.HasPrefix(upper, p) {
 				continue
 			}
-			b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			b, err := os.ReadFile(filepath.Join(dir, e.Name())) // #nosec G304 -- a file of a downloaded module directory
 			if err != nil {
 				return nil, err
 			}

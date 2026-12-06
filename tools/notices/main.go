@@ -57,7 +57,7 @@ func run(args []string, stdout io.Writer) error {
 		return fmt.Errorf(usage)
 	}
 
-	list, err := os.ReadFile(*server)
+	list, err := os.ReadFile(*server) // #nosec G703 -- a flag of the release tool, run by the release script
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func run(args []string, stdout io.Writer) error {
 	if *name == "" || *goos == "" || *downloads == "" || *goroot == "" || *out == "" {
 		return fmt.Errorf(usage)
 	}
-	f, err := os.Open(*downloads)
+	f, err := os.Open(*downloads) // #nosec G703 -- a flag of the release tool, run by the release script
 	if err != nil {
 		return err
 	}
@@ -102,7 +102,7 @@ func run(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	goLicense, err := os.ReadFile(filepath.Join(*goroot, "LICENSE"))
+	goLicense, err := os.ReadFile(filepath.Join(*goroot, "LICENSE")) // #nosec G703 -- a flag of the release tool, run by the release script
 	if err != nil {
 		return err
 	}
@@ -113,5 +113,5 @@ func run(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(*out, []byte(text), 0o644)
+	return os.WriteFile(*out, []byte(text), 0o644) // #nosec G703 G306 -- the notices file is published; the path is a flag of the release tool
 }
