@@ -20,7 +20,19 @@ func FoldTitle(text string) string {
 		}
 		return r
 	}, decomposed)
-	return norm.NFKC.String(cases.Fold().String(stripped))
+	return norm.NFKC.String(strings.Map(cherokee, cases.Fold().String(stripped)))
+}
+
+// cherokee gives Cherokee its Unicode full case folding, which maps to the capital letters (CaseFolding.txt, status C); the
+// folder of x/text maps them to the small ones, which would make a search for the same letters differ from the Python server's.
+func cherokee(r rune) rune {
+	switch {
+	case r >= 0xAB70 && r <= 0xABBF:
+		return r - 0x97D0 // U+13A0 .. U+13EF
+	case r >= 0x13F8 && r <= 0x13FD:
+		return r - 8 // U+13F0 .. U+13F5
+	}
+	return r
 }
 
 // pyFields splits like Python's str.split(): on every character str.isspace() accepts.
