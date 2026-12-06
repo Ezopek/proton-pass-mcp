@@ -1025,3 +1025,50 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
    **Pass:** the result lists the vault with the permissions of the file; the call is one `ok` line in the audit log, and
    `python3 -B -I acceptance scan` of the audit log and of the client's transcript finds no value. `status` reads the configuration only: it
    does not start or check the backend, so it does not show that the backend is usable (the hash of the backend is L1 step 4).
+
+## 10. Windows (stage G11)
+
+The full column of steps that run on Windows 1 (native Windows, without `run_with_secret`):
+
+| Steps | Windows 1 |
+|---|---|
+| T1 (offline suites) | CI, `windows-latest` (`go test ./...`) |
+| T2-T5, T7-T11 (`login`, prompts, origin) | yes |
+| T12, T13 (field shapes, pages without a form) | no: the same page script and logic passed on Linux |
+| T14 (own Chrome through its switch) | **yes**: the main route on Windows, without WSL |
+| T15 (`fill_www`) | yes |
+| A7 (two parallel sessions) | yes (the backend's session lock on Windows) |
+| A2, A4, R1 (search, another vault, the read prompt) | yes |
+| A3, A3-TOTP, A5, A6 (`run_with_secret`) | no: not available on Windows yet (W3 shows that) |
+| B1, B2 (management), C1, C2 (aliases) | yes |
+| C4, C5 | no: only the backend, no dependence on the system |
+
+The tooling of section 1 is Python; on Windows the operator runs it with a Python 3 on `PATH`, or the assistant runs it on the Linux host while
+the server under test runs on Windows.
+
+### W1 - install from the archive (operator)
+
+**Run:** unpack the release archive of the draft as `docs/windows.md` says, with the backend sign-in of its step 6 on the test account.
+**Look at:** the file hashes: `Get-FileHash` of `backend\proton.exe` equals the pin of the release (the lock's `binary_sha256` for
+`windows/amd64`); the real `%APPDATA%` has no `proton-cli` directory made by the sign-in.
+**Pass:** both hold; `proton-cli\sessions\<profile>.json` is in the session directory.
+
+### W2 - `status` and the refusals (operator)
+
+**Run:** (1) `status` with the server registered as in `docs/windows.md`; (2) `icacls <session directory> /grant *S-1-5-32-545:(OI)(CI)R`, then
+`status`; (3) remove that entry (`/remove *S-1-5-32-545`), then `status`.
+**Look at:** the `status` receipts.
+**Pass:** (1) and (3) report the backend usable; (2) reports the backend unavailable with a session-directory code and starts no backend
+process (the audit log and Task Manager show none).
+
+### W3 - `run_with_secret` is not available (operator)
+
+**Run:** ask the model to run a command with a secret.
+**Pass:** the receipt is `unavailable` / `capability_disabled`; no process was started (no new entry in Task Manager's details tab).
+
+### W4 - no backend process outlives a call (operator)
+
+**Run:** end the MCP client while a backend call runs (for example a `search` on a large vault).
+**Look at:** Task Manager, details tab, `proton.exe`, a few seconds later.
+**Pass:** no `proton.exe` of the call remains.
+

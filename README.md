@@ -26,6 +26,13 @@ This repository is being ported from Python to Go, with native Windows support. 
   stage 4: the email alias tools), which is run by hand against a
   dedicated test account (`examples/config.acceptance.example.json` is its configuration). The offline suites test the tooling only.
 
+## Windows
+
+The Go port runs natively on Windows (`windows/amd64`) as well as on Linux (`linux/amd64`); `docs/windows.md` is the install guide. Windows
+has one limit for now: `run_with_secret` is not available on Windows yet (it answers `unavailable` and starts nothing). The Python server
+runs only on Linux. Windows access control (the session directory, the backend file and their parent directories) is checked by the code,
+see `docs/windows.md`.
+
 ## Server
 
 `server.py` is the stdio MCP server (JSON-RPC 2.0, one message per line, standard library only: no SDK, nothing to install from a
@@ -216,9 +223,10 @@ lookup at another user-data directory (Edge, Brave, Chrome Beta or Canary, Chrom
 2026-12-04 with Windows Chrome 144+ and the server in WSL: Chrome asks "Allow" on every connection, the switch stays on after a Chrome restart,
 and `login` attaches to the tab Claude in Chrome drives. Native Linux Chrome is still unchecked.
 
-*Server in WSL, Chrome on Windows.* The server runs only on Linux, so a Windows user runs it in WSL. The default lookup does not find Windows
-Chrome, and in switch mode Chrome's port on `127.0.0.1:9222` does not answer the fallback. Pass the Windows Chrome user-data directory as WSL
-sees it:
+*Windows.* The Go server runs natively on Windows (`windows/amd64`; see `docs/windows.md`), where the default lookup reads
+`%LOCALAPPDATA%\Google\Chrome\User Data`. The Python server runs only on Linux, so with it a Windows user runs it in WSL; the default lookup
+does not find Windows Chrome there, and in switch mode Chrome's port on `127.0.0.1:9222` does not answer the fallback. Pass the Windows Chrome
+user-data directory as WSL sees it:
 
 ```sh
 --browser-user-data-dir "/mnt/c/Users/<Windows user>/AppData/Local/Google/Chrome/User Data"
