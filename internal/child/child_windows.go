@@ -97,7 +97,7 @@ func lookPath(name, dir string) (string, bool) {
 		if info, err := os.Stat(p); err != nil || info.IsDir() {
 			return "", false
 		}
-		return p, true
+		return name, true // StartProcess joins a relative name with the directory itself
 	}
 	p, err := exec.LookPath(name)
 	if err != nil && !errors.Is(err, exec.ErrDot) {
