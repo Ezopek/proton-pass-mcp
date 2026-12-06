@@ -1,0 +1,1306 @@
+[
+ {
+  "name": "initialize 2025-06-18",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "initialize 2025-03-26",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-03-26",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "initialize 2024-11-05",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2024-11-05",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "initialize 1999-01-01",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "1999-01-01",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "initialize then tools/list",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/list"
+   }
+  ]
+ },
+ {
+  "name": "initialize, ping, string id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": "x3",
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "tools/list repeated",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/list"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/list"
+   }
+  ]
+ },
+ {
+  "name": "tools/call status without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": {}
+    }
+   }
+  ]
+ },
+ {
+  "name": "tools/call status without arguments",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ]
+ },
+ {
+  "name": "tools/call status null arguments",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": null
+    }
+   }
+  ]
+ },
+ {
+  "name": "tools/call unknown tool",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+     "name": "secret-tool-name"
+    }
+   }
+  ]
+ },
+ {
+  "name": "tools/call arguments not an object",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": "x"
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": []
+    }
+   }
+  ]
+ },
+ {
+  "name": "tools/call as a notification is never executed",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ]
+ },
+ {
+  "name": "unknown method",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "no/such"
+   }
+  ]
+ },
+ {
+  "name": "a notification of any kind gets no reply",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/unknown"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: not json",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{not json"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: invalid utf-8",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw_hex": "ff fe"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: array (a batch)",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "[1, 2]"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: batch of requests",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "[{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"ping\"}]"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: wrong version tag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "1.0",
+    "id": 1,
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: missing version tag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "id": 1,
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: null id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": null,
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: float id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1.5,\"method\":\"ping\"}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: float id 1.0",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1.0,\"method\":\"ping\"}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: bool id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": true,
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: object id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": {},
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: array id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": [],
+    "method": "ping"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: method not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": 5
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: no method with an id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 1
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: blank lines are skipped",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": ""
+   },
+   {
+    "raw": "   "
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: NaN constant",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"x\":NaN}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: Infinity constant",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"x\":Infinity}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: negative Infinity constant",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"x\":-Infinity}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: NaN in a tool argument",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"status\",\"arguments\":{\"x\":NaN}}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: duplicate key at the top",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"method\":\"tools/list\"}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ],
+  "known_difference": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call."
+ },
+ {
+  "name": "malformed: duplicate key in params",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"status\",\"name\":\"login\"}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ],
+  "known_difference": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call."
+ },
+ {
+  "name": "malformed: duplicate key in tool arguments",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"status\",\"arguments\":{\"a\":1,\"a\":2}}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ],
+  "known_difference": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call."
+ },
+ {
+  "name": "malformed: trailing data after the message",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"} {}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: lone surrogate escape",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"x\":\"\\ud800\"}}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ],
+  "known_difference": "Python accepts the escape (it yields a string that cannot be encoded); Go rejects the message with a parse error and a null id. Stricter; no value is read or written either way."
+ },
+ {
+  "name": "malformed: non-ASCII string id is answered in ASCII",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "raw": "{\"jsonrpc\":\"2.0\",\"id\":\"z\u00f3\u0142w\",\"method\":\"ping\"}"
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: oversized message",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "repeat": "x",
+    "count": 1048577
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "malformed: a message of exactly the limit is a parse error, not a size error",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "method": "notifications/initialized"
+   },
+   {
+    "repeat": "x",
+    "count": 1048576
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "tools/list before initialize",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list"
+   }
+  ],
+  "known_difference": "The SDK enforces the MCP lifecycle: a request before initialize is an error (code 0). Python answers any request in any order. A client that skips initialize gets an error; nothing about a vault differs."
+ },
+ {
+  "name": "ping before initialize",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "ping"
+   }
+  ]
+ },
+ {
+  "name": "initialize without params",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize"
+   }
+  ],
+  "known_difference": "The SDK requires params on initialize (error -32600). Python treats missing params as an empty object and answers. A client that sends no params is malformed."
+ },
+ {
+  "name": "initialize twice",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   }
+  ],
+  "known_difference": "The SDK refuses a second initialize (error, code 0); Python answers it again. Malformed lifecycle; nothing about a vault differs."
+ }
+]
