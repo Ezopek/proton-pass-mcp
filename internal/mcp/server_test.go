@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"github.com/Ezopek/proton-pass-mcp/internal/child"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
+	"github.com/Ezopek/proton-pass-mcp/internal/fill"
 	"github.com/Ezopek/proton-pass-mcp/internal/secretrun"
 	"os"
 	"path/filepath"
@@ -23,6 +24,7 @@ type harness struct {
 	core      *core.Core
 	reader    secretrun.Reader // the selected read of run_with_secret; the core's own when nil
 	spawn     child.Func       // its process boundary; the real one when nil
+	open      fill.OpenPage    // the browser of the login tool; none when nil
 }
 
 func newHarness(t *testing.T) *harness {
@@ -49,7 +51,7 @@ func (h *harness) exchange(messages ...any) []map[string]any {
 		in.WriteByte('\n')
 	}
 	var out bytes.Buffer
-	srv, err := New(Options{Version: "test", AuditPath: h.auditPath, Core: h.core, Reader: h.reader, Spawn: h.spawn})
+	srv, err := New(Options{Version: "test", AuditPath: h.auditPath, Core: h.core, Reader: h.reader, Spawn: h.spawn, OpenPage: h.open})
 	if err != nil {
 		h.t.Fatal(err)
 	}
