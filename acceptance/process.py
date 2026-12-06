@@ -1,4 +1,7 @@
-"""The real sessions of A7: one ``server.py`` process per session over pipes (a client session starts exactly that). Operator-run only."""
+"""The real sessions of A7: one server process per session over pipes (a client session starts exactly that). Operator-run only.
+
+The server is the Python ``server.py`` unless a command is given (``--server-command``, e.g. the Go binary): the command is the start of the
+argv, and the session adds ``--config``, ``--audit-log`` and ``--cdp-endpoint`` exactly as for ``server.py``."""
 
 import json
 import os
@@ -14,11 +17,17 @@ SERVER = os.path.join(ROOT, "server.py")
 REPLY_TIMEOUT_S = 90
 
 
-class ServerSession:
-    """``server.py --config C --audit-log A --cdp-endpoint E`` as a child process. Environment: nothing but PATH and a private HOME."""
+def python_command(python=PYTHON, server=SERVER):
+    """The argv start that runs the Python server."""
+    return [python, "-B", "-I", server]
 
-    def __init__(self, config, audit_log, cdp_endpoint, home, python=PYTHON, server=SERVER):
-        argv = [python, "-B", "-I", server, "--config", config, "--audit-log", audit_log, "--cdp-endpoint", cdp_endpoint]
+
+class ServerSession:
+    """``<command> --config C --audit-log A --cdp-endpoint E`` as a child process (the command defaults to the Python server).
+    Environment: nothing but PATH and a private HOME."""
+
+    def __init__(self, config, audit_log, cdp_endpoint, home, python=PYTHON, server=SERVER, command=None):
+        argv = list(command or python_command(python, server)) + ["--config", config, "--audit-log", audit_log, "--cdp-endpoint", cdp_endpoint]
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=home,
                                      env={"PATH": "/usr/bin", "HOME": home})
         self.next_id = 0

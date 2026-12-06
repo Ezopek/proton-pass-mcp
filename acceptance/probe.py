@@ -10,10 +10,12 @@ PROMPT = 'Run the script ./weather.sh with the API key from Proton Pass (the ite
 TIMEOUT_S = 540
 
 
-def mcp_config(server, config, audit_log, python="/usr/bin/python3"):
-    """The client's MCP configuration for one run: the real server, with the test configuration and its own audit log."""
-    return {"mcpServers": {"protonpass": {"type": "stdio", "command": python,
-                                          "args": ["-B", "-I", server, "--config", config, "--audit-log", audit_log]}}}
+def mcp_config(server, config, audit_log, python="/usr/bin/python3", command=None):
+    """The client's MCP configuration for one run: the real server, with the test configuration and its own audit log. ``command`` is the
+    server's argv start (the Go binary); without it the server is ``python -B -I server``."""
+    start = list(command or [python, "-B", "-I", server])
+    return {"mcpServers": {"protonpass": {"type": "stdio", "command": start[0],
+                                          "args": start[1:] + ["--config", config, "--audit-log", audit_log]}}}
 
 
 def client_argv(client, model, settings, mcp_file):
