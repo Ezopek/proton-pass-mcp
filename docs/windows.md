@@ -35,6 +35,8 @@ The server refuses to start the backend, with a fixed code and no path, when any
 - **Session directory:** its owner is you, `SYSTEM` or `Administrators`; it has a DACL; no principal other than you, `SYSTEM`,
   `Administrators` and `TrustedInstaller` is allowed to read or write its data, or to change its DACL or owner (inherited entries count, and so do entries that only children inherit).
   Fix a refusal with `icacls <dir> /inheritance:r /grant:r "<you>:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"`.
+  That does not remove an explicit entry of another principal: remove it too, with `icacls <dir> /remove <principal>`, and look at the result
+  with `icacls <dir>`.
 - **Backend file:** no other principal may write it, delete it, or change its DACL or owner.
 - **Every parent directory up to the drive root:** no other principal may delete a child, delete the directory, write or take over its DACL, or
   hold generic write; creating new entries is allowed (so `C:\` passes). A directory such as `C:\tools` made by an administrator typically
