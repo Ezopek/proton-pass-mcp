@@ -946,24 +946,23 @@ env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-ses
 
 ### C4 - mail through the alias (the operator's steps)
 
-Mail between two dedicated accounts in the Proton Mail web app: the test account (its mailbox is where the alias forwards) and the development account (the
-sender). The assistant does not read or write either mailbox. It gives the operator the alias's address (the `address` of `c1.json`) and, for (c), runs the
+Mail between two dedicated accounts in the Proton Mail web app: the **owner account** (the test account of 2.1: it owns the test vaults and the alias, and its mailbox is where the alias forwards) and a second, separate **sender account** (it sends the mails and receives the reply; it must not be the owner account, because Proton refuses a mail from the owner of an alias to that alias as "sending to yourself"). The assistant does not read or write either mailbox. It gives the operator the alias's address (the `address` of `c1.json`) and, for (c), runs the
 disable. The case this step shows is a mailbox at Proton; a mailbox at another provider, and a new mail to someone who never wrote (the reverse address of a
 contact, C5), are not shown here. Do C4 after C1 and while the alias is enabled, and do (a), (b) and (c) in this order.
 
-**Run, part 1 (a):** **Operator:** from the development account write a new mail to the alias's address, with a subject only the test run knows (for example the
-`TAG`). Look in the test account's inbox, and in its spam folder when nothing arrives. Note how many minutes it took.
-**Look at, part 1:** the test account's mailbox; the arrival time.
-**Pass, part 1:** the mail arrives in the test account's mailbox (inbox).
+**Run, part 1 (a):** **Operator:** from the sender account write a new mail to the alias's address, with a subject only the test run knows (for example the
+`TAG`). Look in the owner account's inbox, and in its spam folder when nothing arrives. Note how many minutes it took.
+**Look at, part 1:** the owner account's mailbox; the arrival time.
+**Pass, part 1:** the mail arrives in the owner account's mailbox (inbox).
 
-**Run, part 2 (b):** **Operator:** in the test account reply to that mail with the web app's Reply (the From field shows the real address and Proton replaces it
-before sending). In the development account open the reply and look at its full headers ("View headers" in the message's menu).
-**Look at, part 2:** the From, Reply-To and Sender headers of the reply, and the whole header block for the test account's own address.
-**Pass, part 2:** From is the alias's address; Reply-To and Sender are absent or are the alias's address; the test account's own address is in none of the three.
-Say what the headers hold apart from them; do not copy the test account's address into any file.
+**Run, part 2 (b):** **Operator:** in the owner account reply to that mail with the web app's Reply (the From field shows the real address and Proton replaces it
+before sending). In the sender account open the reply and look at its full headers ("View headers" in the message's menu).
+**Look at, part 2:** the From, Reply-To and Sender headers of the reply, and the whole header block for the owner account's own address.
+**Pass, part 2:** From is the alias's address; Reply-To and Sender are absent or are the alias's address; the owner account's own address is in none of the three.
+Say what the headers hold apart from them; do not copy the owner account's address into any file.
 
 **Run, part 3 (c):** **Operator:** none for the call; the assistant disables the alias with `$CALL` (`ALIAS_ITEM_ID` is the `alias_id` of `c1.json`), and
-then **Operator:** from the development account write a second new mail to the same address, with another subject, and watch the test account's inbox and spam
+then **Operator:** from the sender account write a second new mail to the same address, with another subject, and watch the owner account's inbox and spam
 for at least 10 minutes and at least three times as long as (a) took (note both times).
 
 ```sh
@@ -971,7 +970,7 @@ $CALL disable_alias '{"vault":"acceptance-vault","item_id":"ALIAS_ITEM_ID"}' > /
 $CALL list_aliases '{"vault":"acceptance-vault"}' > /path/to/test-state/c4-aliases.json
 ```
 
-**Look at, part 3:** `c4-disable.json` (`outcome`, `code`, `change`, `enabled`), the row of the alias in `c4-aliases.json` (`enabled`), the test account's mailbox, the audit
+**Look at, part 3:** `c4-disable.json` (`outcome`, `code`, `change`, `enabled`), the row of the alias in `c4-aliases.json` (`enabled`), the owner account's mailbox, the audit
 lines of the range.
 **Pass, part 3:** `c4-disable.json` is `ok` / `none` with `change` `made` and `enabled` false (or `change` `none` when the alias was already disabled), the alias's row in
 `c4-aliases.json` has `enabled` false, and the second mail does not arrive in the inbox or in spam within the time given. A mail that has not arrived proves
