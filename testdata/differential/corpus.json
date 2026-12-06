@@ -14042,5 +14042,8378 @@
     }
    }
   }
+ },
+ {
+  "name": "create_alias: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "create_alias: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "nope",
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "v",
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "create": true
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "v",
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": 1,
+      "title": "Shop"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "list_aliases: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "nope"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {}
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "v"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "v"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "create": true,
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "list_aliases: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": 1
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "list_mailboxes: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "nope"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {}
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "v"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "v"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "create": true,
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "list_mailboxes: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": 1
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "disable_alias: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "nope",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": [],
+     "create": true
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": 1,
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: no item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: empty item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: item_id with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A\n1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: item_id too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "disable_alias: item_id not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "disable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": 7
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "enable_alias: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "nope",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": [],
+     "create": true
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": 1,
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: no item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: empty item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: item_id with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A\n1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: item_id too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "enable_alias: item_id not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "enable_alias",
+     "arguments": {
+      "vault": "main",
+      "item_id": 7
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "create_alias_contact: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "nope",
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "create": true
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": 1,
+      "item_id": "A-1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: no item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: empty item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: item_id with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A\n1",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: item_id too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: item_id not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": 7,
+      "email": "friend@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "list_alias_contacts: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "nope",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "create": true,
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": 1,
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: no item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: empty item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: item_id with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A\n1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: item_id too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "list_alias_contacts: item_id not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_alias_contacts",
+     "arguments": {
+      "vault": "main",
+      "item_id": 7
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: call",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "set_alias_mailbox: unknown vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "nope",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: no vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: extra key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid",
+      "extra": "x"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: reason",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid",
+      "reason": "why"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: reason too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid",
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: reason not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid",
+      "reason": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: vault without the flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: only its own flag",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": false,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: only the other flags",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "v",
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-9",
+     "share_id": "S-9",
+     "search": true,
+     "titles": true,
+     "read": [],
+     "create": true
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: vault not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": 1,
+      "item_id": "A-1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: no item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: empty item_id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: item_id with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A\n1",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: item_id too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: item_id not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": 7,
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "a"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix 40",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix with dot dash underscore",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "a.b_c-d"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix 41",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix empty",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix upper case",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "Abc"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix with a space",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "a b"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix with at",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "a@b"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix with newline",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": "a\n"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: prefix not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "prefix": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: mailbox",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "mailbox": "me@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: mailbox empty",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "mailbox": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: mailbox with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "mailbox": "me@example.invalid\n"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: mailbox too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "mailbox": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: mailbox not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "Shop",
+      "mailbox": 3
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: title with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "a\tb"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: title empty",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: title not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": 1
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: title with a format character",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "a\u200bb"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: title long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main",
+      "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias: no title",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email ok",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "a@b"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email shortest",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "a@b"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email without at",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email at first",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email at last",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "friend@"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email with space",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "a b@example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email starting with dash",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "-a@b"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email with newline",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "a@b\n"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email empty",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": 4
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email only at",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "@"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: email two chars at",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "email": "a@"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "create_alias_contact: no email",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "create_alias_contact",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: mailbox empty",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": ""
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: mailbox with control",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "m@x\n"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: mailbox too long",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: mailbox not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": 3
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: mailbox one char",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1",
+      "mailbox": "m"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_alias_mailbox: no mailbox",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "set_alias_mailbox",
+     "arguments": {
+      "vault": "main",
+      "item_id": "A-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "alias tools: two calls in one session",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "list_aliases",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+     "name": "list_mailboxes",
+     "arguments": {
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
  }
 ]
