@@ -127,7 +127,9 @@ type scriptedPort struct {
 	OnCall   func(index int, req contract.PortRequest) // before the answer
 }
 
-func newScripted(results ...contract.PortResult) *scriptedPort { return &scriptedPort{results: results} }
+func newScripted(results ...contract.PortResult) *scriptedPort {
+	return &scriptedPort{results: results}
+}
 
 func (p *scriptedPort) Execute(req contract.PortRequest) contract.PortResult {
 	p.mu.Lock()
