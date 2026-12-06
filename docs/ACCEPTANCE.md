@@ -1028,7 +1028,7 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
 
 ## 10. Windows (stage G11)
 
-The full column of steps that run on Windows 1 (native Windows, without `run_with_secret`):
+The full column of steps that run on Windows 1 (native Windows):
 
 | Steps | Windows 1 |
 |---|---|
@@ -1039,7 +1039,7 @@ The full column of steps that run on Windows 1 (native Windows, without `run_wit
 | T15 (`fill_www`) | yes |
 | A7 (two parallel sessions) | yes (the backend's session lock on Windows) |
 | A2, A4, R1 (search, another vault, the read prompt) | yes |
-| A3, A3-TOTP, A5, A6 (`run_with_secret`) | no: not available on Windows yet (W3 shows that) |
+| A3, A3-TOTP, A5, A6 (`run_with_secret`) | yes (W3 adds the check that no command outlives a call) |
 | B1, B2 (management), C1, C2 (aliases) | yes |
 | C4, C5 | no: only the backend, no dependence on the system |
 
@@ -1060,10 +1060,11 @@ the server under test runs on Windows.
 **Pass:** it reports the backend usable. The refusal of a loose session ACL, a loose backend file and a link is not a live step: `status`
 does not show it, and the tests of `internal/runner` on `windows-latest` (`TestASessionDirectoryWithALooseACLIsRefused` and its neighbours) are its evidence.
 
-### W3 - `run_with_secret` is not available (operator)
+### W3 - no command of `run_with_secret` outlives a call (operator)
 
-**Run:** ask the model to run a command with a secret.
-**Pass:** the receipt is `unavailable` / `capability_disabled`; no process was started (no new entry in Task Manager's details tab).
+**Run:** ask the model to run a command that starts a background process and exits (for example `cmd /c start /b ping -n 600 127.0.0.1`).
+**Look at:** Task Manager, details tab, `PING.EXE`, a few seconds after the receipt.
+**Pass:** the receipt is `exited` and no `PING.EXE` of the call remains.
 
 ### W4 - no backend process outlives a call (operator)
 

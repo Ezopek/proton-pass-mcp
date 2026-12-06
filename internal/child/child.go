@@ -8,7 +8,9 @@
 // caller names; the rest of the environment is inherited. The command is started at most once and
 // never retried. There is no temporary file, no allowlist and no shell.
 //
-// The whole group is killed with SIGKILL, before the leader is reaped (so the group id cannot have
+// On Windows the command is created suspended, put into a Job Object and then resumed, and the whole job is terminated on every way out.
+//
+// On Linux the whole group is killed with SIGKILL, before the leader is reaped (so the group id cannot have
 // been reused), on every way out: on timeout, and also when the command has exited (a leftover
 // background process would keep the value). Output is read to the end whatever the limits of the
 // sinks are (a child that is not drained would block and end as a false timeout). After the leader
