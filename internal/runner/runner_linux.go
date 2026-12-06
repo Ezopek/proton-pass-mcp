@@ -68,7 +68,7 @@ type digestEntry struct {
 }
 
 func statKey(st *syscall.Stat_t) [5]int64 {
-	return [5]int64{int64(st.Dev), int64(st.Ino), st.Size, st.Mtim.Nano(), st.Ctim.Nano()}
+	return [5]int64{int64(st.Dev), int64(st.Ino), st.Size, st.Mtim.Nano(), st.Ctim.Nano()} // #nosec G115 -- a change key: a wrapped value only makes two different files look alike when every other field also matches
 }
 
 // New checks everything it can before any spawn and returns a runner for one executable and one session directory.
@@ -280,7 +280,7 @@ func (r *Runner) supervise(c *call, argv []string, outLimit, errLimit int, deadl
 	var closers []*os.File
 	closeAll := func() {
 		for _, f := range closers {
-			f.Close()
+			_ = f.Close()
 		}
 	}
 	pipe := func() (*os.File, *os.File, bool) {
@@ -318,9 +318,9 @@ func (r *Runner) supervise(c *call, argv []string, outLimit, errLimit int, deadl
 		Sys: &syscall.SysProcAttr{Setsid: true},
 	})
 	// The child's ends are closed in the parent whatever happened.
-	stdinR.Close()
-	outW.Close()
-	errW.Close()
+	_ = stdinR.Close()
+	_ = outW.Close()
+	_ = errW.Close()
 	if err != nil { // the start itself failed: nothing was started
 		closeAll()
 		return refused()
@@ -392,12 +392,12 @@ func (r *Runner) supervise(c *call, argv []string, outLimit, errLimit int, deadl
 					w, err := stdinW.Write(data[:n])
 					data = data[w:]
 					if err != nil { // the child closed its end, possibly after a partial write
-						stdinW.Close()
+						_ = stdinW.Close()
 						return
 					}
 				}
 				feedDone.Store(true) // the pipe accepted every byte, not that the child consumed them
-				stdinW.Close()
+				_ = stdinW.Close()
 			}()
 		}
 		openPipes := 2

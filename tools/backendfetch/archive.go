@@ -216,7 +216,7 @@ func extractZip(data []byte, member string, lim Limits) ([]byte, error) {
 	}
 	var content []byte
 	if target != nil && !nonRegular {
-		if target.UncompressedSize64 > uint64(lim.Member) {
+		if target.UncompressedSize64 > uint64(lim.Member) { // #nosec G115 -- lim.Member is a positive limit
 			return nil, checkErr(CheckMember, "%q is larger than %d bytes", member, lim.Member)
 		}
 		rc, err := target.Open()
