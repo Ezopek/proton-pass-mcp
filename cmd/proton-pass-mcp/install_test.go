@@ -49,6 +49,9 @@ func statusReceipt(t *testing.T, reply map[string]any) map[string]any {
 }
 
 func TestTheInstallCommandServesTheSessionFromAnotherDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the configuration of this test names POSIX paths; Windows support is stage G11")
+	}
 	example, err := filepath.Abs(filepath.Join("..", "..", "examples", "config.example.json"))
 	if err != nil {
 		t.Fatal(err)
