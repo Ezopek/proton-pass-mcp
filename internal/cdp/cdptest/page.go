@@ -101,6 +101,11 @@ type Capture struct {
 	Before   func(method, kind string)
 	Errors   map[string]error // kind or method -> error returned instead of answering
 	Timeouts []Timeout
+	// Around, when set, wraps the answer of every call after it was recorded: proceed gives the usual answer.
+	Around func(method, kind string, params map[string]any, proceed func() (map[string]any, error)) (map[string]any, error)
+	// InspectReply and WriteReply replace the reply of the script (the page model is not touched by it).
+	InspectReply func(p *Page, nonce string) map[string]any
+	WriteReply   func(p *Page, plan map[string]any) map[string]any
 }
 
 // NewCapture is a capture of a page (a default one when nil).
@@ -161,6 +166,13 @@ func (c *Capture) Call(method string, params map[string]any, sessionID string, t
 		kind = kindOf(params)
 	}
 	c.Timeouts = append(c.Timeouts, Timeout{kind, timeout})
+	if c.Around != nil {
+		return c.Around(method, kind, params, func() (map[string]any, error) { return c.answer(method, kind, params, sessionID) })
+	}
+	return c.answer(method, kind, params, sessionID)
+}
+
+func (c *Capture) answer(method, kind string, params map[string]any, sessionID string) (map[string]any, error) {
 	if c.Before != nil {
 		c.Before(method, kind)
 	}
@@ -196,9 +208,17 @@ func (c *Capture) Call(method string, params map[string]any, sessionID string, t
 	var value map[string]any
 	switch kind {
 	case "inspect":
-		value = c.inspect(arg.(string))
+		if c.InspectReply != nil {
+			value = c.InspectReply(page, arg.(string))
+		} else {
+			value = c.inspect(arg.(string))
+		}
 	case "write":
-		value = c.write(arg.(map[string]any))
+		if c.WriteReply != nil {
+			value = c.WriteReply(page, arg.(map[string]any))
+		} else {
+			value = c.write(arg.(map[string]any))
+		}
 	case "clear":
 		value = c.clear()
 	default:

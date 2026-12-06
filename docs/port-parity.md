@@ -1205,3 +1205,30 @@ The masking and capture tests of G5 (`internal/secretrun`, the vectors) use fake
 | A child cannot break away from the job | `TestAChildCannotBreakAwayFromTheJob` (Windows) |
 | Stdin, the one environment variable and the output reach the command | `TestStdinEnvironmentAndOutputReachTheCommand` (Windows) |
 | The exit code; a program that does not exist is not started | `TestTheExitCodeIsReportedAsItIs`, `TestAProgramThatDoesNotExistIsNotStarted` (Windows) |
+
+## Stage G6: login, the part that needs no core (`internal/cdp`, `internal/fill`, `internal/core/origin.go`)
+
+`cdp.py` is `internal/cdp`; `browser_fill.py` is `internal/fill`, with the page scripts copied unchanged into `internal/fill/js` and
+embedded (a test compares them with the Python server's while it exists). `core.url_origin` and `core.www_twin` are
+`core.URLOrigin` and `core.WWWTwin`. The fakes of `tests/support/fake_cdp.py` are `internal/cdp/cdptest`. The `fill` operation of the core
+and everything that runs through it come with the core (G3) and are listed under "Left for the core" below.
+
+### Translated in this part
+
+| Python | Go |
+|---|---|
+| `tests/test_fill.py::UrlOrigin.*` | `internal/core` `TestURLOrigin`, `TestURLOriginLimitsAreInclusiveAndALaterSchemeMarkerIsData`, `TestNoSubdomainAndNoWWWGuessing` |
+| `tests/test_fill_www.py::Twin.*` | `TestWWWTwinSwapsOneLabelAndKeepsSchemeAndPort`, `TestAnIPHostHasNoTwinNorOneThatBecomesAnIP` |
+| `tests/test_cdp.py::Endpoint`, `Connection`, `Tabs`, `Framing` | `internal/cdp` `TestHostAndPort` and the tests of the same names (`TestTheHandleIsThePageSession...`, `TestTwoTabsWith...`, `TestProtocolViolationsAreErrors`, ...) |
+| `tests/test_cdp_active_port.py::ActivePort` | `TestAValidFileConnectsStraight...`, `TestAWrongPortOrPathFailsAndNeverFallsBack`, `TestNoClickTimesOut`, `TestDefaultDirectories`, ... |
+| `tests/test_cdp_active_port.py::Options`, `MinOtpValidityOption` | `cmd/proton-pass-mcp` option tests (G1: `TestMinOTPValidity`, the two options exclude each other) |
+| `process_tests/test_cdp_loopback.py::Loopback.*` | `internal/cdp` `TestLoopback...` (real loopback sockets; plain `go test`, the `bwrap` launcher for Go tests comes with G7) |
+| `tests/test_browser_fill.py::Login`, `FinalCheck`, `BetweenInspectionAndWrite`, `WriteFailures`, `WriteReplies`, `Inspection`, `Handler`, the page-facing part of `Refusals` | `internal/fill` tests of the same names, over a scripted core (`scriptedCore`) instead of the real one |
+| `tests/test_browser_fill.py::ComposedEvents`, `CodeFieldRules`; `tests/test_formless.py::PageScripts` | the script-text tests of `internal/fill`; `TestThePageScriptsAreThePythonServersScripts` is new (byte equality with Python) |
+| `tests/test_formless.py::Formless` (the page-facing tests) | `internal/fill` `TestTheOneButtonIsClicked...`, `TestWithoutOneButtonATrustedEnter...`, `TestALostEnter...`, ... |
+
+### Left for the core (G3), in the same pull request
+
+`tests/test_fill.py` (all but `UrlOrigin`), `tests/test_fill_www.py::TwinTier` and the rest, `tests/test_formless.py::CoreFlag`,
+`tests/test_login.py`, `tests/test_login_totp.py`, the core-facing tests of `tests/test_browser_fill.py` (`Totp`, the configuration
+and snapshot cases of `Refusals` and `BetweenInspectionAndWrite`) and `tests/test_cdp_active_port.py`'s server-level tests of `login`.

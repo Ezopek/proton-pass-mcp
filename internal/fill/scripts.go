@@ -31,3 +31,6 @@ var (
 	// ClearJS is the final check: it clears every password and code field and reads them back.
 	ClearJS = strings.NewReplacer("/*CODE_RULES*/", codeRulesJS).Replace(script("clear"))
 )
+
+// CodeRulesJS is the code-field rules text that the inspection and the final check share.
+func CodeRulesJS() string { return codeRulesJS }
