@@ -224,6 +224,9 @@ var servedTools = map[string]string{
 	"status": "status", "search": "discover", "read_login": "read.login", "read_note": "read.note",
 	"create_login": "create.login", "create_note": "create.note", "update_login": "update.login", "update_note": "update.note",
 	"trash_item": "trash.item", "trash_list": "trash.list", "trash_restore": "trash.restore",
+	"create_alias": "alias.create", "list_aliases": "alias.list", "list_mailboxes": "alias.mailboxes", "disable_alias": "alias.disable",
+	"enable_alias": "alias.enable", "create_alias_contact": "alias.contact_create", "list_alias_contacts": "alias.contact_list",
+	"set_alias_mailbox": "alias.set_mailbox",
 }
 
 // answers are the outcomes of a tool that are no error (default: ok only).
@@ -298,7 +301,7 @@ func (s *server) core(name, operation string, args map[string]any) (rcpt map[str
 	}
 	more = audit.Record{"item_id": audit.ItemID(args["item_id"])}
 	switch name {
-	case "create_login", "create_note":
+	case "create_login", "create_note", "create_alias":
 		more["item_id"] = audit.ItemID(rcpt["item_id"])
 	case "read_login":
 		more["field"] = loggedField(args["field"])

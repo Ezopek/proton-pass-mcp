@@ -170,3 +170,36 @@ type ProcessOutcome struct {
 type ProcessRunner interface {
 	Run(spec ProcessSpec) ProcessOutcome
 }
+
+// The values of the alias roles of a PortResult (see the adapter's list of roles).
+
+// Mailbox is one mailbox of the account, in the CLI's order.
+type Mailbox struct {
+	Email    string
+	Default  bool
+	Verified bool
+}
+
+// Contact is one contact of an alias.
+type Contact struct {
+	ID           string
+	Email        string
+	ReverseAlias string
+	Blocked      *bool // nil: the row does not say
+}
+
+// AliasItem is what a decision about an alias needs from its one `items get`.
+type AliasItem struct {
+	Type           string
+	State          string
+	Alias          *string
+	AliasStatus    *string
+	AliasMailboxes []string
+	HasMailboxes   bool // false: the item printed no mailbox list
+}
+
+// ContactCreated is the value of a proved `aliases contacts create`.
+type ContactCreated struct{ ContactID string }
+
+// AliasCreated is the value of a proved `aliases create`.
+type AliasCreated struct{ Address string }

@@ -374,14 +374,7 @@ func ParseItem(stdout []byte, req *contract.PortRequest) (itemType string, state
 }
 
 // AliasItem is what a decision about an alias needs from its one `items get`.
-type AliasItem struct {
-	Type           string
-	State          string
-	Alias          *string
-	AliasStatus    *string
-	AliasMailboxes []string
-	HasMailboxes   bool // false: the item printed no mailbox list
-}
+type AliasItem = contract.AliasItem
 
 func optText(v any) *string {
 	if v == nil {
@@ -467,11 +460,7 @@ func ParseItemValue(stdout []byte, req *contract.PortRequest, kind, key string) 
 // --- mailboxes, contacts ----------------------------------------------------------------------------
 
 // Mailbox is one mailbox of the account, in the CLI's order.
-type Mailbox struct {
-	Email    string
-	Default  bool
-	Verified bool
-}
+type Mailbox = contract.Mailbox
 
 func complete(doc obj, n int) bool {
 	return !truthy(doc, "has_more") && !truthy(doc, "limited") && !truthy(doc, "skipped") && totalIs(doc, n)
@@ -494,18 +483,13 @@ func ParseMailboxes(stdout []byte) (out []Mailbox, err error) {
 		if v, ok := get(row, "aliases"); ok {
 			check(isInt(v))
 		}
-		out = append(out, Mailbox{row.Values["email"].(string), row.Values["default"].(bool), row.Values["verified"].(bool)})
+		out = append(out, Mailbox{Email: row.Values["email"].(string), Default: row.Values["default"].(bool), Verified: row.Values["verified"].(bool)})
 	}
 	return out, nil
 }
 
 // Contact is one contact of an alias.
-type Contact struct {
-	ID           string
-	Email        string
-	ReverseAlias string
-	Blocked      *bool // nil: the row does not say
-}
+type Contact = contract.Contact
 
 var contactCounts = []string{"forwarded", "replied", "blocked_in", "created"}
 

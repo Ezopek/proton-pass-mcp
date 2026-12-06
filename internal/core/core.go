@@ -2,9 +2,8 @@
 // configuration on every call, applies one fixed check order, and answers with a receipt: fixed words and
 // opaque ids, never a value (except the one value a read returns). It never panics out of Call.
 //
-// Stage G3 ports status, discover, read.login, read.note, the three write kinds and trash.list. The
-// operations of later stages (fill, the aliases) answer the fixed "capability disabled" receipt until their
-// stage ports them. Port of protonpass_tools/core.py.
+// Stage G3 ports status, discover, read.login, read.note, the three write kinds and trash.list, stage G4 the eight alias
+// operations. The operations of later stages (fill) answer the fixed "capability disabled" receipt until their stage ports them. Port of protonpass_tools/core.py.
 package core
 
 import (
@@ -55,6 +54,9 @@ var (
 var limitReasons = []string{"matches_over_limit", "output_limit", "records_limit", "timeout", "busy"}
 
 var writeOperations = []string{"create.login", "create.note", "update.login", "update.note", "trash.item", "trash.restore"}
+
+var aliasOperations = []string{"alias.create", "alias.list", "alias.mailboxes", "alias.disable", "alias.enable", "alias.contact_create",
+	"alias.contact_list", "alias.set_mailbox"}
 
 var aliasWrites = []string{"alias.create", "alias.contact_create", "alias.disable", "alias.enable", "alias.set_mailbox"}
 
@@ -254,6 +256,8 @@ func (c *Core) run(operation string, args map[string]any, st *callState, o CallO
 		return c.write(operation, req, snap, k, st)
 	case operation == trashList:
 		return c.trashList(req, snap, k, st)
+	case contains(aliasOperations, operation):
+		return c.alias(operation, req, snap, k, st)
 	}
 	return c.read(operation, req, snap, k, st)
 }
@@ -277,6 +281,12 @@ func allows(operation string, req *request, v config.Vault) bool {
 		return v.Trash && v.Titles
 	case operation == "trash.item" || operation == "trash.restore":
 		return v.Trash
+	case operation == "alias.create" || operation == "alias.contact_create": // the vault's existing flags: create for a new alias or contact,
+		return v.Create // update for the other writes, titles for the listings
+	case contains(aliasWrites, operation):
+		return v.Update
+	case contains(aliasOperations, operation):
+		return v.Titles
 	case operation == "create.login" || operation == "create.note":
 		return v.Create
 	case operation == "update.login" || operation == "update.note":
