@@ -8,6 +8,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -18,6 +19,7 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/config"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
+	"github.com/Ezopek/proton-pass-mcp/internal/fill"
 	"github.com/Ezopek/proton-pass-mcp/internal/secretrun"
 	"github.com/Ezopek/proton-pass-mcp/internal/strictjson"
 )
@@ -54,6 +56,8 @@ type Options struct {
 	// boundary; the default is child.Run. Tests replace both.
 	Reader secretrun.Reader
 	Spawn  child.Func
+	// OpenPage opens the browser tab of the login tool (cdp.MakeOpenPage); without one login answers browser_required.
+	OpenPage fill.OpenPage
 }
 
 type tool struct {
@@ -260,6 +264,8 @@ func (s *server) handler(name string) sdk.ToolHandler {
 		var more audit.Record
 		if operation, ok := servedTools[name]; ok {
 			rcpt, vault, more = s.core(name, operation, args)
+		} else if name == "login" {
+			rcpt, vault, more = s.login(args)
 		} else if name == secretrun.Operation {
 			rcpt, vault, more = s.runWithSecret(req.Params.Arguments)
 		} else {
@@ -308,6 +314,23 @@ func (s *server) core(name, operation string, args map[string]any) (rcpt map[str
 	}
 	return rcpt, vault, more
 }
+
+// login is the tool: fill the login form of the one open tab with the model's origin. The audit names the chosen vault and item
+// (opaque ids) on success only, and the twin origin a www / bare-host login was used for.
+func (s *server) login(args map[string]any) (rcpt map[string]any, vault any, more audit.Record) {
+	open := s.opts.OpenPage
+	if open == nil {
+		open = func(string) (fill.Page, error) { return nil, errNoBrowser }
+	}
+	rcpt = fill.Login(s.opts.Core, args, open, nil)
+	more = audit.Record{"item_id": rcpt["item_id"]}
+	if matched, ok := rcpt["matched_origin"].(string); ok && matched != "" {
+		more["matched_origin"] = matched
+	}
+	return rcpt, rcpt["vault"], more
+}
+
+var errNoBrowser = errors.New("no browser")
 
 // runWithSecret is the tool: the model's command with one secret field on its stdin (or in one variable). The audit line adds the
 // vault, the item id, argv[0] and the field, never a value. A failure that is not an answer is the fixed internal-failure receipt,
