@@ -1364,5 +1364,684 @@
    "python_sha256": "bfc2de829a72c0234715ba8d7876c02c13e4f0b2fa063f485ee0dc91c1dcc51c",
    "go_sha256": "f81909c61f322bbc5550ec43ec33c9389e9a41778cd6dc14399894bb58cadda5"
   }
+ },
+ {
+  "name": "status: minimal vault",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "example-vault": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "status: search and titles",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "example-vault": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "status: every login selector and the note",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "status: note selector only",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [
+      "note.body"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "status: create and update",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "create": true,
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: create only with titles",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": true,
+     "read": [],
+     "create": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: update only",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: trash without titles",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "trash": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: trash with titles",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": true,
+     "read": [],
+     "trash": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: fill alone",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "fill": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: fill with otp",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "fill": true,
+     "fill_otp": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: fill with formless and www",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "fill": true,
+     "fill_formless": true,
+     "fill_www": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: fill switches without fill",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": [],
+     "fill_otp": true,
+     "fill_formless": true,
+     "fill_www": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: everything on",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true,
+     "fill_formless": true,
+     "fill_www": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: two vaults",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "work": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "home": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": false,
+     "titles": true,
+     "read": [],
+     "update": true
+    }
+   }
+  }
+ },
+ {
+  "name": "status: session type pat is not eligible",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "pat",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "status: session type agent is not eligible",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "agent",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "status: arguments with a valid configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": {
+      "vault": "v"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": false,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "status: null arguments with a valid configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": null
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "v": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": false,
+     "read": []
+    }
+   }
+  }
+ },
+ {
+  "name": "status: arguments without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status",
+     "arguments": {
+      "x": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "status: an unknown configuration key",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {},
+   "extra": 1
+  }
+ },
+ {
+  "name": "status: no vaults",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {}
+  }
  }
 ]

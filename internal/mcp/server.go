@@ -14,6 +14,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Ezopek/proton-pass-mcp/internal/audit"
+	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/strictjson"
 )
 
@@ -42,6 +43,9 @@ type Options struct {
 	Version   string // serverInfo.version
 	AuditPath string
 	Now       func() time.Time // default time.Now
+	// Core serves the tools that are ported. Without one, the server uses a core with no
+	// configuration, which fails closed.
+	Core *core.Core
 }
 
 type tool struct {
@@ -73,6 +77,9 @@ func New(opts Options) (*sdk.Server, error) {
 	tools, err := Tools()
 	if err != nil {
 		return nil, err
+	}
+	if opts.Core == nil {
+		opts.Core = core.New(core.Options{Now: opts.Now})
 	}
 	s := &server{opts: opts, known: map[string]bool{}}
 	srv := sdk.NewServer(&sdk.Implementation{Name: Name, Version: opts.Version}, &sdk.ServerOptions{
@@ -130,6 +137,19 @@ func (s *server) middleware(next sdk.MethodHandler) sdk.MethodHandler {
 			}
 		case "tools/list":
 			return raw{Result: res, body: toolsListBody()}, nil
+		case "tools/call":
+			// the SDK leaves out isError when it is false; Python always sends it
+			if call, ok := res.(*sdk.CallToolResult); ok && !call.IsError && len(call.Content) == 1 {
+				if text, ok := call.Content[0].(*sdk.TextContent); ok {
+					body, merr := json.Marshal(struct {
+						Content []map[string]string `json:"content"`
+						IsError bool                `json:"isError"`
+					}{[]map[string]string{{"type": "text", "text": text.Text}}, false})
+					if merr == nil {
+						return raw{Result: res, body: body}, nil
+					}
+				}
+			}
 		}
 		return res, nil
 	}
@@ -189,11 +209,24 @@ func (s *server) handler(name string) sdk.ToolHandler {
 			return nil, &jsonrpc.Error{Code: CodeInvalidParams, Message: "invalid arguments"}
 		}
 		rcpt := s.receipt(name, disabled)
+		if name == "status" {
+			rcpt = s.opts.Core.Call("status", decodeArguments(req.Params.Arguments))
+		}
 		if !s.logCall(name, nil, rcpt["outcome"], rcpt["code"], nil) {
 			rcpt = s.receipt(name, [3]string{"unavailable", "audit_unavailable", "contact_operator"})
 		}
 		return result(rcpt)
 	}
+}
+
+// decodeArguments is the arguments object of a call that validArguments accepted: empty when absent or null.
+func decodeArguments(arguments json.RawMessage) map[string]any {
+	args := map[string]any{}
+	if len(arguments) == 0 {
+		return args
+	}
+	_ = json.Unmarshal(arguments, &args) // null leaves it empty; an object was checked by validArguments
+	return args
 }
 
 // validArguments: absent, null or an object.

@@ -326,7 +326,7 @@ func TestAuditOneLinePerToolCallAndNoneForOtherMethods(t *testing.T) {
 		rpc(5, "tools/call", msg{"name": "secret-tool-name"}),
 		rpc(6, "tools/call", msg{"name": "status", "arguments": []any{}}))
 	lines := h.auditLines()
-	want := [][3]string{{"status", "unavailable", "capability_disabled"}, {"status", "unavailable", "capability_disabled"},
+	want := [][3]string{{"status", "unavailable", "capability_disabled"}, {"status", "denied", "invalid_request"},
 		{"unknown", "denied", "unknown_operation"}, {"status", "denied", "invalid_request"}}
 	if len(lines) != len(want) {
 		t.Fatalf("%v", lines)
