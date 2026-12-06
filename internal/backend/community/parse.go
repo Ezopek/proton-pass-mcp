@@ -681,3 +681,9 @@ func ParseContactCreated(stdout []byte, email string) string {
 	}
 	return id
 }
+
+// HasTOTPSeed reports whether the login carries a TOTP seed (the seed itself is never copied).
+func (i FillItem) HasTOTPSeed() bool { return i.HasTOTP }
+
+// CodeAndExpiry is the code and the seconds it has left.
+func (t TOTP) CodeAndExpiry() (string, int) { return t.Code, t.ExpiresIn }

@@ -165,7 +165,7 @@ func TestInitializeListAndCall(t *testing.T) {
 	}
 }
 
-func TestEveryToolAnswersWithAFixedDisabledReceiptUntilTheCoreIsPorted(t *testing.T) {
+func TestEveryToolAnswersAndTheOnesOfLaterStagesWithAFixedDisabledReceipt(t *testing.T) {
 	h := newHarness(t)
 	tools, err := Tools()
 	if err != nil || len(tools) != 21 {
@@ -183,8 +183,16 @@ func TestEveryToolAnswersWithAFixedDisabledReceiptUntilTheCoreIsPorted(t *testin
 	for i, tool := range tools {
 		r := replies[i+1]
 		rc := receipt(t, r)
-		if rc["outcome"] != "unavailable" || rc["code"] != "capability_disabled" || rc["next_action"] != "inspect_capability" ||
-			rc["operation"] != tool.Name || r["result"].(msg)["isError"] != true {
+		operation, isServed := servedTools[tool.Name]
+		if !isServed { // a tool of a later stage
+			if rc["outcome"] != "unavailable" || rc["code"] != "capability_disabled" || rc["next_action"] != "inspect_capability" ||
+				rc["operation"] != tool.Name || r["result"].(msg)["isError"] != true {
+				t.Errorf("%s: %v", tool.Name, r)
+			}
+			continue
+		}
+		// no configuration, no arguments: the core refuses, whatever the tool
+		if rc["operation"] != operation || r["result"].(msg)["isError"] != true || (rc["code"] != "invalid_request" && rc["code"] != "capability_disabled") {
 			t.Errorf("%s: %v", tool.Name, r)
 		}
 	}

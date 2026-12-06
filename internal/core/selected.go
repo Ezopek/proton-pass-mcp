@@ -5,9 +5,6 @@ package core
 // the exact binding, the pinned backend), without the entry-title rule, which is for the model's own
 // reads. operation is "read.login" or "read.note". Port of the title_check=False call of
 // protonpass_tools/core.py.
-//
-// Until the stage that ports the reads (G3), every read answers the fixed "capability disabled"
-// receipt, as Call does.
 func (c *Core) ReadSelected(operation string, args map[string]any) Receipt {
-	return c.Call(operation, args)
+	return c.CallWith(operation, args, CallOptions{Untitled: true})
 }
