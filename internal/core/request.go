@@ -66,11 +66,11 @@ type request struct {
 	address string
 
 	// fill
-	origin                              string
-	wantUsername, wantPassword, wantOTP bool
-	formless                            bool
-	selectedOrigin                      string // the origin whose logins were chosen: the page's, or its www twin
-	otpGranted, formlessGranted         bool   // what the vault's permissions had to grant from the selection on
+	origin                                  string
+	wantUsername, wantPassword, wantOTP     bool
+	formless                                bool
+	selectedOrigin                          string // the origin whose logins were chosen: the page's, or its www twin
+	otpGranted, formlessGranted, wwwGranted bool   // what the vault's permissions had to grant from the selection on
 }
 
 func hasControl(s string, categories ...*unicode.RangeTable) bool {

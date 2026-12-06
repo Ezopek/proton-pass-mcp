@@ -158,8 +158,9 @@ func (c *Core) fill(req *request, snap config.Snapshot, k *contract.Contract, st
 	if req.formless && !v.FillFormless {
 		return nil, refuse(FormNotSubmittable) // a page without a <form> in a vault that may not fill one: before any secret is read
 	}
-	req.otpGranted = useOTP            // from here every re-read of the configuration must still grant `fill_otp`
-	req.formlessGranted = req.formless // ... and `fill_formless`
+	req.otpGranted = useOTP                           // from here every re-read of the configuration must still grant `fill_otp`
+	req.formlessGranted = req.formless                // ... and `fill_formless`
+	req.wwwGranted = req.selectedOrigin != req.origin // ... and `fill_www` when the login was chosen by the twin origin
 	item, err := c.fillItem(&record, req, key, v, b, k, session, deadline)
 	if err != nil {
 		return nil, err

@@ -1261,6 +1261,10 @@ Three tests differ from their Python form because Go has no clock to patch in th
 (shortens `fill.WriteTimeout` during the write call), the timeout case of `TestACDPErrorDuringTheInspectionIsBrowserRequiredAndItsTextIsDropped`
 (a peer that never answers), and the tests that move a tab off its origin (they set the tab's URL first and move the page afterwards).
 
+### A deliberate difference from the Python server
+
+`fill_www` is re-read before every backend step once a login was chosen by the twin origin, like `fill_otp` and `fill_formless` (`TestFillWWWSwitchedOffAfterTheTwinWasSelectedReturnsNothing`). The Python core does not re-read it; the same hardening belongs in Python as a bug fix, listed as a follow-up on the issue.
+
 ### Differential harness
 
 The corpus has 27 `login:` cases that the server answers without a browser: no configuration, every shape of invalid request (with and without a

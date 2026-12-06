@@ -194,3 +194,18 @@ func TestTheFlagMustBeABoolean(t *testing.T) {
 		t.Fatal("a non-boolean fill_www was accepted")
 	}
 }
+
+// A difference from the Python server, on purpose: `fill_www` is re-read like `fill_otp` and `fill_formless`, so that a revocation during
+// the call stops the secret from going to the twin origin.
+func TestFillWWWSwitchedOffAfterTheTwinWasSelectedReturnsNothing(t *testing.T) {
+	for _, verb := range []string{"list", "get"} {
+		c := newFlTwin(t)
+		c.configure(nil, flNone)
+		c.onVerb(verb, 1, func() { c.configure(flm{"fill": true, "fill_otp": true}, flNone) })
+		r := c.fill(flm{"origin": flWWW, "vault": rdDel})
+		c.wantCode(r, "scope_denied")
+		if _, has := r["credentials"]; has {
+			t.Fatalf("%s: credentials were returned", verb)
+		}
+	}
+}
