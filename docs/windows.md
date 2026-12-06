@@ -11,7 +11,7 @@ Native Windows (`windows/amd64`), with every tool of the server, `run_with_secre
 3. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`. Only you (and
    `SYSTEM` and `Administrators`) may have access to it; a directory made inside your profile has that by default.
 4. Copy `examples\config.example.json`, set `session.directory` to the session directory and `session.executable` to the full path of
-   `backend\proton.exe`, and give the vaults their permissions as in the README.
+   `backend\proton.exe`, and give the vaults their permissions as in [configuration.md](configuration.md).
 5. Register the server with your MCP client as the command `C:\Users\<you>\proton-pass-mcp\proton-pass-mcp.exe` with the argument `--config`
    and the path of the configuration file.
 6. Sign the backend in once, with the session directory as its application-data directory (the server does it for the backend on every
