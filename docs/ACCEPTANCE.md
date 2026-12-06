@@ -1053,12 +1053,12 @@ the server under test runs on Windows.
 `windows/amd64`); the real `%APPDATA%` has no `proton-cli` directory made by the sign-in.
 **Pass:** both hold; `proton-cli\sessions\<profile>.json` is in the session directory.
 
-### W2 - `status` and the refusals (operator)
+### W2 - `status` (operator)
 
-**Run:** (1) `status` with the server registered as in `docs/windows.md`; (2) `icacls <session directory> /grant *S-1-5-32-545:(OI)(CI)R`, then
-`status`; (3) remove that entry (`/remove *S-1-5-32-545`), then `status`.
-**Look at:** the `status` receipts.
-**Pass:** (1) and (3) report the backend usable; (2) does not report it usable and starts no backend process (Task Manager shows none).
+**Run:** `status` with the server registered as in `docs/windows.md`.
+**Look at:** the `status` receipt.
+**Pass:** it reports the backend usable. The refusal of a loose session ACL, a loose backend file and a link is not a live step: `status`
+does not show it, and the tests of `internal/runner` on `windows-latest` (`TestASessionDirectoryWithALooseACLIsRefused` and its neighbours) are its evidence.
 
 ### W3 - `run_with_secret` is not available (operator)
 
