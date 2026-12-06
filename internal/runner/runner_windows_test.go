@@ -219,6 +219,36 @@ func TestASessionDirectoryWithALooseACLIsRefused(t *testing.T) {
 	}
 }
 
+func TestALooseACLInsideTheBackendDirectoryIsRefused(t *testing.T) {
+	dir := privateDirectory(t)
+	if err := CheckPrivateDirectory(dir); err != nil {
+		t.Fatalf("the private directory was refused: %v", err)
+	}
+	logs := filepath.Join(dir, "proton-cli", "logs")
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"salt", "update-check.json"} {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(logs), name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(logs, "salt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckPrivateDirectory(dir); err != nil {
+		t.Fatalf("a private backend directory was refused: %v", err)
+	}
+	for _, target := range []string{logs, filepath.Join(logs, "salt"), filepath.Join(dir, "proton-cli", "update-check.json")} {
+		icacls(t, target, "/grant", "*S-1-5-32-545:R") // BUILTIN\Users: read
+		err := CheckPrivateDirectory(dir)
+		if ce, ok := err.(*ConfigError); !ok || ce.Code != "session_directory_mode" {
+			t.Fatalf("%s: got %v", filepath.Base(target), err)
+		}
+		icacls(t, target, "/remove", "*S-1-5-32-545")
+	}
+}
+
 func TestASessionDirectoryThatIsALinkIsRefused(t *testing.T) {
 	dir := privateDirectory(t)
 	link := filepath.Join(filepath.Dir(dir), "link")

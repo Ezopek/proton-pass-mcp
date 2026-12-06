@@ -22,6 +22,9 @@ Native Windows (`windows/amd64`), with every tool of the server, `run_with_secre
    & "C:\Users\<you>\proton-pass-mcp\backend\proton.exe" account login
    ```
 
+   The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says
+   verified.
+
    The session file appears under `proton-cli\sessions\` in that directory and not in your real `%APPDATA%`.
 
 ## 2. What the server checks, and what it refuses
@@ -35,6 +38,8 @@ The server refuses to start the backend, with a fixed code and no path, when any
   Fix a refusal with `icacls <dir> /inheritance:r /grant:r "<you>:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"`.
   That does not remove an explicit entry of another principal: remove it too, with `icacls <dir> /remove <principal>`, and look at the result
   with `icacls <dir>`.
+- **Backend directory:** when `proton-cli\` exists in the session directory, the same rule holds for it and for everything in it
+  (`sessions\`, `logs\` with `salt`, the update-check file); a link inside it is refused too.
 - **Backend file:** no other principal may write it, delete it, or change its DACL or owner.
 - **Every parent directory up to the drive root:** no other principal may delete a child, delete the directory, write or take over its DACL, or
   hold generic write; creating new entries is allowed (so `C:\` passes). A directory such as `C:\tools` made by an administrator typically

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"hash"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,6 +145,32 @@ func CheckPrivateDirectory(path string) error {
 		return fail("session_directory_unusable")
 	}
 	if !aclAllows(roleSessionDirectory, path) {
+		return fail("session_directory_mode")
+	}
+	return checkBackendDirectory(filepath.Join(path, backendDirectoryName))
+}
+
+// backendDirectoryName is the directory the backend creates under its application-data directory:
+// sessions, logs with their salt, and the update-check file live there.
+const backendDirectoryName = "proton-cli"
+
+// checkBackendDirectory applies the session directory rule to the whole backend directory, every
+// directory and file in it, and refuses a link. A directory that does not exist yet passes.
+func checkBackendDirectory(root string) error {
+	if _, err := os.Lstat(root); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	err := filepath.WalkDir(root, func(p string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		attr, err := attributes(p)
+		if err != nil || attr&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || !aclAllows(roleSessionDirectory, p) {
+			return errors.New("refused")
+		}
+		return nil
+	})
+	if err != nil {
 		return fail("session_directory_mode")
 	}
 	return nil

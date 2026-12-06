@@ -91,6 +91,10 @@ Register the server with the MCP client used for the test with its own audit log
 **Operator:** the client's permission prompt for the `login` tool (`ask`, every use) is configured on the host, outside this
 repository. T3 and T7 check it; the other steps that call `login` through the client need the operator at the prompt.
 
+**Backend sign-in (Linux and Windows).** The first `account login` of the test account may stop at a Proton CAPTCHA: a verify link opens in
+the browser, and you press Enter in the terminal once it says verified. On Windows run it with `APPDATA` and `LOCALAPPDATA` set to the
+session directory (`docs/windows.md`, step 6).
+
 ### 2.4 Synthetic items
 
 `python3 -B -I acceptance items` prints the saved logins to create in `acceptance-vault` with the backend's own item commands, in the
