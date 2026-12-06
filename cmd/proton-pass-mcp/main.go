@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Ezopek/proton-pass-mcp/internal/live"
 	"github.com/Ezopek/proton-pass-mcp/internal/mcp"
 )
 
@@ -106,11 +107,15 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		fmt.Fprintln(stderr, "audit log path:", err)
 		return 2
 	}
-	if _, err := expand(o.config); err != nil {
+	configPath, err := expand(o.config)
+	if err != nil {
 		fmt.Fprintln(stderr, "configuration path:", err)
 		return 2
 	}
-	srv, err := mcp.New(mcp.Options{Version: version, AuditPath: auditPath})
+	// The server always asks for the community backend, as the Python server does.
+	c := live.BuildCore(live.Settings{ConfigPath: configPath, LiveBackend: live.CommunityBackend, MinOTPValiditySeconds: o.minOTPValidity},
+		backendBinding(stderr))
+	srv, err := mcp.New(mcp.Options{Version: version, AuditPath: auditPath, Core: c})
 	if err != nil {
 		fmt.Fprintln(stderr, "server:", err)
 		return 1
