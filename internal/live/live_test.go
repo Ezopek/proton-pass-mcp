@@ -1,3 +1,8 @@
+//go:build linux
+
+// These tests drive POSIX paths and the Linux platform pin; the Windows job runs the OS-independent tests until
+// Windows support (G11).
+
 package live
 
 import (
@@ -5,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -167,7 +171,6 @@ func discoverEnabled(t *testing.T, path string, setting string, warns *[]string)
 }
 
 func TestTheCommunitySettingBindsTheContractAndStartsNothing(t *testing.T) {
-	skipOffLinux(t)
 	var warns []string
 	built := false
 	b := binding(&warns)
@@ -226,14 +229,5 @@ func TestUnusableLocatorsFailClosedEvenForStatus(t *testing.T) {
 		if r["outcome"] != "unavailable" || r["code"] != "capability_disabled" || r["scope"] != nil {
 			t.Errorf("%s: %v", name, r)
 		}
-	}
-}
-
-// skipOffLinux: these tests drive POSIX paths and the Linux platform pin; the Windows job runs the
-// OS-independent tests until Windows support (G11).
-func skipOffLinux(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS != "linux" {
-		t.Skip("Linux-only until Windows support")
 	}
 }

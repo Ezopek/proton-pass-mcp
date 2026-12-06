@@ -406,6 +406,12 @@ var hostile = map[string]string{
 }
 
 func TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment(t *testing.T) {
+	// a descriptor inherited without close-on-exec, as a supervisor may leave one, must not reach the child
+	leak, err := syscall.Open("/dev/null", syscall.O_RDONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Close(leak) })
 	ws := newWorkspace(t)
 	r := ws.runner()
 	for k, v := range hostile {

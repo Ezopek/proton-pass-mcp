@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"io"
 	"os"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -91,6 +92,7 @@ func New(executable, sessionDirectory, sha256Pin string, profile Profile, opts .
 	if !isTimeout(o.maxTimeout, MaxTimeoutCeiling) {
 		return nil, fail("max_timeout_invalid")
 	}
+	markInheritedCloseOnExec()
 	return &Runner{executable: executable, session: sessionDirectory, pin: sha256Pin, maxTimeout: o.maxTimeout, profile: profile}, nil
 }
 
@@ -520,3 +522,23 @@ func (r *Runner) killAndReap(c *call, proc *os.Process) *os.ProcessState {
 
 // GoString is constant too, so that %#v never shows a path.
 func (*Runner) GoString() string { return "Runner()" }
+
+// markInheritedCloseOnExec (called by every New) sets close-on-exec on every descriptor above 2 that this process inherited without it.
+// Go opens its own descriptors close-on-exec and starts a child with exactly the descriptors it is told to pass,
+// but a descriptor inherited from the parent of this process would otherwise reach the backend (Python closed
+// them all at the spawn). Marking them changes nothing for this process.
+func markInheritedCloseOnExec() {
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil || fd < 3 {
+			continue
+		}
+		if flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0); err == nil && flags&unix.FD_CLOEXEC == 0 {
+			_, _ = unix.FcntlInt(uintptr(fd), unix.F_SETFD, flags|unix.FD_CLOEXEC)
+		}
+	}
+}
