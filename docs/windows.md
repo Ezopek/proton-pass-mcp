@@ -2,7 +2,12 @@
 
 Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS and `arm64` are not supported.
 
-No release is published yet. To build from source instead of unpacking an archive, follow the Install section of the [README](../README.md) (`GOOS=windows go build`, or `go build` on Windows, then `go run ./tools/backendfetch --target .`) and continue at step 3.
+No release is published yet. To build from source instead of unpacking an archive, run this in PowerShell in a clone of the repository (Go installed), then use the repository folder as the unpacked archive in the steps below:
+
+```powershell
+go build -o proton-pass-mcp.exe ./cmd/proton-pass-mcp
+go run ./tools/backendfetch --target . --platform windows/amd64
+```
 
 ## 1. Install
 
@@ -26,6 +31,13 @@ No release is published yet. To build from source instead of unpacking an archiv
 
    The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says
    verified.
+
+   The configuration's `vault_id` and `share_id` in `examples\config.example.json` are placeholders. With the same two variables set,
+   list the real pair and replace both in your copy:
+
+   ```powershell
+   & "C:\Users\<you>\proton-pass-mcp\backend\proton.exe" pass vaults list --output=json
+   ```
 
    The session file appears under `proton-cli\sessions\` in that directory and not in your real `%APPDATA%`.
 

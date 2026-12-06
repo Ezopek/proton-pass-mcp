@@ -1,6 +1,6 @@
 # Tools
 
-The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message per line). Only `read_login` and `read_note` return a secret value; the seven management tools and the eight alias tools (below) change the vault and return receipts only (the three alias listings return addresses, which are personal data and not secrets). Every permission named here is set per vault in the configuration file, see [configuration.md](configuration.md).
+The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message per line). Only `read_login` and `read_note` return a secret value; the seven management tools and the eight alias tools (below) change the vault and return receipts only (`create_alias`, `create_alias_contact` and the three alias listings also return addresses, which are personal data and not secrets). Every permission named here is set per vault in the configuration file, see [configuration.md](configuration.md).
 
 - `status`: which vaults it can use and which permissions are on for each, as the configuration sets them; it reads the configuration only and does not start or check the backend.
 - `login(origin, item_id?, item_title?)`: fills and submits the sign-in page (a login form, or, with `fill_formless`, fields that sit in no form) of an already open browser tab with the saved credential. The model gets only

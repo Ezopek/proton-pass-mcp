@@ -85,7 +85,7 @@ Use a dedicated test account, not your everyday one.
 Create `~/.config/proton-pass-mcp/config.json`, mode `0600`, from `examples/config.example.json`: `session.directory` is the directory above,
 `session.executable` the full path of `backend/proton`, and each vault lists its permissions. The example's `vault_id` and `share_id` are
 placeholders: replace both with the real pair, which the signed-in backend lists with
-`HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" backend/proton pass vaults list --output=json`. Every permission is off until the file
+`HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" backend/proton pass vaults list --output=json` (on Windows see [docs/windows.md](docs/windows.md)). Every permission is off until the file
 turns it on; all paths are absolute. The options and the file are in [docs/configuration.md](docs/configuration.md). Then add the server to your
 client; for Claude Code:
 
