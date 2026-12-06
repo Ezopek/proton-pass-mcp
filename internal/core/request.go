@@ -119,8 +119,8 @@ func asInt(v any) (int, bool) {
 		if !n.IsInt() {
 			return 0, false
 		}
-		i, err := strconv.ParseInt(string(n), 10, 64)
-		return int(i), err == nil // a literal too large to be a limit is invalid wherever it is range-checked
+		i, err := strconv.Atoi(string(n))
+		return i, err == nil // a literal too large to be a limit is invalid wherever it is range-checked
 	}
 	return 0, false
 }
