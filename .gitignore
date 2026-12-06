@@ -33,3 +33,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Go build output
+/proton-pass-mcp
+/proton-pass-mcp.exe

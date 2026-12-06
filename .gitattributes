@@ -1,0 +1,6 @@
+# Go sources and the files the Go tests and the formatting check read must keep LF line ends on every system
+# (gofmt -l lists a file with CRLF line ends).
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+*.json text eol=lf
