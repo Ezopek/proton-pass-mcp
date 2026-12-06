@@ -234,3 +234,38 @@ Receipt codes of those tests map to adapter results: `schema_mismatch` is `malfo
   fields it checks as text. Both fail closed.
 - A `name` of a fill item that is not text is `malformed`; Python passes the value on.
 - A request that lacks an item id where one is needed starts nothing; Python would build `.../None`.
+
+## Stage G2: qualification and status
+
+The `status` tool is served by `internal/core` from this stage: the configuration is re-read on every call, the scope
+is built from the vault flags and from the bound contract, and every other operation still answers the fixed
+"capability disabled" receipt until its stage. `internal/live` holds the contract of the community backend, its pin
+(equal to the lock's binary hash for `linux/amd64`, checked by a test) and the lazy port; the runner and the adapter reach
+it through two factories, so the package imports neither. `internal/qualification` takes the three runner checks it needs
+through a `Host`. The harness gains 21 `status` cases (a configuration with every flag, session types, arguments, bad
+configurations); all are identical in both servers, none is a known difference.
+
+### Translated in this stage
+
+| Python | Go |
+|---|---|
+| `tests/test_server.py::Status.test_status_reports_the_scope_and_no_value` | `internal/core` `TestStatusReportsTheScopeAndNoValue`; `internal/mcp` `TestStatusReportsTheScopeNotAnErrorAndLogsOneOkLine`; harness `status: ...` |
+| `...Status.test_fill_and_fill_otp_are_off_unless_the_file_turns_them_on` | `TestFillAndFillOTPAreOffUnlessTheFileTurnsThemOn` (also `fill_formless`, `fill_www`) |
+| `...Status.test_status_takes_no_arguments` | `TestStatusTakesNoArguments`, `TestAStatusWithArgumentsIsInvalidAndAnErrorResult`; harness `status: arguments ...` |
+| `...Status.test_a_change_to_the_file_takes_effect_on_the_next_call`, `test_the_file_changes_between_two_calls_of_one_running_server` | `TestAChangeToTheFileTakesEffectOnTheNextCall` (one core, two calls) |
+| `...Status.test_the_example_configuration_is_valid_and_synthetic` | not translated here: the example file is read by the G1 configuration tests and by the harness |
+| `tests/test_build_core.py::DefaultCore.*` | `TestWithoutAPortOrAHostNothingIsEnabledAndStatusStillAnswers`, `TestUnusableLocatorsAndFilesFailClosedEvenForStatus`, `internal/live` `TestUnusableLocatorsFailClosedEvenForStatus` (the three spawning operations answer disabled: `TestEveryOtherOperationFailsClosedUntilItsStageAndUnknownOnesAreDenied`) |
+| `tests/test_live.py::DefaultDisabled`, `UnknownValueWarning` (setting handling) | `internal/live` `TestAbsentAndEmptySettingsKeepTheFailClosedCoreAndLogNothing`, `TestANonEmptyUnknownStringWarnsOnceWithFixedTextAndStaysDisabled`, `TestAnUnboundRunnerOrAdapterFallsBackClosedWithTheFixedWarning`. Python's non-string settings have no Go counterpart: the setting is a Go string |
+| `tests/test_live.py::EnabledWiring` (port wiring), for the community contract | `TestTheCommunitySettingBindsTheContractAndStartsNothing`, `TestThePortAsksTheFactoryWithExecutableSessionAndPinAndReusesWhatItBuilt`, `TestARunnerRefusalIsSpawnFailedNotStartedNotCachedAndRetried`, `TestConcurrentFirstCallsKeepTheFirstStoredAdapter` |
+| `tests/test_live.py::ContractConstants` (community contract and pin) | `TestTheContractIsExactlyTheOneObserved`, `TestThePinIsTheLinuxBinaryHashOfTheLock` |
+| `process_tests/test_qualification.py::VendorClaimTests`, `VersionParsingTests`, `EvaluateTests`, `CandidateTests`, `DescriptorTests`, and the pure parts of `InspectAndProbeTests` | `internal/qualification` tests of the same names (`TestExactlyTheControllerSuppliedClaimAndItIsUnverified`, `TestNearNamesAndMalformedOutputAreUnknown`, `TestMismatchesAreIncompatibleAndUnrecognizedInputIsUnknown`, `TestLstatOnlyStatesOverExactlyTwoFixedPaths`, `TestDefaultDescriptorIsPlainAndFresh`, `TestProbeReturnsStdoutOnlyForExitZero`, ...) |
+
+### Not translated in this stage, with the reason
+
+| Python | Reason |
+|---|---|
+| `tests/test_live.py` classes `DiscoveryMatrix`, `ReadMatrix`, `RegressionProtection`, `ExactQueryOutcomes`, `ContractConstants` (official contract, `PIN`, `new_runner`), `EnabledWiring` (`key_provider`) | they test `pass_cli.py` and the official 2.6.0 contract, a reference adapter the server never builds (`server.py` always selects the community backend); the discovery and read behaviour is G3, over the community adapter |
+| `process_tests/test_live.py` | the same official adapter, through the real runner |
+| `process_tests/test_qualification.py`: `test_probe_runs_the_pinned_binary_...`, `test_probe_with_an_insecure_...`, `test_probe_ignores_a_hostile_tmpdir_...`, `test_probe_with_a_wrong_hash_pin_...`, `test_probe_with_a_late_spawn_...`, `test_inspect_*` over the real runner checks, `test_never_hashes_executes_...` | they need the real runner; they move with the runner tests of this stage. The package takes the runner through `Host`, so the checks can be tested there |
+| `process_tests/test_qualification.py::test_qualification_never_creates_chmods_or_deletes_anything` | an AST check of Python imports; the Go package imports no `os` call that writes (reviewed in the diff) |
+| `tests/test_backend_watch.py` (pin read from `COMMUNITY_PIN`, `--verify`, workflow permissions and pinned actions) | the scheduled check stays `scripts/backend_watch.py` and its workflow until the Python server is removed; `tools/backendwatch` covers the decision table and the issue texts (`TestDecideTable` and the tests of that file) |
