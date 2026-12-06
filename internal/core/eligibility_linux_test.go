@@ -317,7 +317,7 @@ func TestCoreCopiesTheContractSequence(t *testing.T) {
 	_ = contracts
 	original[0] = nil // the caller empties its slice (the array the core was given)
 	if !discoverEnabled() {
-		t.Skip("PORT BUG: core.New keeps the caller's Contracts slice (Python copies it into a tuple); overwriting its elements changes the binding")
+		t.Fatal("core.New keeps the caller's Contracts slice (Python copies it into a tuple); overwriting its elements changes the binding")
 	}
 }
 
