@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ type harness struct {
 	t         *testing.T
 	auditPath string
 	maxLine   int
+	core      *core.Core
 }
 
 func newHarness(t *testing.T) *harness {
@@ -42,7 +44,7 @@ func (h *harness) exchange(messages ...any) []map[string]any {
 		in.WriteByte('\n')
 	}
 	var out bytes.Buffer
-	srv, err := New(Options{Version: "test", AuditPath: h.auditPath})
+	srv, err := New(Options{Version: "test", AuditPath: h.auditPath, Core: h.core})
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -401,5 +403,52 @@ func TestLifecycleIsNotEnforced(t *testing.T) {
 	got := []any{replies[0]["result"].(msg)["protocolVersion"], replies[1]["result"].(msg)["protocolVersion"], replies[2]["result"].(msg)["protocolVersion"]}
 	if got[0] != "2025-06-18" || got[1] != "2024-11-05" || got[2] != "2025-06-18" {
 		t.Fatalf("repeated initialize: %v", got)
+	}
+}
+
+func statusConfig(t *testing.T, vault string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "config.json")
+	text := `{"schema": "protonpass-tools.config/v1", "session": {"directory": "/syn/s", "type": "user", "executable": "/syn/p"}, "vaults": ` + vault + `}`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestStatusReportsTheScopeNotAnErrorAndLogsOneOkLine(t *testing.T) {
+	h := newHarness(t)
+	h.core = core.New(core.Options{ConfigLocator: statusConfig(t,
+		`{"example-vault": {"vault_id": "V-1", "share_id": "S-1", "search": true, "titles": true, "read": ["login.password"], "fill": true}}`)})
+	replies := h.exchange(initMsg("2025-06-18"), inited, rpc(2, "tools/call", msg{"name": "status"}),
+		rpc(3, "tools/call", msg{"name": "status", "arguments": nil}))
+	for _, reply := range replies[1:] {
+		result := reply["result"].(msg)
+		if result["isError"] != false { // Python always sends isError
+			t.Fatalf("%v", reply)
+		}
+		rc := receipt(t, reply)
+		scope := rc["scope"].(msg)["example-vault"].(msg)
+		if rc["outcome"] != "ok" || rc["code"] != "none" || scope["titles"] != true {
+			t.Fatalf("%v", rc)
+		}
+		if text := result["content"].([]any)[0].(msg)["text"].(string); strings.Contains(text, "V-1") || strings.Contains(text, "S-1") {
+			t.Fatalf("an id leaked: %s", text)
+		}
+	}
+	for _, l := range h.auditLines() {
+		if l["tool"] != "status" || l["outcome"] != "ok" || l["code"] != "none" || l["vault"] != nil || l["item_id"] != nil {
+			t.Errorf("%v", l)
+		}
+	}
+}
+
+func TestAStatusWithArgumentsIsInvalidAndAnErrorResult(t *testing.T) {
+	h := newHarness(t)
+	h.core = core.New(core.Options{ConfigLocator: statusConfig(t, `{}`)})
+	replies := h.exchange(initMsg("2025-06-18"), inited, rpc(2, "tools/call", msg{"name": "status", "arguments": msg{"vault": "x"}}))
+	rc := receipt(t, replies[1])
+	if replies[1]["result"].(msg)["isError"] != true || rc["outcome"] != "denied" || rc["code"] != "invalid_request" {
+		t.Fatalf("%v", replies[1])
 	}
 }
