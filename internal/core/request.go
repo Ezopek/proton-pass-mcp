@@ -2,7 +2,9 @@ package core
 
 import (
 	"math"
+	"regexp"
 	"strconv"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -57,6 +59,11 @@ type request struct {
 	field      string
 	title      *string
 	fields     map[string]string
+	// the alias operations: the mailbox a new alias is to forward to (nil: the default one), the prefix the model named
+	// (nil: a generated one) and the one address of a contact create or a mailbox change
+	mailbox *string
+	prefix  *string
+	address string
 }
 
 func hasControl(s string, categories ...*unicode.RangeTable) bool {
@@ -503,6 +510,88 @@ func parseTrashList(args map[string]any, limits contract.Limits) (*request, erro
 		return nil, err
 	}
 	return &request{names: []string{vault}, vault: vault}, optionalReason(args)
+}
+
+var prefixRE = regexp.MustCompile(`^[a-z0-9._-]{1,40}$`) // what a prefix the model names itself may be
+
+// parseAliasCreate is alias.create: vault and title (the entry's name: the rules of a login's title), optionally mailbox (an address,
+// compared exactly with the account's verified mailboxes later) and prefix (the part before the @, else nothing is asked of the
+// backend). No domain, note or second mailbox exists to name.
+func parseAliasCreate(args map[string]any, limits contract.Limits) (*request, error) {
+	if err := closedDict(args, []string{"vault", "title", "mailbox", "prefix", "reason"}, []string{"vault", "title"}); err != nil {
+		return nil, err
+	}
+	if err := checkRequestSize(args, limits.WriteRequestBytes); err != nil {
+		return nil, err
+	}
+	vault, err := text(args["vault"], oneMiB, 0)
+	if err != nil {
+		return nil, err
+	}
+	title, err := text(args["title"], limits.WriteRequestBytes, 1)
+	if err != nil {
+		return nil, err
+	}
+	r := &request{names: []string{vault}, vault: vault, title: &title}
+	if v, ok := args["mailbox"]; ok {
+		mailbox, err := text(v, limits.TitleQueryBytes, 1)
+		if err != nil {
+			return nil, err
+		}
+		r.mailbox = &mailbox
+	}
+	if idControl(title) || (r.mailbox != nil && idControl(*r.mailbox)) {
+		return nil, refuse(InvalidRequest)
+	}
+	if v, ok := args["prefix"]; ok {
+		prefix, isStr := v.(string)
+		if !isStr || !prefixRE.MatchString(prefix) {
+			return nil, refuse(InvalidRequest)
+		}
+		r.prefix = &prefix
+	}
+	return r, optionalReason(args)
+}
+
+// parseAliasAddress is alias.contact_create (key email, the correspondent's address: one token without white space, not
+// starting with -, with an @ inside) and alias.set_mailbox (key mailbox, compared exactly with the account's verified mailboxes
+// later): the alias's vault and item_id and that one address (and an optional reason).
+func parseAliasAddress(key string) parser {
+	return func(args map[string]any, limits contract.Limits) (*request, error) {
+		if err := closedDict(args, []string{"vault", "item_id", key, "reason"}, []string{"vault", "item_id", key}); err != nil {
+			return nil, err
+		}
+		if err := checkRequestSize(args, limits.RequestBytes); err != nil {
+			return nil, err
+		}
+		vault, err := text(args["vault"], oneMiB, 0)
+		if err != nil {
+			return nil, err
+		}
+		itemID, err := text(args["item_id"], limits.OpaqueIDBytes, 1)
+		if err != nil {
+			return nil, err
+		}
+		address, err := text(args[key], limits.TitleQueryBytes, 1)
+		if err != nil {
+			return nil, err
+		}
+		if idControl(itemID) || idControl(address) {
+			return nil, refuse(InvalidRequest)
+		}
+		if key == "email" {
+			inner := []rune(address)
+			if len(inner) >= 2 {
+				inner = inner[1 : len(inner)-1]
+			} else {
+				inner = nil
+			}
+			if strings.IndexFunc(address, unicode.IsSpace) >= 0 || strings.HasPrefix(address, "-") || !strings.ContainsRune(string(inner), '@') {
+				return nil, refuse(InvalidRequest)
+			}
+		}
+		return &request{names: []string{vault}, vault: vault, itemID: itemID, address: address}, optionalReason(args)
+	}
 }
 
 type parser func(map[string]any, contract.Limits) (*request, error)

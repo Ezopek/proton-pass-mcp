@@ -41,3 +41,6 @@ func pyFields(s string) []string {
 		return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
 	})
 }
+
+// casefold is Python's str.casefold(): full case folding, nothing else.
+func casefold(s string) string { return strings.Map(cherokee, cases.Fold().String(s)) }

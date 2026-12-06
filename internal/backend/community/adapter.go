@@ -42,10 +42,10 @@ var (
 //	create: ItemID only.
 
 // ContactCreated is the value of a proved `aliases contacts create`.
-type ContactCreated struct{ ContactID string }
+type ContactCreated = contract.ContactCreated
 
 // AliasCreated is the value of a proved `aliases create`.
-type AliasCreated struct{ Address string }
+type AliasCreated = contract.AliasCreated
 
 // Adapter is the execution port over an injected ProcessRunner for the community CLI.
 type Adapter struct{ runner contract.ProcessRunner }
@@ -538,13 +538,13 @@ func parse(r *contract.PortRequest, p *plan, out contract.ProcessOutcome) contra
 		if id == "" { // only the producer's own result object proves the create
 			return unproved()
 		}
-		res.Value = ContactCreated{id}
+		res.Value = ContactCreated{ContactID: id}
 	case "alias_create":
 		state, id, address := ParseAliasCreated(out.Stdout, r.ShareID, p.prefix)
 		if state != MutationID {
 			return unproved()
 		}
-		res.Value, res.ItemID = AliasCreated{address}, &id
+		res.Value, res.ItemID = AliasCreated{Address: address}, &id
 	default:
 		itemID := ""
 		if r.Role != "create" && r.ItemID != nil {
