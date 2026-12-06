@@ -72,8 +72,8 @@ Parity is checked three ways:
 `internal/mcp/tools.json` is the `tools/list` array of `server.py` (names, descriptions, input schemas, annotations),
 dumped once. The harness compares what the Go server answers with what the Python server answers. Until the Python
 server is removed the two must agree; afterwards this file is the source.
-Until the core is ported (G3 and later) every tool call answers `unavailable` / `capability_disabled`
-and is audited, as the Python server does with a missing configuration.
+The tools of the core (stage G3) are served by `internal/core`. Until their stage ports them, `login`, `run_with_secret` and the eight
+alias tools answer `unavailable` / `capability_disabled` and are audited, as the Python server does with a missing configuration.
 
 ## Other test files, by stage
 
@@ -82,11 +82,637 @@ Each later pull request moves its files from this list to a table like the one a
 | Stage | Python test files |
 |---|---|
 | G2 (backend boundary, Linux) | `process_tests/test_runner.py`, `test_runner_spawn.py`, `test_community.py`, `test_qualification.py`, `test_live.py`; `tests/test_community.py`, `test_adapter.py`, `test_private_transport.py`, `test_live.py`, `test_backend_watch.py`, `test_build_core.py` |
-| G3 (core) | `tests/test_read.py`, `test_read_title.py`, `test_selected_read.py`, `test_note.py`, `test_discovery.py`, `test_discovery_faults.py`, `test_limit_reason.py`, `test_search_trash.py`, `test_trash_list_restore.py`, `test_write.py`, `test_core_checks.py`, `test_server_tools.py`, `test_server_management.py`, `test_journey.py`, `test_guards.py`, `test_review_followup.py`; `process_tests/test_server_management.py`, `test_server_process.py` |
 | G4 (aliases) | `tests/test_alias.py`, `test_alias_contacts.py` |
 | G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` (see "Stage G5" below; what needs the core's reads is listed there as G3) |
 | G6 (`login`) | `tests/test_login.py`, `test_login_totp.py`, `test_fill.py`, `test_fill_www.py`, `test_formless.py`, `test_browser_fill.py`, `test_cdp.py`, `test_cdp_active_port.py`; `process_tests/test_cdp_loopback.py` |
-| G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_matrix_coverage.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
+| G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
+
+## Stage G3: the core tools (`internal/core`, `internal/mcp`)
+
+`protonpass_tools/core.py` (status, discover, read.login, read.note, the three write kinds, trash.list and the policy layer) is
+`internal/core`; the tool handlers and the audit line are `internal/mcp`. The operations of later stages (`fill`, the eight alias
+operations) still answer the fixed `capability_disabled` receipt. The one value `login.totp` returns (the current code) is served here, because
+`read.login` is.
+
+How the Python tests were translated:
+
+- **The production path.** Many Python tests run the core over the official reference adapter (`PassCliAdapter`, `tests/support/fake_pass_cli.py`),
+  which is not ported (plan §5.1). Their core behaviour is asserted over the real community adapter and its fake CLI (`internal/backend/community/fakecli`)
+  through `rig` (`internal/core/rig_linux_test.go`), or, where the test is about how the core judges a port result, a limit, a lost process
+  or a clock, over a scripted port and a fake monotonic clock. A test that is only about the official adapter's argv or JSON view is listed as not translated.
+- **Community differences, asserted in the community form.** The community contract has no error classes, so an item that is not in the
+  share is `upstream_unavailable` where the official adapter answered `field_missing`; the adapter takes ids of a fixed alphabet and refuses others before a
+  process starts; the CLI omits an empty password or note, so an absent key is the empty value; a create's id is read from the CLI's result
+  object; every discovery makes two processes (`vaults list`, then `items list`).
+- **No core logger.** The Python core logs one record per call through `logging`, which `server.py` never configures. The Go core has no logger;
+  the audit line of the server (tested in `internal/mcp`) is the record. Python assertions on log records became assertions on the receipt,
+  the recorded argv and the recorded stdin of the fake CLI.
+- **Types.** A Go call takes a map, so the Python cases of a non-dict, a non-string key or a `PortResult` of the wrong type cannot be written; the cases of a
+  float or a boolean where an integer is required are kept (`strictjson.Number`).
+- **Shared vectors.** `testdata/fold_title_vectors.json` is the output of Python's `fold_title` for 96 inputs; `tests/test_fold_title_vectors.py` and
+  `internal/core` `TestFoldTitleVectorsAreSharedWithPython` read it (plan Z8). `FoldTitle` is NFKD, drop `Mn`, full case folding, NFKC; the folder of
+  `golang.org/x/text` maps Cherokee to small letters where Python's `casefold` maps it to capitals, which `FoldTitle` corrects. Known difference: a
+  combining mark that a newer Unicode assigned than the one of the Python in use (76 code points of Unicode 16 and 17 in Go's tables) is dropped by Go and kept by Python 3.12; it
+  changes a title search only for a title that contains such a mark.
+- **Differential harness.** `testdata/differential/corpus.json` has 157 new cases for the refusal paths of the eleven tools (shape, scope, reason, eligibility,
+  a missing or unusable configuration, the audit line); both servers answer them identically. Paths that reach a backend are covered by the translated tests,
+  because the pinned binary cannot be replaced by a stand-in in either server. The harness now also drops the `started_at` and `ended_at` of a search's coverage.
+- **Concurrency.** The Python `BoundedSemaphore` and per-directory `Lock` are a buffered channel and one-slot channels per directory; a waiter gives up at the call's deadline.
+
+Rows whose second column is `not translated` give the reason. Rows that the first stage listed as left for G3 (`Eligibility.*`, the core parts of the `H1` tests,
+`Status.*`, `FailClosed.*` and the rest of `test_server.py`'s core cases) are translated below.
+
+| Python | Go |
+|---|---|
+| `test_read.py::SelectedValue.test_A4_value_is_byte_exact_for_awkward_values` | `TestA4ValueIsByteExactForAwkwardValues` |
+| `test_read.py::SelectedValue.test_A4_exact_argv_and_spec_for_a_read` | `TestA4ExactArgvAndSpecForARead` |
+| `test_read.py::SelectedValue.test_A4_each_selector_uses_only_its_own_token_and_never_falls_back` | `TestA4EachSelectorUsesOnlyItsOwnTokenAndNeverFallsBack` |
+| `test_read.py::SelectedValue.test_A4_item_id_starting_with_a_dash_is_a_single_token_option` | `TestA4ItemIDStartingWithADashIsASingleTokenOption` |
+| `test_read.py::SelectedValue.test_A4_unusual_but_legal_item_ids` | `TestA4UnusualButLegalItemIDs` |
+| `test_read.py::SelectedValue.test_A4_value_at_the_selected_value_limit_is_delivered_one_byte_more_is_not` | `TestA4ValueAtTheSelectedValueLimitIsDeliveredOneByteMoreIsNot` |
+| `test_read.py::SelectedValue.test_A4_value_appears_only_in_the_value_field` | `TestA4ValueAppearsOnlyInTheValueField` |
+| `test_read.py::SelectedValue.test_A4_multibyte_value_limit_is_in_bytes` | `TestA4MultibyteValueLimitIsInBytes` |
+| `test_read.py::ScopeAndShape.test_B1_unconfigured_vault_and_field_not_in_read` | `TestB1UnconfiguredVaultAndFieldNotInRead` |
+| `test_read.py::ScopeAndShape.test_B1_search_permission_is_not_read_permission_and_vice_versa` | `TestB1SearchPermissionIsNotReadPermissionAndViceVersa` |
+| `test_read.py::ScopeAndShape.test_B1_scope_is_read_from_the_current_file` | `TestB1ScopeIsReadFromTheCurrentFile` |
+| `test_read.py::ScopeAndShape.test_B2_unknown_and_upstream_arguments` | `TestB2UnknownAndUpstreamArguments` |
+| `test_read.py::ScopeAndShape.test_B2_notes_and_unknown_selectors_are_invalid_before_scope` | `TestB2NotesAndUnknownSelectorsAreInvalidBeforeScope` |
+| `test_read.py::ScopeAndShape.test_B2_wrong_json_types_and_null` | `TestB2WrongJSONTypesAndNull` |
+| `test_read.py::ScopeAndShape.test_B2_missing_required_keys` | `TestB2MissingRequiredKeys` |
+| `test_read.py::ScopeAndShape.test_B2_item_id_bounds_and_forbidden_characters` | `TestB2ItemIDBoundsAndForbiddenCharacters` |
+| `test_read.py::ScopeAndShape.test_B2_arguments_that_are_not_a_dict_and_oversize` | `TestB2ArgumentsThatAreNotADictAndOversize` |
+| `test_read.py::ScopeAndShape.test_B4_reason_is_validated_then_discarded_for_reads` | `TestB4ReasonIsValidatedThenDiscardedForReads` |
+| `test_read.py::ScopeAndShape.test_B4_reason_does_not_widen_scope` | `TestB4ReasonDoesNotWidenScope` |
+| `test_read.py::ScopeAndShape.test_disabled_read_without_eligible_backend` | `TestDisabledReadWithoutEligibleBackend` |
+| `test_read.py::Unresolved.test_D2_item_of_another_share_is_field_missing_with_no_fallback` | `TestD2ItemOfAnotherShareIsFieldMissingWithNoFallback` |
+| `test_read.py::Unresolved.test_D2_unknown_item_missing_field_and_wrong_type` | `TestD2UnknownItemMissingFieldAndWrongType` |
+| `test_read.py::Unresolved.test_D2_missing_field_does_not_fall_back_to_another_selector` | `TestD2MissingFieldDoesNotFallBackToAnotherSelector` |
+| `test_read.py::SelectedItemJson.test_a_login_read_is_one_selected_item_json_view_and_never_a_field_view` | `TestALoginReadIsOneSelectedItemJSONViewAndNeverAFieldView` |
+| `test_read.py::SelectedItemJson.test_each_login_selector_reads_only_its_own_builtin_key_and_a_same_named_custom_field_never_shadows_it` | `TestEachLoginSelectorReadsOnlyItsOwnBuiltinKeyAndASameNamedCustomFieldNeverShadowsIt` |
+| `test_read.py::SelectedItemJson.test_a_custom_field_of_every_kind_named_password_never_shadows_the_builtin` | `TestACustomFieldOfEveryKindNamedPasswordNeverShadowsTheBuiltin` |
+| `test_read.py::SelectedItemJson.test_an_empty_builtin_password_stays_empty_and_never_falls_back_to_a_custom_field` | `TestAnEmptyBuiltinPasswordStaysEmptyAndNeverFallsBackToACustomField` |
+| `test_read.py::SelectedItemJson.test_value_is_byte_exact_for_awkward_values` | `TestValueIsByteExactForAwkwardValues` |
+| `test_read.py::SelectedItemJson.test_a_trashed_login_passes_validation_as_before` | `TestATrashedLoginPassesValidationAsBefore` |
+| `test_read.py::SelectedItemJson.test_an_item_of_another_type_is_field_missing_even_if_it_exposes_a_password_or_a_password_named_custom_field` | `TestAnItemOfAnotherTypeIsFieldMissingEvenIfItExposesAPasswordOrAPasswordNamedCustomField` |
+| `test_read.py::SelectedItemJson.test_real_items_of_other_types_that_expose_a_password_are_field_missing_not_their_password` | `TestRealItemsOfOtherTypesThatExposeAPasswordAreFieldMissingNotTheirPassword` |
+| `test_read.py::SelectedItemJson.test_a_returned_item_with_another_identity_is_a_scope_failure_judged_before_the_type` | `TestAReturnedItemWithAnotherIdentityIsAScopeFailureJudgedBeforeTheType` |
+| `test_read.py::SelectedItemJson.test_a_missing_or_malformed_builtin_key_is_a_schema_failure_and_never_a_fallback` | `TestAMissingOrMalformedBuiltinKeyIsASchemaFailureAndNeverAFallback` |
+| `test_read.py::SelectedItemJson.test_ill_formed_documents_are_schema_failures_with_no_value_and_one_dispatch` | `TestIllFormedDocumentsAreSchemaFailuresWithNoValueAndOneDispatch` |
+| `test_read.py::SelectedItemJson.test_unknown_or_ill_formed_content_variants_are_schema_failures` | `TestUnknownOrIllFormedContentVariantsAreSchemaFailures` |
+| `test_read.py::SelectedItemJson.test_text_encoding_inside_the_json` | `TestTextEncodingInsideTheJSON` |
+| `test_read.py::SelectedItemJson.test_the_value_limit_is_unchanged_65535_bytes_delivered_and_one_more_is_not` | `TestTheValueLimitIsUnchanged65535BytesDeliveredAndOneMoreIsNot` |
+| `test_read.py::SelectedItemJson.test_a_document_over_the_item_budget_is_a_resource_limit_with_no_value` | `TestADocumentOverTheItemBudgetIsAResourceLimitWithNoValue` |
+| `test_read.py::SelectedItemJson.test_unselected_item_content_never_leaves` | `TestUnselectedItemContentNeverLeaves` |
+| `test_read.py::SelectedItemJson.test_failures_carry_no_payload_in_receipts_or_logs` | `TestFailuresCarryNoPayloadInReceiptsOrLogs` |
+| `test_read.py::SelectedItemJson.test_process_failures_stay_as_before_and_are_never_retried_on_another_path` | `TestProcessFailuresStayAsBeforeAndAreNeverRetriedOnAnotherPath` |
+| `test_read.py::SelectedItemJson.test_an_item_id_starting_with_a_dash_is_still_a_single_token_option_on_the_json_view` | `TestAnItemIDStartingWithADashIsStillASingleTokenOptionOnTheJSONView` |
+| `test_read.py::SelectedItemJson.test_scripted_port_results_for_a_login_read_follow_the_json_accounting` | `TestScriptedPortResultsForALoginReadFollowTheJSONAccounting` |
+| `test_read.py::Sessions.test_E1_locked_and_expired` | `TestE1LockedAndExpired` |
+| `test_read.py::Sessions.test_E2_unknown_session_is_upstream_and_stderr_stays_out` | `TestE2UnknownSessionIsUpstreamAndStderrStaysOut` |
+| `test_read.py::Sessions.test_permission_and_other_classes` | `TestPermissionAndOtherClasses` |
+| `test_read.py::Sessions.test_E3_reads_only_ever_run_item_view` | `TestE3ReadsOnlyEverRunItemView` |
+| `test_read.py::PortResults.test_I1_limit_and_timeout_deliver_nothing_even_if_the_output_looks_valid` | `TestI1LimitAndTimeoutDeliverNothingEvenIfTheOutputLooksValid` |
+| `test_read.py::PortResults.test_I1_spawn_failure_and_runner_exception_are_upstream` | `TestI1SpawnFailureAndRunnerExceptionAreUpstream` |
+| `test_read.py::PortResults.test_I1_malformed_and_unclassified_output` | `TestI1MalformedAndUnclassifiedOutput` |
+| `test_read.py::PortResults.test_I1_contained_false_with_validated_output_still_delivers_the_value` | `TestI1ContainedFalseWithValidatedOutputStillDeliversTheValue` |
+| `test_read.py::PortResults.test_I1_contained_false_without_validated_output_is_upstream` | `TestI1ContainedFalseWithoutValidatedOutputIsUpstream` |
+| `test_read.py::PortResults.test_I1_nothing_is_retried` | `TestI1NothingIsRetried` |
+| `test_read.py::PortResults.test_I1_the_core_never_exposes_a_value_from_a_non_success_port_result` | `TestI1TheCoreNeverExposesAValueFromANonSuccessPortResult` |
+| `test_read.py::PortResults.test_I1_the_core_rechecks_stderr_and_value_size_against_its_own_budgets` | `TestI1TheCoreRechecksStderrAndValueSizeAgainstItsOwnBudgets` |
+| `test_read.py::PortResults.test_I1_a_port_that_returns_garbage_is_upstream_unavailable_and_exposes_no_value` | `TestI1APortThatReturnsGarbageIsUpstreamUnavailableAndExposesNoValue` |
+| `test_read.py::PortResults.test_I1_a_port_that_raises_is_upstream_without_text` | `TestI1APortThatRaisesIsUpstreamWithoutText` |
+| `test_read.py::Deadline.test_I1_a_late_fully_qualified_read_delivers_nothing` | `TestI1ALateFullyQualifiedReadDeliversNothing` |
+| `test_read.py::Deadline.test_I1_the_deadline_is_exclusive_at_remaining_zero` | `TestI1TheDeadlineIsExclusiveAtRemainingZero` |
+| `test_read.py::Deadline.test_I1_a_late_read_that_also_lost_containment_keeps_the_containment_precedence` | `TestI1ALateReadThatAlsoLostContainmentKeepsTheContainmentPrecedence` |
+| `test_read.py::Deadline.test_I1_a_non_positive_remaining_time_is_never_dispatched` | `TestI1ANonPositiveRemainingTimeIsNeverDispatched` |
+| `test_read.py::Deadline.test_I1_an_already_expired_budget_is_refused_before_the_port` | `TestI1AnAlreadyExpiredBudgetIsRefusedBeforeThePort` |
+| `test_read.py::ValueFraming.test_A4_exactly_framed_values_are_delivered_unchanged` | `TestA4ExactlyFramedValuesAreDeliveredUnchanged` |
+| `test_read.py::ValueFraming.test_A4_a_fully_qualified_value_after_lost_containment_still_stands` | `TestA4AFullyQualifiedValueAfterLostContainmentStillStands` |
+| `test_read.py::ValueFraming.test_I1_lone_surrogates_are_not_a_representable_value` | `TestI1LoneSurrogatesAreNotARepresentableValue` |
+| `test_read.py::ValueFraming.test_I1_consumption_must_cover_the_utf8_bytes_plus_the_two_quotes` | `TestI1ConsumptionMustCoverTheUTF8BytesPlusTheTwoQuotes` |
+| `test_read.py::ValueFraming.test_I1_over_budget_stays_resource_limit_before_framing_is_judged` | `TestI1OverBudgetStaysResourceLimitBeforeFramingIsJudged` |
+| `test_read.py::ValueFraming.test_I1_non_str_values_and_other_completions_remain_fail_closed` | `TestI1NonStrValuesAndOtherCompletionsRemainFailClosed` |
+| `test_read.py::Concurrency.test_I3_read_on_a_new_directory_completes_while_the_old_directory_read_is_blocked` | `TestI3ReadOnANewDirectoryCompletesWhileTheOldDirectoryReadIsBlocked` |
+| `test_read.py::Concurrency.test_D3_config_changes_while_waiting_for_the_slot_are_refused_before_the_port_call` | `TestD3ConfigChangesWhileWaitingForTheSlotAreRefusedBeforeThePortCall` |
+| `test_read.py::Concurrency.test_I2_fifth_concurrent_read_is_refused_and_slots_are_released_afterwards` | `TestI2FifthConcurrentReadIsRefusedAndSlotsAreReleasedAfterwards` |
+| `test_read.py::Concurrency.test_I2_slot_wait_expiry_for_a_read` | `TestI2SlotWaitExpiryForARead` |
+| `test_read.py::Concurrency.test_discovery_and_read_share_the_same_directory_slot_and_cap` | `TestDiscoveryAndReadShareTheSameDirectorySlotAndCap` |
+| `test_selected_read.py::Returns.test_each_field_returns_exactly_its_value` | `TestEachFieldReturnsExactlyItsValue` |
+| `test_selected_read.py::Returns.test_the_value_keeps_leading_and_trailing_whitespace` | `TestTheValueKeepsLeadingAndTrailingWhitespace` |
+| `test_selected_read.py::Returns.test_the_note_body_is_returned_whole` | `TestTheNoteBodyIsReturnedWhole` |
+| `test_selected_read.py::Returns.test_the_same_argv_as_the_tool_path` | `TestTheSameArgvAsTheToolPath` |
+| `test_selected_read.py::Refusals.test_vault_denial_refuses_before_any_runner_call` | `TestVaultDenialRefusesBeforeAnyRunnerCall` |
+| `test_selected_read.py::Refusals.test_field_denial_refuses_before_any_runner_call` | `TestFieldDenialRefusesBeforeAnyRunnerCall` |
+| `test_selected_read.py::Refusals.test_the_permission_is_read_from_the_current_file_on_each_call` | `TestThePermissionIsReadFromTheCurrentFileOnEachCall` |
+| `test_selected_read.py::Refusals.test_an_item_of_another_vault_or_unknown_id_is_refused` | `TestAnItemOfAnotherVaultOrUnknownIDIsRefused` |
+| `test_selected_read.py::Refusals.test_the_wrong_type_is_refused` | `TestTheWrongTypeIsRefused` |
+| `test_selected_read.py::Refusals.test_bad_ids_are_invalid_requests` | `TestBadIDsAreInvalidRequests` |
+| `test_selected_read.py::NoLeaks.test_a_returned_value_is_in_no_log_and_no_argv` | `TestAReturnedValueIsInNoLogAndNoArgv` |
+| `test_selected_read.py::NoLeaks.test_exception_text_carries_only_the_fixed_outcome_and_code` | `TestExceptionTextCarriesOnlyTheFixedOutcomeAndCode` |
+| `test_selected_read.py::Bootstrap.test_without_a_backend_every_read_fails_closed_and_nothing_is_logged` | `TestWithoutABackendEveryReadFailsClosedAndNothingIsLogged` |
+| `test_read_title.py::Accepted.test_a_correct_unique_title_returns_the_value_after_one_listing_and_one_get` | `TestACorrectUniqueTitleReturnsTheValueAfterOneListingAndOneGet` |
+| `test_read_title.py::Accepted.test_the_value_is_the_one_the_call_without_a_title_returns` | `TestTheValueIsTheOneTheCallWithoutATitleReturns` |
+| `test_read_title.py::Accepted.test_the_search_permission_is_not_needed_to_read_the_title_for_the_check` | `TestTheSearchPermissionIsNotNeededToReadTheTitleForTheCheck` |
+| `test_read_title.py::Accepted.test_a_title_that_only_looks_like_another_items_is_not_a_duplicate` | `TestATitleThatOnlyLooksLikeAnotherItemsIsNotADuplicate` |
+| `test_read_title.py::Accepted.test_a_same_title_in_another_vault_is_not_a_duplicate` | `TestASameTitleInAnotherVaultIsNotADuplicate` |
+| `test_read_title.py::Refused.test_a_vault_without_the_titles_permission_refuses_every_title_the_same_and_asks_for_nothing` | `TestAVaultWithoutTheTitlesPermissionRefusesEveryTitleTheSameAndAsksForNothing` |
+| `test_read_title.py::Refused.test_a_title_that_differs_in_any_way_is_a_mismatch_and_nothing_is_read` | `TestATitleThatDiffersInAnyWayIsAMismatchAndNothingIsRead` |
+| `test_read_title.py::Refused.test_an_item_whose_title_another_active_item_has_is_refused_as_not_unique_and_nothing_is_read` | `TestAnItemWhoseTitleAnotherActiveItemHasIsRefusedAsNotUniqueAndNothingIsRead` |
+| `test_read_title.py::Refused.test_the_mismatch_is_checked_before_the_duplicate_and_a_missing_item_is_field_missing` | `TestTheMismatchIsCheckedBeforeTheDuplicateAndAMissingItemIsFieldMissing` |
+| `test_read_title.py::Refused.test_an_item_that_is_not_active_is_not_read` | `TestAnItemThatIsNotActiveIsNotRead` |
+| `test_read_title.py::Refused.test_a_title_cannot_be_used_on_the_read_permission_alone` | `TestATitleCannotBeUsedOnTheReadPermissionAlone` |
+| `test_read_title.py::Refused.test_a_listing_that_cannot_prove_it_is_complete_proves_no_uniqueness` | `TestAListingThatCannotProveItIsCompleteProvesNoUniqueness` |
+| `test_read_title.py::Refused.test_a_listing_that_fails_or_is_malformed_ends_the_call_before_any_value_is_read` | `TestAListingThatFailsOrIsMalformedEndsTheCallBeforeAnyValueIsRead` |
+| `test_read_title.py::Shape.test_a_call_without_a_title_or_with_a_bad_one_is_invalid_and_starts_nothing` | `TestACallWithoutATitleOrWithABadOneIsInvalidAndStartsNothing` |
+| `test_read_title.py::Shape.test_a_title_as_long_as_a_search_query_may_be_is_a_mismatch_not_a_shape_error` | `TestATitleAsLongAsASearchQueryMayBeIsAMismatchNotAShapeError` |
+| `test_read_title.py::Shape.test_the_title_check_is_no_argument_of_the_call` | `TestTheTitleCheckIsNoArgumentOfTheCall` |
+| `test_read_title.py::Bounds.test_a_request_over_the_size_limit_is_invalid_before_the_vault_is_looked_up` | `TestARequestOverTheSizeLimitIsInvalidBeforeTheVaultIsLookedUp` |
+| `test_read_title.py::Bounds.test_a_vault_name_or_reason_over_one_mebibyte_is_invalid_whatever_the_request_limit_is` | `TestAVaultNameOrReasonOverOneMebibyteIsInvalidWhateverTheRequestLimitIs` |
+| `test_read_title.py::Bounds.test_an_item_id_of_one_byte_is_a_valid_id` | `TestAnItemIDOfOneByteIsAValidID` |
+| `test_read_title.py::TitleListing.test_the_listing_is_made_in_the_bound_session_for_the_bound_vault` | `TestTheListingIsMadeInTheBoundSessionForTheBoundVault` |
+| `test_read_title.py::TitleListing.test_a_listing_that_returns_after_the_deadline_is_never_accepted_and_the_deadline_itself_is_late` | `TestAListingThatReturnsAfterTheDeadlineIsNeverAcceptedAndTheDeadlineItselfIsLate` |
+| `test_read_title.py::TitleListing.test_a_result_that_is_no_port_result_ends_the_call_as_upstream_unavailable` | `TestAResultThatIsNoPortResultEndsTheCallAsUpstreamUnavailable` |
+| `test_read_title.py::TitleListing.test_a_listing_that_lost_its_process_but_is_complete_and_valid_stands` | `TestAListingThatLostItsProcessButIsCompleteAndValidStands` |
+| `test_read_title.py::TitleListing.test_the_record_ceiling_counts_the_listing_from_zero` | `TestTheRecordCeilingCountsTheListingFromZero` |
+| `test_read_title.py::WithoutATitle.test_the_untitled_read_asks_for_the_item_only_and_takes_no_title` | `TestTheUntitledReadAsksForTheItemOnlyAndTakesNoTitle` |
+| `test_read_title.py::WithoutATitle.test_the_untitled_read_works_in_a_vault_without_titles` | `TestTheUntitledReadWorksInAVaultWithoutTitles` |
+| `test_read_title.py::WithoutATitle.test_the_titled_call_is_the_default` | `TestTheTitledCallIsTheDefault` |
+| `test_read_title.py::WithoutATitle.test_the_flag_changes_nothing_for_the_other_operations` | `TestTheFlagChangesNothingForTheOtherOperations` |
+| `test_note.py::SelectedNote.test_N1_value_is_byte_exact_for_awkward_notes` | `TestN1ValueIsByteExactForAwkwardNotes` |
+| `test_note.py::SelectedNote.test_N1_exact_json_argv_and_spec_for_a_note_read` | `TestN1ExactJSONArgvAndSpecForANoteRead` |
+| `test_note.py::SelectedNote.test_N1_item_id_starting_with_a_dash_is_a_single_token_option` | `TestN1ItemIDStartingWithADashIsASingleTokenOption` |
+| `test_note.py::SelectedNote.test_N1_the_second_vault_uses_its_own_bound_share` | `TestN1TheSecondVaultUsesItsOwnBoundShare` |
+| `test_note.py::SelectedNote.test_N1_log_record_is_the_standard_one_with_operation_read_note` | `TestN1LogRecordIsTheStandardOneWithOperationReadNote` |
+| `test_note.py::SelectedNote.test_N1_the_note_appears_only_in_the_value_field` | `TestN1TheNoteAppearsOnlyInTheValueField` |
+| `test_note.py::ScopeAndConfig.test_N2_config_accepts_note_body_and_status_lists_read_note` | `TestN2ConfigAcceptsNoteBodyAndStatusListsReadNote` |
+| `test_note.py::ScopeAndConfig.test_N2_a_note_is_readable_only_where_note_body_is_configured` | `TestN2ANoteIsReadableOnlyWhereNoteBodyIsConfigured` |
+| `test_note.py::ScopeAndConfig.test_N2_search_permission_is_not_note_permission_and_vice_versa` | `TestN2SearchPermissionIsNotNotePermissionAndViceVersa` |
+| `test_note.py::ScopeAndConfig.test_N2_login_permission_does_not_read_notes_and_note_permission_does_not_read_logins` | `TestN2LoginPermissionDoesNotReadNotesAndNotePermissionDoesNotReadLogins` |
+| `test_note.py::ScopeAndConfig.test_N2_read_login_still_refuses_the_note_selector` | `TestN2ReadLoginStillRefusesTheNoteSelector` |
+| `test_note.py::ScopeAndConfig.test_N2_scope_is_read_from_the_current_file` | `TestN2ScopeIsReadFromTheCurrentFile` |
+| `test_note.py::RequestShape.test_N2_unknown_and_upstream_arguments_are_invalid` | `TestN2UnknownAndUpstreamArgumentsAreInvalid` |
+| `test_note.py::RequestShape.test_N2_wrong_json_types_and_null` | `TestN2WrongJSONTypesAndNull` |
+| `test_note.py::RequestShape.test_N2_missing_required_keys` | `TestN2MissingRequiredKeys` |
+| `test_note.py::RequestShape.test_N2_item_id_bounds_and_forbidden_characters` | `TestN2ItemIDBoundsAndForbiddenCharacters` |
+| `test_note.py::RequestShape.test_N2_arguments_that_are_not_a_dict_and_oversize` | `TestN2ArgumentsThatAreNotADictAndOversize` |
+| `test_note.py::RequestShape.test_N2_reason_is_validated_then_discarded_and_confers_no_authority` | `TestN2ReasonIsValidatedThenDiscardedAndConfersNoAuthority` |
+| `test_note.py::Binding.test_N3_every_other_item_type_is_field_missing_and_never_leaks_its_content` | `TestN3EveryOtherItemTypeIsFieldMissingAndNeverLeaksItsContent` |
+| `test_note.py::Binding.test_N3_a_returned_item_with_another_identity_is_a_scope_failure` | `TestN3AReturnedItemWithAnotherIdentityIsAScopeFailure` |
+| `test_note.py::Binding.test_N3_schema_is_judged_before_identity_including_the_note_unit_payload` | `TestN3SchemaIsJudgedBeforeIdentityIncludingTheNoteUnitPayload` |
+| `test_note.py::Binding.test_N3_identity_is_judged_before_type` | `TestN3IdentityIsJudgedBeforeType` |
+| `test_note.py::Binding.test_N3_an_item_id_of_another_share_is_a_qualified_item_not_resolved` | `TestN3AnItemIDOfAnotherShareIsAQualifiedItemNotResolved` |
+| `test_note.py::Binding.test_N3_item_state_is_validated_not_filtered` | `TestN3ItemStateIsValidatedNotFiltered` |
+| `test_note.py::BuiltinOnly.test_N4_custom_fields_named_like_a_note_are_never_selected` | `TestN4CustomFieldsNamedLikeANoteAreNeverSelected` |
+| `test_note.py::BuiltinOnly.test_N4_a_timestamp_custom_field_and_many_custom_fields_do_not_matter` | `TestN4ATimestampCustomFieldAndManyCustomFieldsDoNotMatter` |
+| `test_note.py::BuiltinOnly.test_N4_an_empty_builtin_note_is_a_successful_empty_string_never_a_fallback` | `TestN4AnEmptyBuiltinNoteIsASuccessfulEmptyStringNeverAFallback` |
+| `test_note.py::BuiltinOnly.test_N4_a_custom_item_section_field_named_note_does_not_turn_a_custom_item_into_a_note` | `TestN4ACustomItemSectionFieldNamedNoteDoesNotTurnACustomItemIntoANote` |
+| `test_note.py::BuiltinOnly.test_N4_absent_null_or_mistyped_builtin_note_is_a_schema_failure` | `TestN4AbsentNullOrMistypedBuiltinNoteIsASchemaFailure` |
+| `test_note.py::StrictSchema.test_N5_raw_stdout_defects_are_schema_failures_with_no_value` | `TestN5RawStdoutDefectsAreSchemaFailuresWithNoValue` |
+| `test_note.py::StrictSchema.test_N5_missing_extra_and_mistyped_schema_paths_are_schema_failures` | `TestN5MissingExtraAndMistypedSchemaPathsAreSchemaFailures` |
+| `test_note.py::StrictSchema.test_N5_valid_variations_are_accepted` | `TestN5ValidVariationsAreAccepted` |
+| `test_note.py::StrictSchema.test_N5_key_order_and_whitespace_do_not_matter` | `TestN5KeyOrderAndWhitespaceDoNotMatter` |
+| `test_note.py::StrictSchema.test_N5_a_surrogate_pair_escape_is_one_character_and_escapes_are_decoded` | `TestN5ASurrogatePairEscapeIsOneCharacterAndEscapesAreDecoded` |
+| `test_note.py::Budgets.test_N6_item_json_larger_than_the_note_limit_but_within_its_own_budget_is_delivered` | `TestN6ItemJSONLargerThanTheNoteLimitButWithinItsOwnBudgetIsDelivered` |
+| `test_note.py::Budgets.test_N6_item_json_exactly_at_the_budget_is_delivered_one_byte_more_is_not` | `TestN6ItemJSONExactlyAtTheBudgetIsDeliveredOneByteMoreIsNot` |
+| `test_note.py::Budgets.test_N6_note_exactly_at_the_value_limit_is_delivered_one_byte_more_is_not` | `TestN6NoteExactlyAtTheValueLimitIsDeliveredOneByteMoreIsNot` |
+| `test_note.py::Budgets.test_N6_oversize_stdout_and_stderr_deliver_nothing` | `TestN6OversizeStdoutAndStderrDeliverNothing` |
+| `test_note.py::Budgets.test_N6_stderr_exactly_at_its_limit_is_within_budget` | `TestN6StderrExactlyAtItsLimitIsWithinBudget` |
+| `test_note.py::Budgets.test_N6_smaller_core_limits_apply_to_both_budgets` | `TestN6SmallerCoreLimitsApplyToBothBudgets` |
+| `test_note.py::Budgets.test_N6_the_core_rechecks_the_value_size_and_accounting_against_its_own_budgets` | `TestN6TheCoreRechecksTheValueSizeAndAccountingAgainstItsOwnBudgets` |
+| `test_note.py::Budgets.test_N6_consumption_cannot_be_smaller_than_the_value_it_claims_to_have_read` | `TestN6ConsumptionCannotBeSmallerThanTheValueItClaimsToHaveRead` |
+| `test_note.py::Budgets.test_N6_unrepresentable_or_non_text_values_are_schema_failures` | `TestN6UnrepresentableOrNonTextValuesAreSchemaFailures` |
+| `test_note.py::Budgets.test_N6_other_completions_never_expose_a_value` | `TestN6OtherCompletionsNeverExposeAValue` |
+| `test_note.py::ProcessFailures.test_N7_spawn_failure_and_runner_exception_are_upstream_without_text` | `TestN7SpawnFailureAndRunnerExceptionAreUpstreamWithoutText` |
+| `test_note.py::ProcessFailures.test_N7_unclassified_and_classified_errors` | `TestN7UnclassifiedAndClassifiedErrors` |
+| `test_note.py::ProcessFailures.test_N7_containment_follows_the_validated_read_rule` | `TestN7ContainmentFollowsTheValidatedReadRule` |
+| `test_note.py::ProcessFailures.test_N7_a_lost_process_never_vouches_for_a_wrong_item` | `TestN7ALostProcessNeverVouchesForAWrongItem` |
+| `test_note.py::ProcessFailures.test_N7_nothing_is_retried_and_only_the_json_view_form_ever_runs` | `TestN7NothingIsRetriedAndOnlyTheJSONViewFormEverRuns` |
+| `test_note.py::Deadline.test_N7_a_late_fully_qualified_note_delivers_nothing` | `TestN7ALateFullyQualifiedNoteDeliversNothing` |
+| `test_note.py::Deadline.test_N7_the_deadline_is_exclusive_at_remaining_zero` | `TestN7TheDeadlineIsExclusiveAtRemainingZero` |
+| `test_note.py::Deadline.test_N7_a_late_note_that_also_lost_containment_keeps_the_containment_precedence` | `TestN7ALateNoteThatAlsoLostContainmentKeepsTheContainmentPrecedence` |
+| `test_note.py::Deadline.test_N7_the_port_request_carries_the_bound_ids_and_a_positive_allowance` | `TestN7ThePortRequestCarriesTheBoundIDsAndAPositiveAllowance` |
+| `test_note.py::Eligibility.test_N9_no_contract_listing_read_note_no_host_no_port_or_two_contracts_is_capability_disabled` | `TestN9NoContractListingReadNoteNoHostNoPortOrTwoContractsIsCapabilityDisabled` |
+| `test_note.py::Eligibility.test_N9_a_note_read_needs_no_selector_token_and_a_login_selector_map_does_not_enable_it` | `TestN9ANoteReadNeedsNoSelectorTokenAndALoginSelectorMapDoesNotEnableIt` |
+| `test_note.py::Eligibility.test_N9_status_enabled_follows_the_contract_operations` | `TestN9StatusEnabledFollowsTheContractOperations` |
+| `test_note.py::Eligibility.test_N9_status_for_a_note_only_vault_lists_no_login_operation` | `TestN9StatusForANoteOnlyVaultListsNoLoginOperation` |
+| `test_note.py::Journey.test_N9_a_correct_note_gets_200_a_wrong_one_401_and_a_refused_read_never_reaches_the_transport` | `TestN9ACorrectNoteGets200AWrongOne401AndARefusedReadNeverReachesTheTransport` |
+| `test_note.py::Journey.test_N9_login_and_discovery_journeys_are_unchanged_beside_the_note_tool` | `TestN9LoginAndDiscoveryJourneysAreUnchangedBesideTheNoteTool` |
+| `test_note.py::Concurrency.test_N9_config_changes_while_waiting_for_the_slot_are_refused_before_the_port_call` | `TestN9ConfigChangesWhileWaitingForTheSlotAreRefusedBeforeThePortCall` |
+| `test_note.py::Concurrency.test_N9_a_note_read_on_a_new_directory_completes_while_the_old_directory_read_is_blocked` | `TestN9ANoteReadOnANewDirectoryCompletesWhileTheOldDirectoryReadIsBlocked` |
+| `test_note.py::Concurrency.test_N9_fifth_concurrent_call_is_refused_and_slots_are_released_afterwards` | `TestN9FifthConcurrentCallIsRefusedAndSlotsAreReleasedAfterwards` |
+| `test_note.py::Concurrency.test_N9_slot_wait_expiry_for_a_note_read` | `TestN9SlotWaitExpiryForANoteRead` |
+| `test_note.py::Concurrency.test_N9_login_discovery_and_note_reads_share_the_same_directory_slot_and_cap` | `TestN9LoginDiscoveryAndNoteReadsShareTheSameDirectorySlotAndCap` |
+| `test_note.py::LeakSweep.test_N8_unselected_sentinels_are_absent_from_receipts_logs_argv_and_reprs` | `TestN8UnselectedSentinelsAreAbsentFromReceiptsLogsArgvAndReprs` |
+| `test_note.py::LeakSweep.test_N8_adapter_results_and_process_outcomes_carry_and_show_only_the_note` | `TestN8AdapterResultsAndProcessOutcomesCarryAndShowOnlyTheNote` |
+| `test_note.py::LeakSweep.test_N8_no_component_retains_the_document_or_the_note_after_a_call` | `TestN8NoComponentRetainsTheDocumentOrTheNoteAfterACall` |
+| `test_note.py::LeakSweep.test_N8_every_failed_result_carries_no_value_and_no_text` | `TestN8EveryFailedResultCarriesNoValueAndNoText` |
+| `test_note.py::AdapterBoundary.test_N3_the_adapter_refuses_a_request_its_contract_or_selector_does_not_allow_without_running_anything` | `TestN3TheAdapterRefusesARequestItsContractOrSelectorDoesNotAllowWithoutRunningAnything` |
+| `test_note.py::AdapterBoundary.test_N3_without_a_bound_vault_id_the_returned_item_cannot_be_bound_and_is_not_delivered` | `TestN3WithoutABoundVaultIDTheReturnedItemCannotBeBoundAndIsNotDelivered` |
+| `test_note.py::AdapterBoundary.test_N3_the_returned_item_is_bound_to_the_requests_ids_not_to_the_configuration` | `TestN3TheReturnedItemIsBoundToTheRequestsIDsNotToTheConfiguration` |
+| `test_write.py::Create.test_a_login_create_sends_the_content_on_stdin_only_and_identifies_the_new_item` | `TestALoginCreateSendsTheContentOnStdinOnlyAndIdentifiesTheNewItem` |
+| `test_write.py::Create.test_a_note_create_sends_title_and_body_on_stdin_only` | `TestANoteCreateSendsTitleAndBodyOnStdinOnly` |
+| `test_write.py::Create.test_a_title_only_create_and_an_empty_value_are_allowed` | `TestATitleOnlyCreateAndAnEmptyValueAreAllowed` |
+| `test_write.py::Create.test_awkward_values_reach_the_cli_exactly_and_never_the_argv` | `TestAwkwardValuesReachTheCLIExactlyAndNeverTheArgv` |
+| `test_write.py::Create.test_the_created_item_can_be_read_back_with_the_existing_read_tools` | `TestTheCreatedItemCanBeReadBackWithTheExistingReadTools` |
+| `test_write.py::Create.test_create_needs_neither_search_nor_read_permission` | `TestCreateNeedsNeitherSearchNorReadPermission` |
+| `test_write.py::Create.test_a_create_lands_in_the_vault_named_by_its_key_only` | `TestACreateLandsInTheVaultNamedByItsKeyOnly` |
+| `test_write.py::Create.test_the_log_record_carries_the_operation_and_outcome_but_no_content` | `TestTheLogRecordCarriesTheOperationAndOutcomeButNoContent` |
+| `test_write.py::Create.test_the_bare_id_the_cli_prints_becomes_the_item_id_bound_to_the_requested_vault_only` | `TestTheBareIDTheCLIPrintsBecomesTheItemIDBoundToTheRequestedVaultOnly` |
+| `test_write.py::Create.test_anything_but_one_bare_id_line_still_proves_the_create_by_the_exit_and_omits_the_id` | `TestAnythingButOneBareIDLineStillProvesTheCreateByTheExitAndOmitsTheID` |
+| `test_write.py::Create.test_a_json_document_that_names_another_share_is_never_trusted_and_changes_no_outcome` | `TestAJSONDocumentThatNamesAnotherShareIsNeverTrustedAndChangesNoOutcome` |
+| `test_write.py::Create.test_the_binding_says_requested_and_a_readback_confirms_the_id_in_that_vault_only` | `TestTheBindingSaysRequestedAndAReadbackConfirmsTheIDInThatVaultOnly` |
+| `test_write.py::Scope.test_create_is_off_unless_its_own_flag_is_true_and_update_never_enables_it` | `TestCreateIsOffUnlessItsOwnFlagIsTrueAndUpdateNeverEnablesIt` |
+| `test_write.py::Scope.test_the_create_flag_is_per_vault` | `TestTheCreateFlagIsPerVault` |
+| `test_write.py::Scope.test_unknown_vaults_and_other_vault_ids_are_refused_before_dispatch` | `TestUnknownVaultsAndOtherVaultIDsAreRefusedBeforeDispatch` |
+| `test_write.py::Scope.test_permissions_are_read_from_the_current_file_on_every_call` | `TestPermissionsAreReadFromTheCurrentFileOnEveryCall` |
+| `test_write.py::Scope.test_no_backend_or_unbound_operation_is_capability_disabled_and_starts_nothing` | `TestNoBackendOrUnboundOperationIsCapabilityDisabledAndStartsNothing` |
+| `test_write.py::Scope.test_write_flags_must_be_booleans_and_unknown_vault_keys_stay_invalid` | `TestWriteFlagsMustBeBooleansAndUnknownVaultKeysStayInvalid` |
+| `test_write.py::Scope.test_status_lists_each_write_operation_only_where_its_flag_is_on` | `TestStatusListsEachWriteOperationOnlyWhereItsFlagIsOn` |
+| `test_write.py::Requests.test_malformed_create_requests_are_refused_before_dispatch` | `TestMalformedCreateRequestsAreRefusedBeforeDispatch` |
+| `test_write.py::Requests.test_a_note_create_accepts_only_the_note_selector_and_a_login_create_only_login_selectors` | `TestANoteCreateAcceptsOnlyTheNoteSelectorAndALoginCreateOnlyLoginSelectors` |
+| `test_write.py::Requests.test_non_dict_arguments_are_invalid` | `TestNonDictArgumentsAreInvalid` |
+| `test_write.py::Requests.test_the_reason_is_validated_then_discarded` | `TestTheReasonIsValidatedThenDiscarded` |
+| `test_write.py::Outcomes.test_a_timeout_after_the_create_was_committed_is_uncertain_and_never_retried` | `TestATimeoutAfterTheCreateWasCommittedIsUncertainAndNeverRetried` |
+| `test_write.py::Outcomes.test_every_unproved_ending_is_uncertain_with_exactly_one_spawn` | `TestEveryUnprovedEndingIsUncertainWithExactlyOneSpawn` |
+| `test_write.py::Outcomes.test_a_start_whose_input_was_not_fully_handed_to_the_child_is_uncertain_even_on_exit_zero` | `TestAStartWhoseInputWasNotFullyHandedToTheChildIsUncertainEvenOnExitZero` |
+| `test_write.py::Outcomes.test_short_input_never_turns_into_made_for_any_ending_or_kind` | `TestShortInputNeverTurnsIntoMadeForAnyEndingOrKind` |
+| `test_write.py::Outcomes.test_a_proving_error_class_still_wins_over_short_input` | `TestAProvingErrorClassStillWinsOverShortInput` |
+| `test_write.py::Outcomes.test_a_qualified_class_that_does_not_prove_no_change_stays_uncertain` | `TestAQualifiedClassThatDoesNotProveNoChangeStaysUncertain` |
+| `test_write.py::Outcomes.test_a_qualified_class_that_proves_no_change_maps_by_category` | `TestAQualifiedClassThatProvesNoChangeMapsByCategory` |
+| `test_write.py::Outcomes.test_a_proving_class_with_a_non_exit_ending_is_still_uncertain` | `TestAProvingClassWithANonExitEndingIsStillUncertain` |
+| `test_write.py::Outcomes.test_a_process_that_never_started_changes_nothing` | `TestAProcessThatNeverStartedChangesNothing` |
+| `test_write.py::Outcomes.test_lost_containment_does_not_downgrade_a_proved_success` | `TestLostContainmentDoesNotDowngradeAProvedSuccess` |
+| `test_write.py::Outcomes.test_scripted_port_results_follow_the_write_rules` | `TestScriptedPortResultsFollowTheWriteRules` |
+| `test_write.py::UncertainPort.test_a_port_that_raises_after_it_was_called_is_an_unproved_write_for_both_kinds` | `TestAPortThatRaisesAfterItWasCalledIsAnUnprovedWriteForBothKinds` |
+| `test_write.py::UncertainPort.test_the_log_of_a_raising_port_carries_neither_the_exception_nor_the_content` | `TestTheLogOfARaisingPortCarriesNeitherTheExceptionNorTheContent` |
+| `test_write.py::UncertainPort.test_a_result_that_is_not_a_write_result_is_an_unproved_write` | `TestAResultThatIsNotAWriteResultIsAnUnprovedWrite` |
+| `test_write.py::UncertainPort.test_a_result_with_an_unknown_dispatch_is_an_unproved_write` | `TestAResultWithAnUnknownDispatchIsAnUnprovedWrite` |
+| `test_write.py::UncertainPort.test_a_valid_not_started_result_is_the_only_port_answer_that_proves_no_change` | `TestAValidNotStartedResultIsTheOnlyPortAnswerThatProvesNoChange` |
+| `test_write.py::UncertainPort.test_positive_control_a_valid_started_success_is_still_made_with_the_id` | `TestPositiveControlAValidStartedSuccessIsStillMadeWithTheID` |
+| `test_write.py::UncertainPort.test_a_started_write_with_an_unproved_ending_is_still_uncertain_through_the_scripted_port` | `TestAStartedWriteWithAnUnprovedEndingIsStillUncertainThroughTheScriptedPort` |
+| `test_write.py::UncertainPort.test_every_refusal_before_the_port_is_called_stays_no_change_and_never_calls_it` | `TestEveryRefusalBeforeThePortIsCalledStaysNoChangeAndNeverCallsIt` |
+| `test_write.py::UncertainPort.test_a_raising_port_for_an_update_the_contract_claims_is_also_unproved` | `TestARaisingPortForAnUpdateTheContractClaimsIsAlsoUnproved` |
+| `test_write.py::UncertainPort.test_the_short_input_fix_still_holds_through_the_real_adapter` | `TestTheShortInputFixStillHoldsThroughTheRealAdapter` |
+| `test_write.py::UpdateBoundary.test_update_is_off_unless_its_own_flag_is_true` | `TestUpdateIsOffUnlessItsOwnFlagIsTrue` |
+| `test_write.py::UpdateBoundary.test_with_the_flag_on_update_is_capability_disabled_and_starts_nothing` | `TestWithTheFlagOnUpdateIsCapabilityDisabledAndStartsNothing` |
+| `test_write.py::UpdateBoundary.test_update_requests_are_validated_before_anything_else` | `TestUpdateRequestsAreValidatedBeforeAnythingElse` |
+| `test_trash_list_restore.py::Contract.test_both_operations_are_bound_by_the_community_contract_only_and_its_identity_is_unchanged` | `TestBothOperationsAreBoundByTheCommunityContractOnlyAndItsIdentityIsUnchanged` |
+| `test_trash_list_restore.py::Contract.test_no_permanent_deletion_operation_exists` | `TestNoPermanentDeletionOperationExists` |
+| `test_trash_list_restore.py::ArgvShapes.test_the_two_new_shapes_are_exact_and_the_builders_make_only_them` | `TestTheTwoNewShapesAreExactAndTheBuildersMakeOnlyThem` |
+| `test_trash_list_restore.py::ArgvShapes.test_no_other_trash_shape_can_be_expressed` | `TestNoOtherTrashShapeCanBeExpressed` |
+| `test_trash_list_restore.py::ArgvShapes.test_stdin_is_never_allowed_for_either_shape` | `TestStdinIsNeverAllowedForEitherShape` |
+| `test_trash_list_restore.py::TrashList.test_the_answer_holds_exactly_the_vaults_trashed_ids_titles_and_types_and_no_secret_value` | `TestTheAnswerHoldsExactlyTheVaultsTrashedIDsTitlesAndTypesAndNoSecretValue` |
+| `test_trash_list_restore.py::TrashList.test_each_row_is_judged_alone_the_title_of_an_unnamed_row_is_empty_and_the_order_is_by_id` | `TestEachRowIsJudgedAloneTheTitleOfAnUnnamedRowIsEmptyAndTheOrderIsByID` |
+| `test_trash_list_restore.py::TrashList.test_both_settings_are_needed_and_nothing_starts_without_them` | `TestBothSettingsAreNeededAndNothingStartsWithoutThem` |
+| `test_trash_list_restore.py::TrashList.test_status_lists_the_operation_only_where_both_settings_are_on` | `TestStatusListsTheOperationOnlyWhereBothSettingsAreOn` |
+| `test_trash_list_restore.py::TrashList.test_a_row_of_another_share_is_a_scope_failure_as_in_the_item_listing_and_nothing_is_shown` | `TestARowOfAnotherShareIsAScopeFailureAsInTheItemListingAndNothingIsShown` |
+| `test_trash_list_restore.py::TrashList.test_a_row_that_is_not_trashed_is_malformed` | `TestARowThatIsNotTrashedIsMalformed` |
+| `test_trash_list_restore.py::TrashList.test_the_strict_row_and_envelope_rules_of_the_item_listing_apply` | `TestTheStrictRowAndEnvelopeRulesOfTheItemListingApply` |
+| `test_trash_list_restore.py::TrashList.test_two_rows_with_one_id_and_different_content_are_refused` | `TestTwoRowsWithOneIDAndDifferentContentAreRefused` |
+| `test_trash_list_restore.py::TrashList.test_a_listing_the_producer_marks_partial_is_incomplete_but_still_shows_what_it_listed` | `TestAListingTheProducerMarksPartialIsIncompleteButStillShowsWhatItListed` |
+| `test_trash_list_restore.py::TrashList.test_a_valid_empty_trash_is_complete_but_an_unreadable_vault_is_not` | `TestAValidEmptyTrashIsCompleteButAnUnreadableVaultIsNot` |
+| `test_trash_list_restore.py::TrashList.test_an_empty_trash_with_a_partial_mark_or_an_inconsistent_total_is_not_complete` | `TestAnEmptyTrashWithAPartialMarkOrAnInconsistentTotalIsNotComplete` |
+| `test_trash_list_restore.py::TrashList.test_more_than_a_hundred_entries_are_cut_and_said_to_be_incomplete` | `TestMoreThanAHundredEntriesAreCutAndSaidToBeIncomplete` |
+| `test_trash_list_restore.py::TrashList.test_a_failing_cli_is_never_an_answer_and_is_asked_exactly_once` | `TestAFailingCLIIsNeverAnAnswerAndIsAskedExactlyOnce` |
+| `test_trash_list_restore.py::TrashList.test_the_vault_pair_is_verified_first_and_a_mismatch_lists_nothing` | `TestTheVaultPairIsVerifiedFirstAndAMismatchListsNothing` |
+| `test_trash_list_restore.py::TrashList.test_a_request_names_a_vault_and_a_reason_and_nothing_else` | `TestARequestNamesAVaultAndAReasonAndNothingElse` |
+| `test_trash_list_restore.py::TrashList.test_the_official_backend_does_not_offer_it` | `TestTheOfficialBackendDoesNotOfferIt_Restore`, `TestTheOfficialBackendDoesNotOfferIt_TrashList` |
+| `test_trash_list_restore.py::TrashList.test_the_log_record_names_no_item_title_or_value` | `TestTheLogRecordNamesNoItemTitleOrValue` |
+| `test_trash_list_restore.py::Restore.test_one_trashed_item_comes_back_and_every_other_item_is_untouched` | `TestOneTrashedItemComesBackAndEveryOtherItemIsUntouched` |
+| `test_trash_list_restore.py::Restore.test_a_restored_item_is_active_again_and_a_trash_restore_round_trip_changes_nothing_else` | `TestARestoredItemIsActiveAgainAndATrashRestoreRoundTripChangesNothingElse` |
+| `test_trash_list_restore.py::Restore.test_the_trash_setting_alone_authorizes_it_and_nothing_else_does` | `TestTheTrashSettingAloneAuthorizesItAndNothingElseDoes` |
+| `test_trash_list_restore.py::Restore.test_status_lists_the_operation_only_where_the_setting_is_on` | `TestStatusListsTheOperationOnlyWhereTheSettingIsOn` |
+| `test_trash_list_restore.py::Restore.test_the_target_must_be_the_trashed_item_asked_for_before_anything_is_restored` | `TestTheTargetMustBeTheTrashedItemAskedForBeforeAnythingIsRestored` |
+| `test_trash_list_restore.py::Restore.test_an_unproved_restore_is_uncertain_after_exactly_one_attempt` | `TestAnUnprovedRestoreIsUncertainAfterExactlyOneAttempt` |
+| `test_trash_list_restore.py::Restore.test_exit_zero_proves_a_restore_only_together_with_the_producers_own_matching_result_object` | `TestExitZeroProvesARestoreOnlyTogetherWithTheProducersOwnMatchingResultObject` |
+| `test_trash_list_restore.py::Restore.test_a_request_may_name_a_vault_and_an_item_and_nothing_else` | `TestARequestMayNameAVaultAndAnItemAndNothingElse` |
+| `test_trash_list_restore.py::Restore.test_the_official_backend_does_not_offer_it` | `TestTheOfficialBackendDoesNotOfferIt_Restore`, `TestTheOfficialBackendDoesNotOfferIt_TrashList` |
+| `test_trash_list_restore.py::Restore.test_the_log_record_names_no_item_title_or_value` | `TestTheLogRecordNamesNoItemTitleOrValue` |
+| `test_discovery.py::Found.test_A1_enumerate_one_vault_id_type_and_exact_argv` | `TestA1EnumerateOneVaultIdTypeAndExactArgv` |
+| `test_discovery.py::Found.test_A1_matches_carry_only_vault_id_type_and_never_upstream_ids_or_secrets` | `TestA1MatchesCarryOnlyVaultIdTypeAndNeverUpstreamIdsOrSecrets` |
+| `test_discovery.py::Found.test_A1_states_type_filter_and_normalized_state_order` | `TestA1StatesTypeFilterAndNormalizedStateOrder` |
+| `test_discovery.py::Found.test_A1_vaults_listed_in_request_order_matches_sorted_by_upstream_ids` | `TestA1VaultsListedInRequestOrderMatchesSortedByUpstreamIds` |
+| `test_discovery.py::Found.test_A1_ids_are_ordinal_sorted` | `TestA1IdsAreOrdinalSorted` |
+| `test_discovery.py::Found.test_A2_title_exact_found_single_identity_and_title_only_with_id_type_title` | `TestA2TitleExactFoundSingleIdentityAndTitleOnlyWithIdTypeTitle` |
+| `test_discovery.py::Found.test_A2_item_id_exact_found_and_title_gated_by_projection` | `TestA2ItemIdExactFoundAndTitleGatedByProjection` |
+| `test_discovery.py::Found.test_A2_item_id_exact_does_not_match_other_vaults_or_trashed_by_default` | `TestA2ItemIdExactDoesNotMatchOtherVaultsOrTrashedByDefault` |
+| `test_discovery.py::Found.test_A2_comparison_is_exact_code_point_equality` | `TestA2ComparisonIsExactCodePointEquality` |
+| `test_discovery.py::Found.test_A3_complete_lookup_without_match_is_not_found` | `TestA3CompleteLookupWithoutMatchIsNotFound` |
+| `test_discovery.py::Disabled.test_disabled_discover_carries_empty_matches_and_null_contract_coverage` | `TestDisabledDiscoverCarriesEmptyMatchesAndNullContractCoverage` |
+| `test_discovery.py::Disabled.test_disabled_when_the_operation_is_missing_from_the_contract` | `TestDisabledWhenTheOperationIsMissingFromTheContract` |
+| `test_discovery.py::Disabled.test_disabled_with_two_eligible_contracts_or_no_port` | `TestDisabledWithTwoEligibleContractsOrNoPort` |
+| `test_discovery.py::Scope.test_B1_unconfigured_vault_is_denied_and_not_echoed` | `TestB1UnconfiguredVaultIsDeniedAndNotEchoed` |
+| `test_discovery.py::Scope.test_B1_search_off_denies_even_a_valid_request` | `TestB1SearchOffDeniesEvenAValidRequest` |
+| `test_discovery.py::Scope.test_B1_titles_off_denies_title_projection_and_title_query_for_the_whole_request` | `TestB1TitlesOffDeniesTitleProjectionAndTitleQueryForTheWholeRequest` |
+| `test_discovery.py::Scope.test_B1_scope_is_read_from_the_current_file_not_cached` | `TestB1ScopeIsReadFromTheCurrentFileNotCached` |
+| `test_discovery.py::Scope.test_B1_read_permission_is_not_search_permission` | `TestB1ReadPermissionIsNotSearchPermission` |
+| `test_discovery.py::Scope.test_B1_scope_precedes_eligibility` | `TestB1ScopePrecedesEligibility` |
+| `test_discovery.py::Scope.test_B1_invalid_config_precedes_scope` | `TestB1InvalidConfigPrecedesScope` |
+| `test_discovery.py::Shape.test_B2_unknown_and_upstream_arguments` | `TestB2UnknownAndUpstreamArguments` |
+| `test_discovery.py::Shape.test_B2_wrong_json_types_and_null_for_every_field` | `TestB2WrongJsonTypesAndNullForEveryField` |
+| `test_discovery.py::Shape.test_B2_limit_bounds` | `TestB2LimitBounds` |
+| `test_discovery.py::Shape.test_B2_query_rules_per_mode` | `TestB2QueryRulesPerMode` |
+| `test_discovery.py::Shape.test_B2_item_id_exact_needs_exactly_one_vault` | `TestB2ItemIdExactNeedsExactlyOneVault` |
+| `test_discovery.py::Shape.test_B2_vault_list_rules` | `TestB2VaultListRules` |
+| `test_discovery.py::Shape.test_B2_enum_values` | `TestB2EnumValues` |
+| `test_discovery.py::Shape.test_B2_missing_required_keys` | `TestB2MissingRequiredKeys` |
+| `test_discovery.py::Shape.test_B2_arguments_that_are_not_a_dict` | `TestB2ArgumentsThatAreNotADict` |
+| `test_discovery.py::Shape.test_B2_oversize_request` | `TestB2OversizeRequest` |
+| `test_discovery.py::Shape.test_B2_invalid_unicode_and_control_characters` | `TestB2InvalidUnicodeAndControlCharacters` |
+| `test_discovery.py::Shape.test_B2_shape_precedes_reason_snapshot_and_scope` | `TestB2ShapePrecedesReasonSnapshotAndScope` |
+| `test_discovery.py::Shape.test_B2_non_string_keys_and_hostile_values_never_reach_dispatch` | `TestB2NonStringKeysAndHostileValuesNeverReachDispatch` |
+| `test_discovery.py::Reasons.test_B4_invalid_reasons_are_refused_with_zero_invocations` | `TestB4InvalidReasonsAreRefusedWithZeroInvocations` |
+| `test_discovery.py::Reasons.test_B4_valid_reason_is_discarded_everywhere` | `TestB4ValidReasonIsDiscardedEverywhere` |
+| `test_discovery.py::Reasons.test_B4_reason_is_checked_before_snapshot_and_scope` | `TestB4ReasonIsCheckedBeforeSnapshotAndScope` |
+| `test_discovery.py::Reasons.test_B4_reason_is_not_an_authority` | `TestB4ReasonIsNotAnAuthority` |
+| `test_discovery.py::Ambiguity.test_C1_same_title_in_two_vaults_is_ambiguous_without_selection` | `TestC1SameTitleInTwoVaultsIsAmbiguousWithoutSelection` |
+| `test_discovery.py::Ambiguity.test_C1_same_title_twice_in_one_vault_is_ambiguous` | `TestC1SameTitleTwiceInOneVaultIsAmbiguous` |
+| `test_discovery.py::Ambiguity.test_C1_unique_title_across_two_vaults_is_found` | `TestC1UniqueTitleAcrossTwoVaultsIsFound` |
+| `test_discovery.py::Ambiguity.test_C2_more_matches_than_limit_is_incomplete_with_sorted_prefix` | `TestC2MoreMatchesThanLimitIsIncompleteWithSortedPrefix` |
+| `test_discovery.py::Ambiguity.test_C2_exactly_limit_matches_is_complete` | `TestC2ExactlyLimitMatchesIsComplete` |
+| `test_discovery.py::Ambiguity.test_C2_exact_modes_also_report_limit_not_ambiguity` | `TestC2ExactModesAlsoReportLimitNotAmbiguity` |
+| `test_discovery.py::Ambiguity.test_C2_prefix_is_taken_after_global_sort_across_vaults` | `TestC2PrefixIsTakenAfterGlobalSortAcrossVaults` |
+| `test_discovery.py::Ambiguity.test_C3_uncovered_requested_state_is_coverage_unknown_never_not_found` | `TestC3UncoveredRequestedStateIsCoverageUnknownNeverNotFound` |
+| `test_discovery.py::Ambiguity.test_C3_coverage_unknown_never_establishes_a_unique_result` | `TestC3CoverageUnknownNeverEstablishesAUniqueResult` |
+| `test_discovery.py::Ambiguity.test_C3_unproved_restrictions_are_coverage_unknown` | `TestC3UnprovedRestrictionsAreCoverageUnknown` |
+| `test_discovery.py::Ambiguity.test_C3_listing_complete_false_is_coverage_unknown` | `TestC3ListingCompleteFalseIsCoverageUnknown` |
+| `test_discovery.py::Ambiguity.test_C3_one_incomplete_vault_makes_the_whole_answer_incomplete` | `TestC3OneIncompleteVaultMakesTheWholeAnswerIncomplete` |
+| `test_discovery.py::PositiveExactId.test_a_validated_positive_exact_id_is_found_with_incomplete_coverage_and_the_match_preserved` | `TestAValidatedPositiveExactIdIsFoundWithIncompleteCoverageAndTheMatchPreserved` |
+| `test_discovery.py::PositiveExactId.test_the_positive_exact_id_also_works_for_a_requested_state_the_contract_does_not_cover` | `TestThePositiveExactIdAlsoWorksForARequestedStateTheContractDoesNotCover` |
+| `test_discovery.py::PositiveExactId.test_absence_stays_coverage_unknown_never_not_found` | `TestAbsenceStaysCoverageUnknownNeverNotFound` |
+| `test_discovery.py::PositiveExactId.test_title_and_enumeration_stay_coverage_unknown_even_with_a_single_match` | `TestTitleAndEnumerationStayCoverageUnknownEvenWithASingleMatch` |
+| `test_discovery.py::PositiveExactId.test_conflicting_duplicates_foreign_identity_and_unknown_state_are_refused_not_found` | `TestConflictingDuplicatesForeignIdentityAndUnknownStateAreRefusedNotFound` |
+| `test_discovery.py::PositiveExactId.test_an_identical_duplicate_is_still_one_identity_and_found` | `TestAnIdenticalDuplicateIsStillOneIdentityAndFound` |
+| `test_discovery.py::PositiveExactId.test_true_upstream_failures_and_bounds_are_never_found` | `TestTrueUpstreamFailuresAndBoundsAreNeverFound` |
+| `test_discovery.py::PositiveExactId.test_a_partial_listing_still_proves_existence_of_a_listed_id_but_not_absence` | `TestAPartialListingStillProvesExistenceOfAListedIdButNotAbsence` |
+| `test_discovery.py::PositiveExactId.test_a_discovered_match_is_not_necessarily_readable_because_reads_have_their_own_permission` | `TestADiscoveredMatchIsNotNecessarilyReadableBecauseReadsHaveTheirOwnPermission` |
+| `test_discovery.py::PositiveExactId.test_a_proved_complete_contract_is_unchanged` | `TestAProvedCompleteContractIsUnchanged` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_two_observed_matches_in_one_vault_are_ambiguous_with_incomplete_coverage_and_the_matches_listed` | `TestTwoObservedMatchesInOneVaultAreAmbiguousWithIncompleteCoverageAndTheMatchesListed` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_the_same_title_in_two_vaults_is_ambiguous_across_them` | `TestTheSameTitleInTwoVaultsIsAmbiguousAcrossThem` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_an_active_and_a_trashed_item_with_the_same_title_are_ambiguous_only_when_both_states_are_requested` | `TestAnActiveAndATrashedItemWithTheSameTitleAreAmbiguousOnlyWhenBothStatesAreRequested` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_a_single_exact_title_match_is_never_found_and_stays_coverage_unknown_with_the_match_listed` | `TestASingleExactTitleMatchIsNeverFoundAndStaysCoverageUnknownWithTheMatchListed` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_the_single_title_match_action_is_none_for_both_projections_and_every_unknown_coverage_cause` | `TestTheSingleTitleMatchActionIsNoneForBothProjectionsAndEveryUnknownCoverageCause` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_only_the_single_title_match_changes_every_other_partial_answer_keeps_inspect_capability` | `TestOnlyTheSingleTitleMatchChangesEveryOtherPartialAnswerKeepsInspectCapability` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_absence_stays_coverage_unknown_and_enumeration_is_unchanged` | `TestAbsenceStaysCoverageUnknownAndEnumerationIsUnchanged` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_an_identical_duplicate_row_is_one_identity_not_an_ambiguity` | `TestAnIdenticalDuplicateRowIsOneIdentityNotAnAmbiguity` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_conflicting_duplicates_foreign_rows_failures_and_bounds_are_unchanged` | `TestConflictingDuplicatesForeignRowsFailuresAndBoundsAreUnchanged` |
+| `test_discovery.py::ObservedTitleMultiplicity.test_a_proved_complete_contract_is_unchanged` | `TestAProvedCompleteContractIsUnchanged` |
+| `test_discovery_faults.py::SchemaFailures.test_C4_malformed_listing_variants_are_schema_mismatch_and_discard_everything` | `TestC4MalformedListingVariantsAreSchemaMismatchAndDiscardEverything` |
+| `test_discovery_faults.py::SchemaFailures.test_C4_malformed_second_vault_discards_the_valid_first` | `TestC4MalformedSecondVaultDiscardsTheValidFirst` |
+| `test_discovery_faults.py::SchemaFailures.test_C4_identical_duplicate_is_deduplicated` | `TestC4IdenticalDuplicateIsDeduplicated` |
+| `test_discovery_faults.py::SchemaFailures.test_C4_identical_duplicate_does_not_create_ambiguity` | `TestC4IdenticalDuplicateDoesNotCreateAmbiguity` |
+| `test_discovery_faults.py::SchemaFailures.test_C4_conflicting_duplicates_matter_even_if_filtered_out` | `TestC4ConflictingDuplicatesMatterEvenIfFilteredOut` |
+| `test_discovery_faults.py::SchemaFailures.test_D1_foreign_share_or_vault_is_scope_failure_and_discards` | `TestD1ForeignShareOrVaultIsScopeFailureAndDiscards` |
+| `test_discovery_faults.py::SchemaFailures.test_D1_foreign_record_in_second_vault_discards_the_first` | `TestD1ForeignRecordInSecondVaultDiscardsTheFirst` |
+| `test_discovery_faults.py::SchemaFailures.test_D1_foreign_records_are_scope_failure_even_if_filtered_out_by_type_or_state` | `TestD1ForeignRecordsAreScopeFailureEvenIfFilteredOutByTypeOrState` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_oversize_truncated_and_timeout_are_resource_incomplete` | `TestC5OversizeTruncatedAndTimeoutAreResourceIncomplete` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_second_vault_timeout_retains_the_first_vault` | `TestC5SecondVaultTimeoutRetainsTheFirstVault` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_failed_vault_contributes_nothing_even_if_its_output_looked_valid` | `TestC5FailedVaultContributesNothingEvenIfItsOutputLookedValid` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_process_schema_or_scope_failure_in_second_vault_discards_both` | `TestC5ProcessSchemaOrScopeFailureInSecondVaultDiscardsBoth` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_scanned_record_ceiling_is_core_owned_across_vaults` | `TestC5ScannedRecordCeilingIsCoreOwnedAcrossVaults` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_output_and_stderr_budgets_are_shared_not_reset_per_vault` | `TestC5OutputAndStderrBudgetsAreSharedNotResetPerVault` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_exhausted_budget_before_next_vault_is_resource_with_first_retained` | `TestC5ExhaustedBudgetBeforeNextVaultIsResourceWithFirstRetained` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_wall_clock_is_shared_across_vaults` | `TestC5WallClockIsSharedAcrossVaults` |
+| `test_discovery_faults.py::ResourceFailures.test_C5_wall_clock_exhausted_during_a_vault_is_a_timeout_and_the_next_is_not_dispatched` | `TestC5WallClockExhaustedDuringAVaultIsATimeoutAndTheNextIsNotDispatched` |
+| `test_discovery_faults.py::Deadline.test_C5_late_result_on_the_only_vault_is_resource_incomplete_not_complete` | `TestC5LateResultOnTheOnlyVaultIsResourceIncompleteNotComplete` |
+| `test_discovery_faults.py::Deadline.test_C5_late_last_vault_keeps_only_the_earlier_validated_vault` | `TestC5LateLastVaultKeepsOnlyTheEarlierValidatedVault` |
+| `test_discovery_faults.py::Deadline.test_C5_late_first_vault_stops_the_call_and_retains_nothing` | `TestC5LateFirstVaultStopsTheCallAndRetainsNothing` |
+| `test_discovery_faults.py::Deadline.test_C5_the_deadline_is_exclusive_at_remaining_zero` | `TestC5TheDeadlineIsExclusiveAtRemainingZero` |
+| `test_discovery_faults.py::Deadline.test_C5_late_result_that_also_lost_containment_keeps_the_containment_precedence` | `TestC5LateResultThatAlsoLostContainmentKeepsTheContainmentPrecedence` |
+| `test_discovery_faults.py::Deadline.test_C5_a_non_positive_remaining_time_is_never_dispatched` | `TestC5ANonPositiveRemainingTimeIsNeverDispatched` |
+| `test_discovery_faults.py::Deadline.test_C5_an_exhausted_allowance_is_refused_before_the_port` | `TestC5AnExhaustedAllowanceIsRefusedBeforeThePort` |
+| `test_discovery_faults.py::PortContract.test_C5_the_core_rechecks_the_stdout_and_stderr_budget_itself` | `TestC5TheCoreRechecksTheStdoutAndStderrBudgetItself` |
+| `test_discovery_faults.py::PortContract.test_C5_over_budget_in_a_later_vault_keeps_only_the_validated_first` | `TestC5OverBudgetInALaterVaultKeepsOnlyTheValidatedFirst` |
+| `test_discovery_faults.py::PortContract.test_E2_a_port_that_returns_garbage_is_upstream_unavailable_never_a_success` | `TestE2APortThatReturnsGarbageIsUpstreamUnavailableNeverASuccess` |
+| `test_discovery_faults.py::PortContract.test_E2_a_garbage_result_in_a_later_vault_discards_the_earlier_one` | `TestE2AGarbageResultInALaterVaultDiscardsTheEarlierOne` |
+| `test_discovery_faults.py::PortContract.test_E2_a_negative_consumption_cannot_grow_the_shared_budget` | `TestE2ANegativeConsumptionCannotGrowTheSharedBudget` |
+| `test_discovery_faults.py::Containment.test_contained_false_on_the_last_validated_vault_stands` | `TestContainedFalseOnTheLastValidatedVaultStands` |
+| `test_discovery_faults.py::Containment.test_contained_false_before_remaining_vaults_stops_the_call_and_discards` | `TestContainedFalseBeforeRemainingVaultsStopsTheCallAndDiscards` |
+| `test_discovery_faults.py::Containment.test_contained_false_without_validated_output_is_upstream_and_discards` | `TestContainedFalseWithoutValidatedOutputIsUpstreamAndDiscards` |
+| `test_discovery_faults.py::Sessions.test_E1_locked_and_expired_sessions` | `TestE1LockedAndExpiredSessions` |
+| `test_discovery_faults.py::Sessions.test_E1_session_failure_in_second_vault_discards_first` | `TestE1SessionFailureInSecondVaultDiscardsFirst` |
+| `test_discovery_faults.py::Sessions.test_E2_unknown_session_state_is_upstream_unavailable` | `TestE2UnknownSessionStateIsUpstreamUnavailable` |
+| `test_discovery_faults.py::Sessions.test_permission_and_other_error_classes` | `TestPermissionAndOtherErrorClasses` |
+| `test_discovery_faults.py::Sessions.test_E1_ready_session_is_the_control` | `TestE1ReadySessionIsTheControl` |
+| `test_discovery_faults.py::Sessions.test_E3_every_call_runs_only_item_list` | `TestE3EveryCallRunsOnlyItemList` |
+| `test_discovery_faults.py::Sessions.test_E3_a_locked_session_is_never_unlocked_or_retried` | `TestE3ALockedSessionIsNeverUnlockedOrRetried` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_pair_remapped_between_vaults` | `TestD3PairRemappedBetweenVaults` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_permission_removed_between_vaults` | `TestD3PermissionRemovedBetweenVaults` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_titles_removed_between_vaults_for_a_title_request` | `TestD3TitlesRemovedBetweenVaultsForATitleRequest` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_vault_removed_between_vaults` | `TestD3VaultRemovedBetweenVaults` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_session_value_changed_between_vaults` | `TestD3SessionValueChangedBetweenVaults` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_contract_no_longer_eligible_after_session_type_change` | `TestD3ContractNoLongerEligibleAfterSessionTypeChange` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_file_made_invalid_between_vaults` | `TestD3FileMadeInvalidBetweenVaults` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_file_deleted_between_vaults` | `TestD3FileDeletedBetweenVaults` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_unrelated_config_change_is_not_a_refusal` | `TestD3UnrelatedConfigChangeIsNotARefusal` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_added_permission_elsewhere_does_not_retarget` | `TestD3AddedPermissionElsewhereDoesNotRetarget` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_first_port_call_is_prechecked_after_slot_wait` | `TestD3FirstPortCallIsPrecheckedAfterSlotWait` |
+| `test_discovery_faults.py::ConfigChangesBetweenVaults.test_D3_binding_is_to_the_snapshot_taken_at_call_start` | `TestD3BindingIsToTheSnapshotTakenAtCallStart` |
+| `test_discovery_faults.py::Concurrency.test_I3_new_directory_proceeds_while_old_is_blocked_and_same_directory_waits` | `TestI3NewDirectoryProceedsWhileOldIsBlockedAndSameDirectoryWaits` |
+| `test_discovery_faults.py::Concurrency.test_I3_two_vault_discovery_whose_directory_changed_is_refused_pre_port_for_the_next_vault` | `TestI3TwoVaultDiscoveryWhoseDirectoryChangedIsRefusedPrePortForTheNextVault` |
+| `test_discovery_faults.py::Concurrency.test_I3_slots_are_never_removed_so_a_returning_directory_still_excludes` | `TestI3SlotsAreNeverRemovedSoAReturningDirectoryStillExcludes` |
+| `test_discovery_faults.py::Concurrency.test_I2_fifth_concurrent_call_is_refused_without_dispatch` | `TestI2FifthConcurrentCallIsRefusedWithoutDispatch` |
+| `test_discovery_faults.py::Concurrency.test_I2_the_cap_counts_calls_on_every_directory` | `TestI2TheCapCountsCallsOnEveryDirectory` |
+| `test_discovery_faults.py::Concurrency.test_I2_slot_wait_expiry_is_resource_limit_without_dispatch` | `TestI2SlotWaitExpiryIsResourceLimitWithoutDispatch` |
+| `test_discovery_faults.py::Concurrency.test_I2_cap_and_slots_are_per_core_instance` | `TestI2CapAndSlotsArePerCoreInstance` |
+| `test_limit_reason.py::Causes.test_four_different_causes_give_the_same_enumerate_receipt_triple` | `TestFourDifferentCausesGiveTheSameEnumerateReceiptTriple` |
+| `test_limit_reason.py::Causes.test_a_title_search_is_not_hurt_by_the_vault_having_more_than_limit_entries_but_is_by_every_listing_limit` | `TestATitleSearchIsNotHurtByTheVaultHavingMoreThanLimitEntriesButIsByEveryListingLimit` |
+| `test_limit_reason.py::Causes.test_exactly_the_limit_is_not_a_limit` | `TestExactlyTheLimitIsNotALimit` |
+| `test_limit_reason.py::Reasons.test_more_than_limit_matches` | `TestMoreThanLimitMatches` |
+| `test_limit_reason.py::Reasons.test_the_listing_output_budget` | `TestTheListingOutputBudget` |
+| `test_limit_reason.py::Reasons.test_the_scanned_record_ceiling` | `TestTheScannedRecordCeiling` |
+| `test_limit_reason.py::Reasons.test_a_timeout_reported_by_the_process_and_a_listing_that_returns_after_the_deadline` | `TestATimeoutReportedByTheProcessAndAListingThatReturnsAfterTheDeadline` |
+| `test_limit_reason.py::Reasons.test_a_busy_instance_is_named_as_such` | `TestABusyInstanceIsNamedAsSuch` |
+| `test_limit_reason.py::Reasons.test_no_reason_is_given_when_no_limit_was_reached_or_the_answer_failed_for_another_reason` | `TestNoReasonIsGivenWhenNoLimitWasReachedOrTheAnswerFailedForAnotherReason` |
+| `test_limit_reason.py::Reasons.test_the_reason_is_one_of_five_fixed_words_and_never_carries_data` | `TestTheReasonIsOneOfFiveFixedWordsAndNeverCarriesData` |
+| `test_search_trash.py::Contract.test_the_community_listing_is_declared_complete_for_active_items_and_for_nothing_else` | `TestTheCommunityListingIsDeclaredCompleteForActiveItemsAndForNothingElse` |
+| `test_search_trash.py::Search.test_the_result_does_not_depend_on_how_large_the_vault_is` | `TestTheResultDoesNotDependOnHowLargeTheVaultIs` |
+| `test_search_trash.py::Search.test_only_titles_are_searched_never_emails_urls_notes_or_passwords` | `TestOnlyTitlesAreSearchedNeverEmailsUrlsNotesOrPasswords` |
+| `test_search_trash.py::Search.test_case_accents_width_and_compatibility_forms_do_not_matter` | `TestCaseAccentsWidthAndCompatibilityFormsDoNotMatter` |
+| `test_search_trash.py::Search.test_every_word_of_the_query_must_occur_in_any_order_and_extra_whitespace_is_ignored` | `TestEveryWordOfTheQueryMustOccurInAnyOrderAndExtraWhitespaceIsIgnored` |
+| `test_search_trash.py::Search.test_the_user_journey_find_a_title_fragment_disambiguate_then_read_the_selected_field` | `TestTheUserJourneyFindATitleFragmentDisambiguateThenReadTheSelectedField` |
+| `test_search_trash.py::Search.test_no_match_in_a_non_empty_vault_is_not_found_and_complete` | `TestNoMatchInANonEmptyVaultIsNotFoundAndComplete` |
+| `test_search_trash.py::Search.test_the_hundred_result_limit_applies_to_matches_not_to_an_early_unfiltered_hundred` | `TestTheHundredResultLimitAppliesToMatchesNotToAnEarlyUnfilteredHundred` |
+| `test_search_trash.py::Search.test_zero_exactly_one_hundred_and_one_hundred_and_one_matches` | `TestZeroExactlyOneHundredAndOneHundredAndOneMatches` |
+| `test_search_trash.py::Search.test_a_smaller_requested_limit_truncates_honestly` | `TestASmallerRequestedLimitTruncatesHonestly` |
+| `test_search_trash.py::Search.test_type_filter_narrows_a_contains_search` | `TestTypeFilterNarrowsAContainsSearch` |
+| `test_search_trash.py::Search.test_the_title_permission_decides_before_anything_is_listed` | `TestTheTitlePermissionDecidesBeforeAnythingIsListed` |
+| `test_search_trash.py::Search.test_several_vaults_are_searched_and_labelled_by_their_own_keys` | `TestSeveralVaultsAreSearchedAndLabelledByTheirOwnKeys` |
+| `test_search_trash.py::Search.test_unsuitable_queries_are_refused_before_any_process` | `TestUnsuitableQueriesAreRefusedBeforeAnyProcess` |
+| `test_search_trash.py::Search.test_the_existing_exact_modes_stay_exact_and_are_distinct_from_contains` | `TestTheExistingExactModesStayExactAndAreDistinctFromContains` |
+| `test_search_trash.py::Search.test_a_listing_the_producer_marks_partial_keeps_its_matches_and_says_coverage_is_unknown` | `TestAListingTheProducerMarksPartialKeepsItsMatchesAndSaysCoverageIsUnknown` |
+| `test_search_trash.py::Search.test_a_vault_the_producer_counts_as_skipped_is_never_reported_absent_or_complete_in_any_mode` | `TestAVaultTheProducerCountsAsSkippedIsNeverReportedAbsentOrCompleteInAnyMode` |
+| `test_search_trash.py::Search.test_one_skipped_vault_makes_the_whole_multi_vault_answer_incomplete_but_keeps_what_was_seen` | `TestOneSkippedVaultMakesTheWholeMultiVaultAnswerIncompleteButKeepsWhatWasSeen` |
+| `test_search_trash.py::Search.test_a_row_without_a_name_cannot_make_a_title_search_complete_or_report_absence` | `TestARowWithoutANameCannotMakeATitleSearchCompleteOrReportAbsence` |
+| `test_search_trash.py::Search.test_a_vault_without_untitled_rows_is_unaffected` | `TestAVaultWithoutUntitledRowsIsUnaffected` |
+| `test_search_trash.py::Search.test_trashed_items_are_not_listed_so_asking_for_them_is_unknown_not_empty` | `TestTrashedItemsAreNotListedSoAskingForThemIsUnknownNotEmpty` |
+| `test_search_trash.py::Search.test_a_trashed_item_is_absent_from_an_active_search` | `TestATrashedItemIsAbsentFromAnActiveSearch` |
+| `test_search_trash.py::Search.test_backend_failures_are_failures_never_empty_results` | `TestBackendFailuresAreFailuresNeverEmptyResults` |
+| `test_search_trash.py::Search.test_a_row_with_an_unknown_shape_fails_the_whole_listing_closed` | `TestARowWithAnUnknownShapeFailsTheWholeListingClosed` |
+| `test_search_trash.py::Trash.test_one_item_goes_to_the_trash_and_every_other_item_is_untouched` | `TestOneItemGoesToTheTrashAndEveryOtherItemIsUntouched` |
+| `test_search_trash.py::Trash.test_the_item_then_disappears_from_search_and_the_recovery_path_is_the_producers_own` | `TestTheItemThenDisappearsFromSearchAndTheRecoveryPathIsTheProducersOwn` |
+| `test_search_trash.py::Trash.test_permanent_deletion_and_bulk_selection_cannot_be_expressed` | `TestPermanentDeletionAndBulkSelectionCannotBeExpressed` |
+| `test_search_trash.py::Trash.test_nothing_named_delete_exists_among_the_operations` | `TestNothingNamedDeleteExistsAmongTheOperations` |
+| `test_search_trash.py::Trash.test_the_trash_setting_is_its_own_standing_permission` | `TestTheTrashSettingIsItsOwnStandingPermission` |
+| `test_search_trash.py::Trash.test_the_other_write_settings_never_authorize_a_trash` | `TestTheOtherWriteSettingsNeverAuthorizeATrash` |
+| `test_search_trash.py::Trash.test_status_lists_the_operation_only_where_the_setting_is_on` | `TestStatusListsTheOperationOnlyWhereTheSettingIsOn` |
+| `test_search_trash.py::Trash.test_the_target_must_be_the_active_item_asked_for_before_anything_is_trashed` | `TestTheTargetMustBeTheActiveItemAskedForBeforeAnythingIsTrashed` |
+| `test_search_trash.py::Trash.test_an_unproved_trash_is_uncertain_after_exactly_one_attempt` | `TestAnUnprovedTrashIsUncertainAfterExactlyOneAttempt` |
+| `test_search_trash.py::Trash.test_exit_zero_proves_a_trash_only_together_with_the_producers_own_matching_result_object` | `TestExitZeroProvesATrashOnlyTogetherWithTheProducersOwnMatchingResultObject` |
+| `test_search_trash.py::Trash.test_a_request_may_name_a_vault_and_an_item_and_nothing_else` | `TestARequestMayNameAVaultAndAnItemAndNothingElse` |
+| `test_search_trash.py::Trash.test_the_log_record_names_no_item_title_or_value` | `TestTheLogRecordNamesNoItemTitleOrValue` |
+| `test_search_trash.py::Trash.test_the_official_backend_does_not_offer_trash` | `TestTheOfficialBackendDoesNotOfferTrash` |
+| `test_review_followup.py::UntitledRecords.test_an_untitled_note_does_not_make_a_login_only_search_unknown` | `TestAnUntitledNoteDoesNotMakeALoginOnlySearchUnknown` |
+| `test_review_followup.py::UntitledRecords.test_an_untitled_login_does_not_make_a_note_only_search_unknown` | `TestAnUntitledLoginDoesNotMakeANoteOnlySearchUnknown` |
+| `test_review_followup.py::UntitledRecords.test_an_untitled_record_of_the_requested_type_keeps_the_answer_unknown` | `TestAnUntitledRecordOfTheRequestedTypeKeepsTheAnswerUnknown` |
+| `test_review_followup.py::UntitledRecords.test_without_a_type_filter_any_untitled_record_keeps_the_answer_unknown` | `TestWithoutATypeFilterAnyUntitledRecordKeepsTheAnswerUnknown` |
+| `test_review_followup.py::UntitledRecords.test_the_other_modes_ignore_untitled_records_as_before` | `TestTheOtherModesIgnoreUntitledRecordsAsBefore` |
+| `test_review_followup.py::UntitledRecords.test_an_untitled_record_is_judged_the_same_for_two_vaults_by_its_own_type` | `TestAnUntitledRecordIsJudgedTheSameForTwoVaultsByItsOwnType` |
+| `test_review_followup.py::TwoHundredEntries.test_limit_ten_returns_exactly_the_ten_with_no_truncation_and_no_reason` | `TestLimitTenReturnsExactlyTheTenWithNoTruncationAndNoReason` |
+| `test_review_followup.py::TwoHundredEntries.test_one_below_the_matches_is_a_real_truncation_with_its_reason` | `TestOneBelowTheMatchesIsARealTruncationWithItsReason` |
+| `test_review_followup.py::TwoHundredEntries.test_more_than_ten_matches_with_limit_ten_truncates_to_ten` | `TestMoreThanTenMatchesWithLimitTenTruncatesToTen` |
+| `test_review_followup.py::TwoHundredEntries.test_the_existing_proof_with_limit_one_hundred_is_still_the_same_shape` | `TestTheExistingProofWithLimitOneHundredIsStillTheSameShape` |
+| `test_core_checks.py::Vocabulary.test_every_triple_the_core_and_the_harness_can_emit_is_in_the_vocabulary` | `TestEveryTripleTheCoreAndTheHarnessCanEmitIsInTheVocabulary` |
+| `test_core_checks.py::UnknownOperation.test_B3_unknown_operations_are_denied_without_dispatch_or_echo` | `TestB3UnknownOperationsAreDeniedWithoutDispatchOrEcho` |
+| `test_core_checks.py::UnknownOperation.test_B3_unknown_operation_is_independent_of_configuration_state` | `TestB3UnknownOperationIsIndependentOfConfigurationState` |
+| `test_core_checks.py::StatusShape.test_status_takes_no_arguments_not_even_reason` | `TestStatusTakesNoArgumentsNotEvenReason` |
+| `test_core_checks.py::StatusShape.test_shape_failure_precedes_snapshot_so_it_needs_no_valid_config` | `TestShapeFailurePrecedesSnapshotSoItNeedsNoValidConfig` |
+| `test_core_checks.py::StatusShape.test_core_call_never_raises_on_hostile_input` | `TestCoreCallNeverRaisesOnHostileInput` |
+| `test_core_checks.py::StatusShape.test_vocabulary_is_the_closed_fixed_set` | `TestVocabularyIsTheClosedFixedSet` |
+| `test_core_checks.py::StatusShape.test_receipt_envelope_keys_and_timestamp_format` | `TestReceiptEnvelopeKeysAndTimestampFormat` |
+| `test_build_core.py::DefaultCore.test_G1_status_ok_with_everything_disabled_and_discover_read_fail_closed` | `TestG1StatusOkWithEverythingDisabledAndDiscoverReadFailClosed` |
+| `test_build_core.py::DefaultCore.test_G1_unusable_locators_fail_closed_even_for_status` | `TestG1UnusableLocatorsFailClosedEvenForStatus` |
+| `test_live.py::DefaultDisabled.test_absent_empty_unknown_and_non_string_settings_keep_the_fail_closed_core_without_importing_the_live_module` | `TestAbsentEmptyUnknownAndNonStringSettingsKeepTheFailClosedCoreWithoutImportingTheLiveModule` |
+| `test_live.py::DefaultDisabled.test_non_string_and_absent_and_empty_settings_log_nothing` | `TestNonStringAndAbsentAndEmptySettingsLogNothing` |
+| `test_live.py::EnabledWiring.test_a_runner_construction_refusal_is_upstream_unavailable_not_cached_and_retried_on_the_next_call` | `TestARunnerConstructionRefusalIsUpstreamUnavailableNotCachedAndRetriedOnTheNextCall` |
+| `test_live.py::EnabledWiring.test_a_failed_cli_operation_is_never_retried` | `TestAFailedCliOperationIsNeverRetried` |
+| `test_live.py::DiscoveryMatrix.test_every_port_level_failure_ends_as_the_fixed_upstream_receipt_without_text` | `TestEveryPortLevelFailureEndsAsTheFixedUpstreamReceiptWithoutText` |
+| `test_live.py::ReadMatrix.test_login_password_returns_only_the_selected_value` | `TestLoginPasswordReturnsOnlyTheSelectedValue` |
+| `test_live.py::ReadMatrix.test_other_login_selectors_are_capability_disabled_or_scope_denied_and_start_nothing` | `TestOtherLoginSelectorsAreCapabilityDisabledOrScopeDeniedAndStartNothing` |
+| `test_live.py::ReadMatrix.test_note_read_returns_only_the_builtin_note` | `TestNoteReadReturnsOnlyTheBuiltinNote` |
+| `test_live.py::ReadMatrix.test_a_foreign_item_a_wrong_type_item_and_read_failures_give_no_value` | `TestAForeignItemAWrongTypeItemAndReadFailuresGiveNoValue` |
+| `test_live.py::ReadMatrix.test_a_wrong_binary_or_platform_or_session_type_never_starts_a_process` | `TestAWrongBinaryOrPlatformOrSessionTypeNeverStartsAProcess` |
+| `test_live.py::RegressionProtection.test_login_email_in_the_read_list_is_capability_disabled_and_starts_no_process` | `TestLoginEmailInTheReadListIsCapabilityDisabledAndStartsNoProcess` |
+| `test_live.py::RegressionProtection.test_changing_the_session_directory_on_the_same_port_builds_a_distinct_runner` | `TestChangingTheSessionDirectoryOnTheSamePortBuildsADistinctRunner` |
+| `test_live.py::ExactQueryOutcomes.test_a_true_upstream_failure_during_an_exact_query_is_never_reported_as_absence` | `TestATrueUpstreamFailureDuringAnExactQueryIsNeverReportedAsAbsence` |
+| `test_server_management.py::Listing.test_each_tool_has_the_schema_of_its_core_parser` | `TestEachToolHasTheSchemaOfItsCoreParser` |
+| `test_server_management.py::Listing.test_the_descriptions_say_what_the_tool_does_what_the_title_is_and_that_the_trash_is_recoverable` | `TestTheDescriptionsSayWhatTheToolDoesWhatTheTitleIsAndThatTheTrashIsRecoverable` |
+| `test_server_management.py::Listing.test_the_trash_listing_is_read_only_and_nothing_else_here_is` | `TestTheTrashListingIsReadOnlyAndNothingElseHereIs` |
+| `test_server_management.py::Create.test_a_login_create_is_a_receipt_with_the_new_id_and_the_values_only_on_stdin` | `TestALoginCreateIsAReceiptWithTheNewIdAndTheValuesOnlyOnStdin` |
+| `test_server_management.py::Create.test_a_note_create_sends_the_body_as_one_frame` | `TestANoteCreateSendsTheBodyAsOneFrame` |
+| `test_server_management.py::Create.test_a_title_alone_is_a_create` | `TestATitleAloneIsACreate` |
+| `test_server_management.py::Create.test_the_audit_line_names_the_new_id_and_neither_a_title_nor_a_value` | `TestTheAuditLineNamesTheNewIdAndNeitherATitleNorAValue` |
+| `test_server_management.py::Create.test_a_create_the_backend_refused_carries_no_value_and_no_item_id` | `TestACreateTheBackendRefusedCarriesNoValueAndNoItemId` |
+| `test_server_management.py::Create.test_the_wrong_fields_and_the_wrong_shape_are_refused_before_the_backend` | `TestTheWrongFieldsAndTheWrongShapeAreRefusedBeforeTheBackend` |
+| `test_server_management.py::AuditFailure.test_a_write_whose_audit_line_cannot_be_written_still_says_that_it_happened` | `TestAWriteWhoseAuditLineCannotBeWrittenStillSaysThatItHappened` |
+| `test_server_management.py::AuditFailure.test_a_listing_or_a_refusal_with_no_audit_line_carries_nothing` | `TestAListingOrARefusalWithNoAuditLineCarriesNothing` |
+| `test_server_management.py::Update.test_an_empty_value_cannot_be_written_and_changes_nothing` | `TestAnEmptyValueCannotBeWrittenAndChangesNothing` |
+| `test_server_management.py::Update.test_only_the_named_field_is_sent_and_every_other_field_keeps_its_value` | `TestOnlyTheNamedFieldIsSentAndEveryOtherFieldKeepsItsValue` |
+| `test_server_management.py::Update.test_two_named_fields_are_two_frames_and_nothing_more` | `TestTwoNamedFieldsAreTwoFramesAndNothingMore` |
+| `test_server_management.py::Update.test_a_note_update_names_only_the_body` | `TestANoteUpdateNamesOnlyTheBody` |
+| `test_server_management.py::Update.test_an_update_audit_line_names_the_item_and_no_value` | `TestAnUpdateAuditLineNamesTheItemAndNoValue` |
+| `test_server_management.py::Update.test_no_fields_and_the_wrong_fields_are_refused_before_the_backend` | `TestNoFieldsAndTheWrongFieldsAreRefusedBeforeTheBackend` |
+| `test_server_management.py::Update.test_a_failed_update_does_not_echo_the_value_the_backend_printed` | `TestAFailedUpdateDoesNotEchoTheValueTheBackendPrinted` |
+| `test_server_management.py::Trash.test_trash_and_restore_act_on_one_share_item_reference_and_nothing_else` | `TestTrashAndRestoreActOnOneShareItemReferenceAndNothingElse` |
+| `test_server_management.py::Trash.test_every_trash_argv_has_exactly_one_reference_and_never_a_filter_or_a_bulk_option` | `TestEveryTrashArgvHasExactlyOneReferenceAndNeverAFilterOrABulkOption` |
+| `test_server_management.py::Trash.test_the_trash_listing_returns_id_type_and_title_only` | `TestTheTrashListingReturnsIdTypeAndTitleOnly` |
+| `test_server_management.py::Trash.test_the_audit_line_of_a_trash_call_names_the_item_and_no_title` | `TestTheAuditLineOfATrashCallNamesTheItemAndNoTitle` |
+| `test_server_management.py::Trash.test_there_is_no_tool_to_delete_for_good_or_to_empty_the_trash` | `TestThereIsNoToolToDeleteForGoodOrToEmptyTheTrash` |
+
+| `test_server_management.py::Permissions.test_a_vault_without_the_permission_is_refused_before_the_backend_is_started` | `TestAVaultWithoutThePermissionIsRefusedBeforeTheBackendIsStarted` |
+| `test_server_management.py::Permissions.test_the_default_is_off_for_every_flag_and_an_unknown_vault_is_refused_too` | `TestTheDefaultIsOffForEveryFlagAndAnUnknownVaultIsRefusedToo` |
+| `test_server_management.py::Permissions.test_each_flag_enables_its_own_tools_and_nothing_else` | `TestEachFlagEnablesItsOwnToolsAndNothingElse` |
+| `test_server_management.py::Permissions.test_the_trash_listing_needs_the_titles_permission_as_well` | `TestTheTrashListingNeedsTheTitlesPermissionAsWell` |
+| `test_server_management.py::Permissions.test_the_permissions_are_read_from_the_file_on_every_call` | `TestManagementPermissionsAreReadFromTheFileOnEveryCall` |
+| `test_server_management.py::Permissions.test_the_other_tools_behave_as_before` | `TestTheOtherToolsBehaveAsBefore` |
+| `test_server_tools.py::Listing.test_the_tools_are_listed_with_their_schemas` | `TestTheToolsAreListedWithTheirSchemas` |
+| `test_server_tools.py::Listing.test_the_read_tools_name_item_title_as_a_required_property_copied_from_search` | `TestTheReadToolsNameItemTitleAsARequiredPropertyCopiedFromSearch` |
+| `test_server_tools.py::Listing.test_the_read_tools_say_they_return_the_value_and_name_run_with_secret` | `TestTheReadToolsSayTheyReturnTheValueAndNameRunWithSecret` |
+| `test_server_tools.py::Listing.test_status_and_login_are_the_ones_of_before` | `TestStatusAndLoginAreTheOnesOfBefore` |
+| `test_server_tools.py::Search.test_a_search_returns_ids_and_types_and_never_a_value_or_a_title_without_the_permission` | `TestASearchReturnsIdsAndTypesAndNeverAValueOrATitleWithoutThePermission` |
+| `test_server_tools.py::Search.test_titles_come_only_from_a_vault_with_the_titles_permission` | `TestTitlesComeOnlyFromAVaultWithTheTitlesPermission` |
+| `test_server_tools.py::Search.test_without_the_search_permission_nothing_is_listed` | `TestWithoutTheSearchPermissionNothingIsListed` |
+| `test_server_tools.py::Search.test_a_query_without_a_mode_matches_words_in_the_title_and_the_mode_can_be_named` | `TestAQueryWithoutAModeMatchesWordsInTheTitleAndTheModeCanBeNamed` |
+| `test_server_tools.py::Search.test_an_incomplete_listing_is_reported_as_incomplete_never_as_no_match` | `TestAnIncompleteListingIsReportedAsIncompleteNeverAsNoMatch` |
+| `test_server_tools.py::Search.test_more_matches_than_the_limit_is_incomplete_too` | `TestMoreMatchesThanTheLimitIsIncompleteToo` |
+| `test_server_tools.py::Search.test_bad_arguments_are_refused_before_the_backend` | `TestBadArgumentsAreRefusedBeforeTheBackend` |
+| `test_server_tools.py::Search.test_an_unknown_vault_is_a_scope_refusal` | `TestAnUnknownVaultIsAScopeRefusal` |
+| `test_server_tools.py::Search.test_the_permissions_are_read_from_the_file_on_every_call` | `TestThePermissionsAreReadFromTheFileOnEveryCall` |
+| `test_server_tools.py::OutOfTime.test_a_read_that_is_out_of_time_is_a_resource_limit_and_starts_nothing` | `TestAReadThatIsOutOfTimeIsAResourceLimitAndStartsNothing` |
+| `test_server_tools.py::OutOfTime.test_a_search_that_is_out_of_time_says_which_limit_and_is_never_an_empty_answer` | `TestASearchThatIsOutOfTimeSaysWhichLimitAndIsNeverAnEmptyAnswer` |
+| `test_server_tools.py::Reads.test_a_login_field_and_a_note_body_are_returned_as_the_value` | `TestALoginFieldAndANoteBodyAreReturnedAsTheValue` |
+| `test_server_tools.py::Reads.test_a_missing_read_selector_refuses_before_the_backend_is_asked_for_anything` | `TestAMissingReadSelectorRefusesBeforeTheBackendIsAskedForAnything` |
+| `test_server_tools.py::Reads.test_the_selectors_are_read_from_the_file_on_every_call` | `TestTheSelectorsAreReadFromTheFileOnEveryCall` |
+| `test_server_tools.py::Reads.test_bad_arguments_and_wrong_items_are_refused_with_the_core_codes` | `TestBadArgumentsAndWrongItemsAreRefusedWithTheCoreCodes` |
+| `test_server_tools.py::ConfigAndAudit.test_the_server_never_writes_its_configuration_file` | `TestTheServerNeverWritesItsConfigurationFile` |
+| `test_server_tools.py::ConfigAndAudit.test_one_audit_line_per_call_with_the_tool_the_vault_the_item_and_the_outcome_and_no_value` | `TestOneAuditLinePerCallWithTheToolTheVaultTheItemAndTheOutcomeAndNoValue` |
+| `test_server_tools.py::ConfigAndAudit.test_a_search_over_several_vaults_names_them_all` | `TestASearchOverSeveralVaultsNamesThemAll` |
+| `test_server_tools.py::ConfigAndAudit.test_only_text_shaped_like_a_key_or_an_id_reaches_the_log` | `TestOnlyTextShapedLikeAKeyOrAnIdReachesTheLog` |
+| `test_server_tools.py::ConfigAndAudit.test_a_call_whose_audit_line_cannot_be_written_returns_no_value` | `TestACallWhoseAuditLineCannotBeWrittenReturnsNoValue` |
+| `test_journey.py::Journey.test_G2_registered_handler_to_mock_api_returns_200` | `TestG2RegisteredHandlerToMockApiReturns200` |
+| `test_journey.py::Journey.test_G2_wrong_value_gets_401` | `TestG2WrongValueGets401` |
+| `test_journey.py::Journey.test_G2_refused_or_failed_reads_never_reach_the_transport` | `TestG2RefusedOrFailedReadsNeverReachTheTransport` |
+| `test_journey.py::Journey.test_G2_session_and_port_failures_never_reach_the_transport` | `TestG2SessionAndPortFailuresNeverReachTheTransport` |
+| `test_journey.py::Journey.test_G2_read_permission_removed_between_calls_is_honored_by_the_consumer` | `TestG2ReadPermissionRemovedBetweenCallsIsHonoredByTheConsumer` |
+| `test_journey.py::Journey.test_G2_default_core_is_fail_closed_for_the_consumer` | `TestG2DefaultCoreIsFailClosedForTheConsumer` |
+| `test_journey.py::Journey.test_G2_consumer_result_never_contains_the_value` | `TestG2ConsumerResultNeverContainsTheValue` |
+| `test_journey.py::Journey.test_G2_consumer_tolerates_a_handler_that_returns_garbage` | `TestG2ConsumerToleratesAHandlerThatReturnsGarbage` |
+| `test_journey.py::Sentinels.test_F1_no_unselected_sentinel_in_any_result_log_argv_or_transport` | `TestF1NoUnselectedSentinelInAnyResultLogArgvOrTransport` |
+| `test_journey.py::Sentinels.test_F1_stderr_sentinel_in_every_upstream_failure_stays_out_of_everything` | `TestF1StderrSentinelInEveryUpstreamFailureStaysOutOfEverything` |
+| `test_journey.py::Sentinels.test_F1_title_sentinel_only_where_titles_are_configured_and_requested` | `TestF1TitleSentinelOnlyWhereTitlesAreConfiguredAndRequested` |
+| `test_journey.py::Sentinels.test_F1_whole_item_output_is_never_requested` | `TestF1WholeItemOutputIsNeverRequested` |
+| `test_journey.py::Sentinels.test_F1_exceptions_and_refusals_carry_no_secret_bearing_chains` | `TestF1ExceptionsAndRefusalsCarryNoSecretBearingChains` |
+| `test_journey.py::Sentinels.test_F1_sentinel_set_is_what_the_fake_actually_holds` | `TestF1SentinelSetIsWhatTheFakeActuallyHolds` |
+| `test_selected_read.py::NoLeaks.test_a_core_that_raises_gives_a_fixed_error` | not translated: tests the Python `read_selected` wrapper, which has no Go counterpart; a Go `Call` never panics |
+| `test_selected_read.py::NoLeaks.test_a_core_that_answers_ok_without_a_string_value_is_an_error` | not translated: tests the Python `read_selected` wrapper, which has no Go counterpart; a Go `Call` never panics |
+| `test_selected_read.py::Bootstrap.test_an_unknown_backend_value_fails_closed_with_the_one_fixed_warning` | `live.TestANonEmptyUnknownStringWarnsOnceWithFixedTextAndStaysDisabled` |
+| `test_selected_read.py::Bootstrap.test_the_module_prints_nothing_and_has_no_main` | not translated: a Python module attribute check |
+| `test_note.py::Binding.test_N3_unknown_or_ill_formed_content_variants_are_schema_failures` | not translated: the content variants of the official reference document; the community document's type word and key set are `TestUnknownOrIllFormedContentVariantsAreSchemaFailures` |
+| `test_note.py::StrictSchema.test_N5_parser_exceptions_carry_no_payload_and_no_chain` | not translated: Python parser exception objects |
+| `test_note.py::ProcessFailures.test_N7_sessions` | not translated: the reference adapter's session probe; the session classes are `TestE1LockedAndExpired` |
+| `test_note.py::LeakSweep.test_N8_the_shared_argv_guard_accepts_the_json_view_and_the_field_view_only_where_a_test_allows_it` | not translated: the Python harness's argv guard |
+| `test_write.py::UpdateBoundary.test_even_a_contract_that_claimed_update_cannot_make_the_adapter_build_a_command` | not translated: tests the unported reference adapter, which builds no update command |
+| `test_write.py::UpdateBoundary.test_the_adapter_builds_no_update_command_under_any_role` | not translated: tests the unported reference adapter, which builds no update command |
+| `test_discovery.py::OneLogRecord.test_discovery_emits_exactly_one_record_with_only_the_specified_fields` | not translated: a Python logger record; the Go core has no logger (the audit line is `mcp.TestAuditOneLinePerToolCallAndNoneForOtherMethods`) |
+| `test_search_trash.py::Contract.test_the_official_contract_is_not_changed_by_the_community_analysis` | not translated: the unported official reference contract |
+| `test_search_trash.py::Search.test_200_entries_with_10_bank_titles_return_exactly_those_ten_with_no_coverage_warning` | `TestSearch200EntriesWith10BankTitlesReturnExactlyThoseTenWithNoCoverageWarning` |
+| `test_search_trash.py::Search.test_a_valid_empty_listing_without_partial_marks_is_complete_and_so_a_search_may_say_not_found` | `TestAValidEmptyListingWithoutPartialMarksIsCompleteAndSoASearchMayNotFound` |
+| `test_core_checks.py::Vocabulary.test_contracts_vocabulary_equals_the_independent_design_sets` | not translated: the Go port has no vocabulary constants to compare; `TestEveryTripleTheCoreAndTheHarnessCanEmitIsInTheVocabulary` covers the closed set |
+| `test_core_checks.py::Logging.test_J1_internal_failure_still_emits_exactly_one_record_and_no_exception_text` | not translated: a Python core log record; the Go core has no logger (the server's audit line replaces it) |
+| `test_core_checks.py::Logging.test_J1_one_record_per_call_with_exact_fields` | not translated: a Python core log record; the Go core has no logger (the server's audit line replaces it) |
+| `test_core_checks.py::Logging.test_J1_operation_and_vault_keys_values` | not translated: a Python core log record; the Go core has no logger (the server's audit line replaces it) |
+| `test_core_checks.py::Logging.test_J1_without_a_valid_snapshot_vault_keys_are_empty` | not translated: a Python core log record; the Go core has no logger (the server's audit line replaces it) |
+| `test_core_checks.py::Logging.test_J1_log_never_carries_values_reasons_paths_or_exception_text` | not translated: a Python core log record; the Go core has no logger (the server's audit line replaces it) |
+| `test_core_checks.py::Logging.test_J1_message_is_json_with_no_extra_formatting` | not translated: a Python core log record; the Go core has no logger (the server's audit line replaces it) |
+| `test_live.py::UnknownValueWarning.test_a_non_empty_unknown_string_logs_exactly_one_fixed_valueless_warning_and_stays_disabled` | covered by `live.TestANonEmptyUnknownStringWarnsOnceWithFixedTextAndStaysDisabled` |
+| `test_live.py::UnknownValueWarning.test_an_error_while_enabling_falls_back_with_the_same_fixed_warning_and_no_error_text` | not translated: Go has no enabling-time error path (the factories run lazily); `live.TestAnUnboundRunnerOrAdapterFallsBackClosedWithTheFixedWarning` |
+| `test_live.py::UnknownValueWarning.test_an_import_failure_of_the_live_module_falls_back_closed_with_the_fixed_warning` | not translated: Python import machinery |
+| `test_live.py::ContractConstants.test_the_contract_is_exactly_the_observed_one` | not translated: the official contract; the community contract is `live.TestTheContractIsExactlyTheOneObserved` |
+| `test_live.py::ContractConstants.test_the_pin_is_the_observed_release_digest_and_equals_the_vendor_claim` | not translated: the official pin; `live.TestThePinIsTheLinuxBinaryHashOfTheLock` |
+| `test_live.py::ContractConstants.test_the_default_runner_factory_forwards_pin_and_key_provider_to_the_real_runner_class` | not translated: the unported official runner class; `live.TestThePortAsksTheFactoryWithExecutableSessionAndPinAndReusesWhatItBuilt` |
+| `test_live.py::EnabledWiring.test_status_with_the_setting_reports_a_bound_contract_not_a_verified_binary_and_starts_nothing` | covered by `live.TestTheCommunitySettingBindsTheContractAndStartsNothing` |
+| `test_live.py::EnabledWiring.test_the_port_asks_the_factory_with_executable_session_the_pin_and_the_fs_provider` | covered by `live.TestThePortAsksTheFactoryWithExecutableSessionAndPinAndReusesWhatItBuilt` |
+| `test_live.py::EnabledWiring.test_a_runner_that_was_built_successfully_is_reused` | covered by `live.TestThePortAsksTheFactoryWithExecutableSessionAndPinAndReusesWhatItBuilt` |
+| `test_live.py::DiscoveryMatrix.test_default_enumerate_with_100_active_and_1_trashed_returns_100_matches_as_coverage_unknown` | not translated: the official contract's coverage semantics (it covers no state); the community's are in the search and trash tests |
+| `test_live.py::DiscoveryMatrix.test_asking_for_trashed_too_hits_the_cores_cap_of_100` | not translated: the official contract's coverage semantics (it covers no state); the community's are in the search and trash tests |
+| `test_live.py::DiscoveryMatrix.test_trashed_only_returns_exactly_the_trashed_row` | not translated: the official contract's coverage semantics (it covers no state); the community's are in the search and trash tests |
+| `test_live.py::DiscoveryMatrix.test_exact_title_selects_the_last_entry_and_an_absent_title_is_never_not_found` | not translated: the official contract's coverage semantics (it covers no state); the community's are in the search and trash tests |
+| `test_live.py::DiscoveryMatrix.test_no_discovery_receipt_is_ever_found_not_found_or_ambiguous` | not translated: the official contract's coverage semantics (it covers no state); the community's are in the search and trash tests |
+| `test_live.py::DiscoveryMatrix.test_a_discovery_naming_two_vaults_ends_upstream_unavailable_with_an_uncontained_runner` | not translated: the official contract's coverage semantics (it covers no state); the community's are in the search and trash tests |
+| `test_live.py::RegressionProtection.test_exact_title_of_the_trashed_row_is_excluded_by_default_and_included_when_trashed_is_requested` | not translated: the official contract's coverage semantics |
+| `test_live.py::ExactQueryOutcomes.test_a_positive_exact_match_is_visible_and_an_absent_query_is_coverage_unknown_with_no_matches` | not translated: the official contract's coverage semantics |
+| `test_live.py::ExactQueryOutcomes.test_two_observed_same_title_matches_are_ambiguous_one_is_not_unique_and_absence_is_unknown` | not translated: the official contract's coverage semantics |
+| `test_live.py::ExactQueryOutcomes.test_the_trashed_row_is_reachable_by_exact_id_only_when_trashed_is_requested` | not translated: the official contract's coverage semantics |
+| `test_journey.py::Journey.test_G2_mock_request_hides_the_header_in_its_repr` | not translated: a Python dataclass `repr` |
+| `test_matrix_coverage.py::MatrixCoverage.test_every_matrix_row_has_a_covering_test` | not translated: a Python AST scan of the test files (the mapping in this file replaces it) |
+| `test_matrix_coverage.py::MatrixCoverage.test_the_coverage_check_itself_detects_a_gap` | not translated: a Python AST scan of the test files (the mapping in this file replaces it) |
+| `test_matrix_coverage.py::MatrixCoverage.test_no_test_is_skipped_or_expected_to_fail` | not translated: a Python AST scan of the test files (the mapping in this file replaces it) |
+| `test_matrix_coverage.py::MatrixCoverage.test_expected_harness_modules_exist` | not translated: a Python AST scan of the test files (the mapping in this file replaces it) |
+| `process_tests/test_server_management.py::Values.*` (4) | `internal/boundary` `TestTheValuesOfALoginCreateReachTheChildOnlyAsStdinFrames`, `TestTheBodyOfANoteCreateAndOfANoteUpdateReachTheChildOnlyAsStdinFrames`, `TestAnUpdateAsksTheChildForTheNamedFieldAndNoOther`, `TestAChildThatFailsAndPrintsTheValueDoesNotPutItInTheResult` |
+| `process_tests/test_server_management.py::Trash.*` (2) | `internal/boundary` `TestTrashListingAndRestoreStartTheChildWithExactlyOneReferenceAndNoStdin`, `TestAVaultWithoutThePermissionNeverStartsTheChild` |
+| `process_tests/test_server_process.py::ServerProcess.test_the_install_command_serves_the_session_from_another_directory` | `cmd/proton-pass-mcp` `TestTheInstallCommandServesTheSessionFromAnotherDirectory` |
+| `...test_default_paths_come_from_the_home_directory` | `TestDefaultPathsComeFromTheHomeDirectory` |
+| `tests/test_guards.py` (17 tests) and `tests/support/guards.py` | not translated: guards of the Python test environment (no network, no process, no real home) |
 
 ## Stage G2: runner (`internal/runner`)
 
