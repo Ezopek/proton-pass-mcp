@@ -304,7 +304,7 @@ func allows(operation string, req *request, v config.Vault) bool {
 	case contains(aliasOperations, operation):
 		return v.Titles
 	case operation == "fill": // the vault's own settings; neither search, titles nor any read selector is involved
-		return v.Fill && (v.FillOTP || !req.otpGranted) && (v.FillFormless || !req.formlessGranted)
+		return v.Fill && (v.FillOTP || !req.otpGranted) && (v.FillFormless || !req.formlessGranted) && (v.FillWWW || !req.wwwGranted)
 	case operation == "create.login" || operation == "create.note":
 		return v.Create
 	case operation == "update.login" || operation == "update.note":
