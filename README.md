@@ -30,8 +30,10 @@ The parameters of every tool are in [docs/tools.md](docs/tools.md).
 
 ## What it deliberately does not do
 
-- **Secrets stay out of the model's sight.** Only `read_login` and `read_note` return a value, and only for fields a vault's `read` list
-  names. Everything else returns receipts and fixed result codes, never a value. The audit log holds no value and no title.
+- **Secrets stay out of the model's sight.** Only `read_login` and `read_note` return a secret value, and only for fields a vault's `read` list
+  names. The other tools return receipts and fixed result codes, plus the data their job needs: titles where `titles` is on, alias,
+  mailbox and contact addresses (personal data, not secrets), and the output of a command run by `run_with_secret`, with the secret masked.
+  The audit log holds no value and no title.
 - **Everything is off until you turn it on.** Permissions are set per vault in a configuration file the server only reads, on every call:
   `search`, `titles`, `read`, `fill` and its refinements, and the write flags `create`, `update` and `trash`. A write is refused before the
   backend is started when its flag is off.
@@ -66,7 +68,7 @@ install from one.
 ## Sign in
 
 The backend keeps its saved sign-in in a directory of its own, the session directory; the server runs the backend with it. Make it private,
-then sign in once, in a terminal (Linux; Windows is in [docs/windows.md](docs/windows.md)):
+then sign in once, in a terminal (Linux; for Windows see step 6 of [docs/windows.md](docs/windows.md), which also works with a backend built from source):
 
 ```sh
 export PPM_SESSION="$HOME/.local/share/proton-pass-mcp/session"
@@ -81,8 +83,10 @@ Use a dedicated test account, not your everyday one.
 ## Connect a client
 
 Create `~/.config/proton-pass-mcp/config.json`, mode `0600`, from `examples/config.example.json`: `session.directory` is the directory above,
-`session.executable` the full path of `backend/proton`, and each vault lists its permissions. Every permission is off until the file turns it
-on; all paths are absolute. The options and the file are in [docs/configuration.md](docs/configuration.md). Then add the server to your
+`session.executable` the full path of `backend/proton`, and each vault lists its permissions. The example's `vault_id` and `share_id` are
+placeholders: replace both with the real pair, which the signed-in backend lists with
+`HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" backend/proton pass vaults list --output=json`. Every permission is off until the file
+turns it on; all paths are absolute. The options and the file are in [docs/configuration.md](docs/configuration.md). Then add the server to your
 client; for Claude Code:
 
 ```sh

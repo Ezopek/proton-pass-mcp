@@ -2,6 +2,8 @@
 
 Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS and `arm64` are not supported.
 
+No release is published yet. To build from source instead of unpacking an archive, follow the Install section of the [README](../README.md) (`GOOS=windows go build`, or `go build` on Windows, then `go run ./tools/backendfetch --target .`) and continue at step 3.
+
 ## 1. Install
 
 1. Download the `proton-pass-mcp_<version>_windows_amd64.zip` archive and `SHA256SUMS` from the release. Check the archive:
