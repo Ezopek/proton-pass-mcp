@@ -431,7 +431,7 @@ func TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment(t *te
 		t.Fatalf("cwd %v stdin %q", rec["cwd"], rec["stdin"])
 	}
 	if fds := rec["fds"]; fds != nil && len(fds.([]any)) != 0 { // nothing inherited beyond 0, 1, 2
-		t.Fatalf("fds %v", fds)
+		t.Fatalf("fds %v %v", fds, rec["fd_links"])
 	}
 	if rec["pgid"] != rec["pid"] || rec["sid"] != rec["pid"] || int(rec["pgid"].(float64)) == syscall.Getpgrp() {
 		t.Fatal("not an own session and group")
