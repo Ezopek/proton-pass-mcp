@@ -13,7 +13,7 @@ The corpus (testdata/differential/corpus.json) is one JSON file of cases. A case
   status or audit line fails the run. A case that differs and has no entry fails; a listed case that is identical also fails.
 
 What is compared: every reply line, parsed (serverInfo.version of an initialize result dropped; the receipt inside a tool result is
-parsed and its observed_at dropped), in order; and the audit lines (their time dropped). Exit status 0 only when nothing unexpected differs.
+parsed and its observed_at, and the started_at and ended_at of a search's coverage, dropped), in order; and the audit lines (their time dropped). Exit status 0 only when nothing unexpected differs.
 """
 
 import argparse
@@ -71,6 +71,9 @@ def normalize_reply(line):
                     continue
                 if isinstance(receipt, dict):
                     receipt.pop("observed_at", None)
+                    if isinstance(receipt.get("coverage"), dict):  # the clock times of a search
+                        receipt["coverage"].pop("started_at", None)
+                        receipt["coverage"].pop("ended_at", None)
                     part["text"] = receipt
     return reply
 
