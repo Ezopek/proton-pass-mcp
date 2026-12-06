@@ -109,7 +109,7 @@ How the Python tests were translated:
   the recorded argv and the recorded stdin of the fake CLI.
 - **Types.** A Go call takes a map, so the Python cases of a non-dict, a non-string key or a `PortResult` of the wrong type cannot be written; the cases of a
   float or a boolean where an integer is required are kept (`strictjson.Number`).
-- **Shared vectors.** `testdata/fold_title_vectors.json` is the output of Python's `fold_title` for 96 inputs; `tests/test_fold_title_vectors.py` and
+- **Shared vectors.** `tests/support/fold-title-vectors.json` is the output of Python's `fold_title` for 96 inputs; `tests/test_fold_title_vectors.py` and
   `internal/core` `TestFoldTitleVectorsAreSharedWithPython` read it (plan Z8). `FoldTitle` is NFKD, drop `Mn`, full case folding, NFKC; the folder of
   `golang.org/x/text` maps Cherokee to small letters where Python's `casefold` maps it to capitals, which `FoldTitle` corrects. Known difference: a
   combining mark that a newer Unicode assigned than the one of the Python in use (76 code points of Unicode 16 and 17 in Go's tables) is dropped by Go and kept by Python 3.12; it

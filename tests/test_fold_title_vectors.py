@@ -6,7 +6,7 @@ import unittest
 
 from protonpass_tools.core import fold_title
 
-VECTORS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "fold_title_vectors.json")
+VECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "support", "fold-title-vectors.json")
 
 
 class FoldTitleVectors(unittest.TestCase):
