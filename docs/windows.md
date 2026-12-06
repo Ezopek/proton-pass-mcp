@@ -1,7 +1,8 @@
 # Installing on Windows
 
 Native Windows (`windows/amd64`), with this limit for now: **`run_with_secret` is not available on Windows yet.** The tool answers
-`unavailable` / `capability_disabled` and starts nothing. Every other tool works. macOS and `arm64` are not supported.
+`unavailable` / `capability_disabled` and starts nothing. The other tools follow the port's progress, the same as on Linux. macOS and
+`arm64` are not supported.
 
 ## 1. Install
 
@@ -32,7 +33,7 @@ The server refuses to start the backend, with a fixed code and no path, when any
 - All paths are absolute drive paths (`C:\...`), written in their normal form, without UNC (`\\host\share`), `\\?\`, `/`, `..`, streams
   (`:name`), junctions or symbolic links; the backend file ends in `.exe`.
 - **Session directory:** its owner is you, `SYSTEM` or `Administrators`; it has a DACL; no principal other than you, `SYSTEM`,
-  `Administrators` and `TrustedInstaller` is allowed to read or write its data, or to change its DACL or owner (inherited entries count).
+  `Administrators` and `TrustedInstaller` is allowed to read or write its data, or to change its DACL or owner (inherited entries count, and so do entries that only children inherit).
   Fix a refusal with `icacls <dir> /inheritance:r /grant:r "<you>:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"`.
 - **Backend file:** no other principal may write it, delete it, or change its DACL or owner.
 - **Every parent directory up to the drive root:** no other principal may delete a child, delete the directory, write or take over its DACL, or

@@ -25,17 +25,18 @@ func TestTheRuleForTheSessionDirectory(t *testing.T) {
 		d    aclDescription
 		want bool
 	}{
-		"only the user and the system principals":     {private(), true},
-		"TrustedInstaller may hold any right":         {private(allow(sidTrustedInstall, genericAll, 0)), true},
-		"another user may read the data":              {private(allow(other, fileReadData, 0)), false},
-		"the Users group may write":                   {private(allow(users, fileWriteData, 0)), false},
-		"Everyone may append":                         {private(allow(every, fileAppendData, 0)), false},
-		"a generic read right counts":                 {private(allow(users, genericRead, 0)), false},
-		"a right to change the DACL counts":           {private(allow(users, rightWriteDAC, 0)), false},
-		"an inherit-only entry does not count":        {private(allow(users, rights, aceInheritOnly)), true},
-		"a deny entry does not count":                 {private(aclEntry{Type: 1, Mask: rights, SID: users}), true},
-		"a right that is not data does not count":     {private(allow(users, 0x80, 0)), true},
-		"an object entry cannot be read, so it fails": {private(aclEntry{Type: 5, Mask: 0, SID: users}), false},
+		"only the user and the system principals":         {private(), true},
+		"TrustedInstaller may hold any right":             {private(allow(sidTrustedInstall, genericAll, 0)), true},
+		"another user may read the data":                  {private(allow(other, fileReadData, 0)), false},
+		"the Users group may write":                       {private(allow(users, fileWriteData, 0)), false},
+		"Everyone may append":                             {private(allow(every, fileAppendData, 0)), false},
+		"a generic read right counts":                     {private(allow(users, genericRead, 0)), false},
+		"a right to change the DACL counts":               {private(allow(users, rightWriteDAC, 0)), false},
+		"an inherit-only entry reaches the session files": {private(allow(users, rights, aceInheritOnly)), false},
+		"CREATOR OWNER is the user":                       {private(allow(sidCreatorOwner, genericAll, aceInheritOnly)), true},
+		"a deny entry does not count":                     {private(aclEntry{Type: 1, Mask: rights, SID: users}), true},
+		"a right that is not data does not count":         {private(allow(users, 0x80, 0)), true},
+		"an object entry cannot be read, so it fails":     {private(aclEntry{Type: 5, Mask: 0, SID: users}), false},
 		"no DACL":               {aclDescription{Owner: me}, false},
 		"another owner":         {aclDescription{Owner: other, HasDACL: true}, false},
 		"Administrators own it": {aclDescription{Owner: sidAdministrators, HasDACL: true}, true},
@@ -91,5 +92,12 @@ func TestTheRuleForAnAncestorAllowsCreatingButNotReplacing(t *testing.T) {
 				t.Fatalf("got %v", got)
 			}
 		})
+	}
+}
+
+func TestAnInheritOnlyEntryDoesNotCountForTheFileOrAnAncestor(t *testing.T) {
+	d := private(allow(users, genericAll, aceInheritOnly)) // as C:\ has for Authenticated Users
+	if !checkACL(roleAncestor, me, d) || !checkACL(roleBackendFile, me, d) {
+		t.Fatal("refused")
 	}
 }

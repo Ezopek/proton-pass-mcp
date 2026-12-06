@@ -13,11 +13,13 @@ package live
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 
 	"github.com/Ezopek/proton-pass-mcp/internal/backendlock"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
+	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // CommunityBackend is the one setting value that binds the community contract and port.
@@ -30,6 +32,19 @@ const WarningText = "live_backend not applied"
 // verification record of the fork release. It is the same value as the lock's binary hash for that
 // platform (a test checks it); it is not the digest of the archive.
 const CommunityPin = "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29"
+
+// platformPin is the binary hash for this process's platform: the constant for Linux, the lock's value
+// for another one. A platform with no pin gets an empty one, which no runner accepts.
+func platformPin() string {
+	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
+		return CommunityPin
+	}
+	pin, err := PinFor(runtime.GOOS + "/" + runtime.GOARCH)
+	if err != nil {
+		return ""
+	}
+	return pin
+}
 
 // CommunityHost is the host identity `proton --version` reports.
 var CommunityHost = contract.HostIdentity{Product: "proton-cli", Version: "5.6.0-ezop.1"}
@@ -62,7 +77,7 @@ func CommunityContract() *contract.Contract {
 		ID:           "community-proton-cli-v5.6.0-ezop.1-v3",
 		SessionTypes: set("user"),
 		HostPin:      CommunityHost,
-		PlatformPin:  [2]string{"linux", "x86_64"},
+		PlatformPin:  qualification.PlatformPin(),
 		Operations: set("discover", "read.login", "read.note", "create.login", "create.note", "update.login", "update.note",
 			"trash.item", "trash.list", "trash.restore", "fill", "fill.otp", "alias.create", "alias.list", "alias.mailboxes",
 			"alias.disable", "alias.enable", "alias.contact_create", "alias.contact_list", "alias.set_mailbox"),
@@ -149,7 +164,7 @@ func BuildCore(s Settings, b Binding) *core.Core {
 		if s.LiveBackend == CommunityBackend && b.NewRunner != nil && b.NewAdapter != nil {
 			host := CommunityHost
 			opts.Host = &host
-			opts.Port = NewPort(CommunityPin, b.NewRunner, b.NewAdapter)
+			opts.Port = NewPort(platformPin(), b.NewRunner, b.NewAdapter)
 			opts.Contracts = []*contract.Contract{CommunityContract()}
 		} else {
 			warn := b.Warn
