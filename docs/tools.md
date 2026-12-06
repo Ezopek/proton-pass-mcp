@@ -2,7 +2,7 @@
 
 The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message per line). Only `read_login` and `read_note` return a secret value; the seven management tools and the eight alias tools (below) change the vault and return receipts only (the three alias listings return addresses, which are personal data and not secrets). Every permission named here is set per vault in the configuration file, see [configuration.md](configuration.md).
 
-- `status`: which vaults it can use and which permissions are on for each, and whether the backend is ready, as the core reports it.
+- `status`: which vaults it can use and which permissions are on for each, as the configuration sets them; it reads the configuration only and does not start or check the backend.
 - `login(origin, item_id?, item_title?)`: fills and submits the sign-in page (a login form, or, with `fill_formless`, fields that sit in no form) of an already open browser tab with the saved credential. The model gets only
   a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
   `origin_changed`, `title_mismatch`, `title_not_unique`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `internal/fill` and `internal/core`).
