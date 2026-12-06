@@ -341,12 +341,14 @@ func (Profile) StdinFits(spec contract.ProcessSpec, executable string) bool {
 	return len(spec.Stdin) == 0
 }
 
-// Environment is the whole environment of the child: both variables name the private session
-// directory, where the CLI keeps its saved session. PROTON_NO_INPUT never prompts; PROTON_NO_LOG
-// makes it write no diagnostic file; PROTON_NO_UPDATE_CHECK suppresses its look for a new release.
+// Environment is the whole environment of the child: the variables that name the private session
+// directory, where the CLI keeps its saved session (see platformEnvironment), and fixed constants.
+// PROTON_NO_INPUT never prompts; PROTON_NO_LOG makes it write no diagnostic file;
+// PROTON_NO_UPDATE_CHECK suppresses its look for a new release.
 func (Profile) Environment(sessionDirectory string) map[string]string {
-	return map[string]string{"HOME": sessionDirectory, "XDG_CONFIG_HOME": sessionDirectory, "PROTON_NO_INPUT": "1",
-		"PROTON_NO_LOG": "1", "PROTON_NO_UPDATE_CHECK": "1", "PROTON_LOG_LEVEL": "error"}
+	env := platformEnvironment(sessionDirectory)
+	env["PROTON_NO_INPUT"], env["PROTON_NO_LOG"], env["PROTON_NO_UPDATE_CHECK"], env["PROTON_LOG_LEVEL"] = "1", "1", "1", "error"
+	return env
 }
 
 // PROFILE is the profile of the community CLI.

@@ -277,11 +277,16 @@ func TestStdinIsAllowedOnlyForTheShapesThatNameTheFramesFlagAndIsBounded(t *test
 }
 
 func TestTheChildEnvironmentIsTheSessionDirectoryAndFixedConstantsOnly(t *testing.T) {
-	env := community.PROFILE.Environment("/syn/d1")
-	if env["HOME"] != "/syn/d1" || env["XDG_CONFIG_HOME"] != "/syn/d1" || env["PROTON_NO_INPUT"] == "" {
+	env := community.PROFILE.Environment(syntheticSession)
+	for _, k := range sessionVariables {
+		if env[k] != syntheticSession {
+			t.Fatalf("%v", env)
+		}
+	}
+	if env["PROTON_NO_INPUT"] == "" {
 		t.Fatalf("%v", env)
 	}
-	want := []string{"HOME", "XDG_CONFIG_HOME", "PROTON_NO_INPUT", "PROTON_NO_LOG", "PROTON_NO_UPDATE_CHECK", "PROTON_LOG_LEVEL"}
+	want := append([]string{"PROTON_NO_INPUT", "PROTON_NO_LOG", "PROTON_NO_UPDATE_CHECK", "PROTON_LOG_LEVEL"}, append(sessionVariables, otherVariables...)...)
 	if len(env) != len(want) {
 		t.Fatalf("%v", env)
 	}
