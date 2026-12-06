@@ -49,8 +49,8 @@ import (
 // Timings. The variables may be shortened by tests.
 var (
 	CDPTimeout   = 5 * time.Second
-	WriteTimeout = 3 * time.Second // a TOTP code has at least 4 s of validity left; the write must not outlive that margin
-	SubmitWait   = 3 * time.Second // how long after a submit the page may take to leave the document before the check
+	WriteTimeout = 3 * time.Second  // a TOTP code has at least 4 s of validity left; the write must not outlive that margin
+	SubmitWait   = 10 * time.Second // how long after a submit the page may take to leave the document before the check
 	Poll         = 250 * time.Millisecond
 )
 

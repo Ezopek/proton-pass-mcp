@@ -1265,6 +1265,10 @@ Three tests differ from their Python form because Go has no clock to patch in th
 
 `fill_www` is re-read before every backend step once a login was chosen by the twin origin, like `fill_otp` and `fill_formless` (`TestFillWWWSwitchedOffAfterTheTwinWasSelectedReturnsNothing`). The Python core does not re-read it; the same hardening belongs in Python as a bug fix, listed as a follow-up on the issue.
 
+### A second deliberate difference: the submit wait
+
+Go waits up to 10 s (`fill.SubmitWait`) after a submit for the page to leave the document before the one cleanup check; Python waits 3 s (`protonpass_tools/browser_fill.py`). A sign-in page that keeps the password filled while its own submit runs longer than 3 s made the check fail although the sign-in succeeded. The check itself (`left==0 && ready`) is unchanged, and Python is not changed (1A). Tests: `TestASlowSubmitThatLeavesTheDocumentAfterSixSecondsIsOk`, `TestASlowSubmitThatNeverLeavesTheDocumentIsStillCleanupUnverified`.
+
 ### Differential harness
 
 The corpus has 27 `login:` cases that the server answers without a browser: no configuration, every shape of invalid request (with and without a
