@@ -1,0 +1,389 @@
+{
+ "comment": "Vectors of fold_title (Python reference output, Unicode 15.0.0). Both suites read this file.",
+ "vectors": [
+  {
+   "input": "",
+   "folded": ""
+  },
+  {
+   "input": "Alpha",
+   "folded": "alpha"
+  },
+  {
+   "input": "ALPHA",
+   "folded": "alpha"
+  },
+  {
+   "input": "Caf\u00e9",
+   "folded": "cafe"
+  },
+  {
+   "input": "CAFE",
+   "folded": "cafe"
+  },
+  {
+   "input": "cafe\u0301",
+   "folded": "cafe"
+  },
+  {
+   "input": "\uff22\uff21\uff2e\uff2b",
+   "folded": "bank"
+  },
+  {
+   "input": "Stra\u00dfe",
+   "folded": "strasse"
+  },
+  {
+   "input": "STRASSE",
+   "folded": "strasse"
+  },
+  {
+   "input": "\u1e9e",
+   "folded": "ss"
+  },
+  {
+   "input": "\u01c5",
+   "folded": "dz"
+  },
+  {
+   "input": "\ufb01nance",
+   "folded": "finance"
+  },
+  {
+   "input": "\ufb03",
+   "folded": "ffi"
+  },
+  {
+   "input": "\u0130stanbul",
+   "folded": "istanbul"
+  },
+  {
+   "input": "\u0131",
+   "folded": "\u0131"
+  },
+  {
+   "input": "\u03a3\u0391\u03a3",
+   "folded": "\u03c3\u03b1\u03c3"
+  },
+  {
+   "input": "\u1f48\u0394\u03a5\u03a3\u03a3\u0395\u038e\u03a3",
+   "folded": "\u03bf\u03b4\u03c5\u03c3\u03c3\u03b5\u03c5\u03c3"
+  },
+  {
+   "input": "\u1fbc",
+   "folded": "\u03b1"
+  },
+  {
+   "input": "\u1fb3",
+   "folded": "\u03b1"
+  },
+  {
+   "input": "\u1ffc",
+   "folded": "\u03c9"
+  },
+  {
+   "input": "\u0149",
+   "folded": "\u02bcn"
+  },
+  {
+   "input": "\u00c5",
+   "folded": "a"
+  },
+  {
+   "input": "\u00c5",
+   "folded": "a"
+  },
+  {
+   "input": "\u03a9",
+   "folded": "\u03c9"
+  },
+  {
+   "input": "K",
+   "folded": "k"
+  },
+  {
+   "input": "\u210c",
+   "folded": "h"
+  },
+  {
+   "input": "\u2460\u2461\u2462",
+   "folded": "123"
+  },
+  {
+   "input": "\u00bd",
+   "folded": "1\u20442"
+  },
+  {
+   "input": "\u338f",
+   "folded": "kg"
+  },
+  {
+   "input": "\uff71\uff72\uff73",
+   "folded": "\u30a2\u30a4\u30a6"
+  },
+  {
+   "input": "\u30ac",
+   "folded": "\u30ab"
+  },
+  {
+   "input": "\uff76\uff9e",
+   "folded": "\u30ab"
+  },
+  {
+   "input": "\ud55c\uad6d\uc5b4",
+   "folded": "\ud55c\uad6d\uc5b4"
+  },
+  {
+   "input": "\u1112 \u1161 \u11ab",
+   "folded": "\u1112 \u1161 \u11ab"
+  },
+  {
+   "input": "\u041f\u0440\u0438\u0432\u0435\u0442",
+   "folded": "\u043f\u0440\u0438\u0432\u0435\u0442"
+  },
+  {
+   "input": "\u041f\u0420\u0418\u0412\u0415\u0422",
+   "folded": "\u043f\u0440\u0438\u0432\u0435\u0442"
+  },
+  {
+   "input": "\u01c8",
+   "folded": "lj"
+  },
+  {
+   "input": "\u01c4",
+   "folded": "dz"
+  },
+  {
+   "input": "\uab70",
+   "folded": "\u13a0"
+  },
+  {
+   "input": "\u13a0",
+   "folded": "\u13a0"
+  },
+  {
+   "input": "\u1c90",
+   "folded": "\u10d0"
+  },
+  {
+   "input": "\u10d0",
+   "folded": "\u10d0"
+  },
+  {
+   "input": "\u24d0\u24b7",
+   "folded": "ab"
+  },
+  {
+   "input": "x\u0308\u0323",
+   "folded": "x"
+  },
+  {
+   "input": "e\u0301\u0302",
+   "folded": "e"
+  },
+  {
+   "input": "\u0301",
+   "folded": ""
+  },
+  {
+   "input": "a\u200bb",
+   "folded": "a\u200bb"
+  },
+  {
+   "input": "tab\tsep",
+   "folded": "tab\tsep"
+  },
+  {
+   "input": "nbsp\u00a0x",
+   "folded": "nbsp x"
+  },
+  {
+   "input": "\uff41\uff42\uff43\uff11\uff12\uff13",
+   "folded": "abc123"
+  },
+  {
+   "input": "\ud83d\ude00 smile",
+   "folded": "\ud83d\ude00 smile"
+  },
+  {
+   "input": "\ud83d\ude00",
+   "folded": "\ud83d\ude00"
+  },
+  {
+   "input": "\ud835\udc00\ud835\udc01\ud835\udc02",
+   "folded": "abc"
+  },
+  {
+   "input": "\ud835\udc9c",
+   "folded": "a"
+  },
+  {
+   "input": "\u01f0",
+   "folded": "j"
+  },
+  {
+   "input": "\u00df ss",
+   "folded": "ss ss"
+  },
+  {
+   "input": "\ufb06",
+   "folded": "st"
+  },
+  {
+   "input": "\ufb05",
+   "folded": "st"
+  },
+  {
+   "input": "\u01f1",
+   "folded": "dz"
+  },
+  {
+   "input": "\ua729",
+   "folded": "\ua729"
+  },
+  {
+   "input": "\ua728",
+   "folded": "\ua729"
+  },
+  {
+   "input": "\u1c80",
+   "folded": "\u0432"
+  },
+  {
+   "input": "\u1c88",
+   "folded": "\ua64b"
+  },
+  {
+   "input": "\u1e9b",
+   "folded": "s"
+  },
+  {
+   "input": "\u017f",
+   "folded": "s"
+  },
+  {
+   "input": "\u01c5 \u01c8 \u01cb",
+   "folded": "dz lj nj"
+  },
+  {
+   "input": "\u0390",
+   "folded": "\u03b9"
+  },
+  {
+   "input": "\u03b0",
+   "folded": "\u03c5"
+  },
+  {
+   "input": "\u1f88",
+   "folded": "\u03b1"
+  },
+  {
+   "input": "\u1faf",
+   "folded": "\u03c9"
+  },
+  {
+   "input": "\u1ff2",
+   "folded": "\u03c9"
+  },
+  {
+   "input": "\ufdf2",
+   "folded": "\u0627\u0644\u0644\u0647"
+  },
+  {
+   "input": "\ufdfa",
+   "folded": "\u0635\u0644\u0649 \u0627\u0644\u0644\u0647 \u0639\u0644\u064a\u0647 \u0648\u0633\u0644\u0645"
+  },
+  {
+   "input": "\u203c",
+   "folded": "!!"
+  },
+  {
+   "input": "\u2026",
+   "folded": "..."
+  },
+  {
+   "input": "\u2135",
+   "folded": "\u05d0"
+  },
+  {
+   "input": "\u3231",
+   "folded": "(\u682a)"
+  },
+  {
+   "input": "\u01c6",
+   "folded": "dz"
+  },
+  {
+   "input": "\u01c7",
+   "folded": "lj"
+  },
+  {
+   "input": "\u0241",
+   "folded": "\u0242"
+  },
+  {
+   "input": "\u0242",
+   "folded": "\u0242"
+  },
+  {
+   "input": "\u2c62",
+   "folded": "\u026b"
+  },
+  {
+   "input": "\u2c61",
+   "folded": "\u2c61"
+  },
+  {
+   "input": "\u0237",
+   "folded": "\u0237"
+  },
+  {
+   "input": "I\u0307",
+   "folded": "i"
+  },
+  {
+   "input": "i\u0307",
+   "folded": "i"
+  },
+  {
+   "input": "Hello World",
+   "folded": "hello world"
+  },
+  {
+   "input": "  padded  ",
+   "folded": "  padded  "
+  },
+  {
+   "input": "multi   word  title",
+   "folded": "multi   word  title"
+  },
+  {
+   "input": "\u00dcn\u00efc\u00f6d\u00e9 T\u00eftle",
+   "folded": "unicode title"
+  },
+  {
+   "input": "\u00c0\u00c9\u00ce\u00d5\u00dc \u00e0\u00e9\u00ee\u00f5\u00fc",
+   "folded": "aeiou aeiou"
+  },
+  {
+   "input": "\u00c5ngstr\u00f6m",
+   "folded": "angstrom"
+  },
+  {
+   "input": "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+   "folded": "zazo\u0142c gesla jazn"
+  },
+  {
+   "input": "\u0141\u00f3d\u017a",
+   "folded": "\u0142odz"
+  },
+  {
+   "input": "\u0130",
+   "folded": "i"
+  },
+  {
+   "input": "\u01c5ungla",
+   "folded": "dzungla"
+  }
+ ]
+}
