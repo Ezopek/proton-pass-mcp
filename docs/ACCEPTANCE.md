@@ -181,7 +181,7 @@ ever held a character.
 
 **Run:** open `/plain` of origin A in two tabs and ask for a sign-in on origin A. **Operator:** approve the prompt. Read `state`. Close one tab, reopen `/plain` in
 the remaining one, run `reset` and ask again; read `state`. Then create the second login for origin A (2.4), reopen `/plain`, run `reset` and ask again
-without an `item_id`; read `state`; reopen `/plain`, run `reset` and ask once more naming one of the returned candidates by `item_id` and `item_title`; read `state`. Remove the second login afterwards with the server's `trash_item` called with its `item_id` (the id of the login you created). Do not use the backend's
+without an `item_id`; read `state`; reopen `/plain`, run `reset` and ask once more naming one of the returned candidates by `item_id` and `item_title`; read `state`. Remove the second login afterwards with the server's `trash_item` called with `acceptance-vault` and the `item_id` of the login you created. The stage-1 configuration has `trash` off, so **Operator:** first set `trash` to true for `acceptance-vault` in the test configuration (the file is read again on every call), and set it back to false afterwards. Do not use the backend's
 `items trash` with an id: it treats the id as a filter and offers to trash every item of the vault (11 in the test vault), stopping only at its `--yes` confirmation.
 **Look at:** the three receipts; `state` after each call; what the permission prompt of the last call shows.
 **Pass:** with two tabs the receipt is `ambiguous` / `ambiguous_tab` and `state` shows no field that ever held a character; with one tab it is
