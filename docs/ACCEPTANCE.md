@@ -1020,7 +1020,7 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
 ### L2 - status from archive
 
 1. Write the test configuration for the archive: `session.executable` is the archive's `backend/proton`, `session.directory` is the directory
-   of L1 step 5 (`python3 -B -I acceptance config --executable P --session-dir D --vault-id V --share-id S`).
+   of L1 step 5 (`python3 -B -I acceptance config`, section 2.2, with `--executable` and `--session-dir` set to those two paths).
 2. Start the archive's server with `--config` of that file and `--audit-log` of a new file, as the client does, and call `status`.
    **Pass:** the result lists the vault with the permissions of the file and says the backend is ready; the call is one `ok` line in the audit
    log, and `python3 -B -I acceptance scan` of the audit log and of the client's transcript finds no value.
