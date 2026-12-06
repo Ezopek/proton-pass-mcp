@@ -4,7 +4,6 @@ package runner
 
 import (
 	"crypto/subtle"
-	"io"
 	"os"
 	"strconv"
 	"sync"
@@ -16,8 +15,6 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 )
-
-const chunk = 65536
 
 // slotPool is the process-wide admission pool; tests replace it.
 type slotPool interface {
@@ -254,20 +251,6 @@ func (r *Runner) verifyExecutable(deadline time.Time) error {
 	return nil
 }
 
-type capture struct {
-	buf   []byte
-	limit int
-}
-
-type eventKind int
-
-const (
-	evOutEOF eventKind = iota
-	evErrEOF
-	evLimit
-	evExit
-)
-
 func (r *Runner) supervise(c *call, argv []string, outLimit, errLimit int, deadline time.Time) contract.ProcessOutcome {
 	env := r.profile.Environment(r.session)
 	c.mu.Lock() // the last refusal point: never start after the caller gave up or the budget is gone
@@ -446,7 +429,7 @@ func (r *Runner) supervise(c *call, argv []string, outLimit, errLimit int, deadl
 		hookAfterKill()
 	}
 	written := len(c.stdin) == 0 || feedDone.Load()
-	so, se := append([]byte(nil), stdout.buf...), append([]byte(nil), stderr.buf...)
+	so, se := stdout.snapshot(), stderr.snapshot()
 	if verdict == "" && haveCode {
 		return contract.ProcessOutcome{Termination: contract.Exited, ExitCode: &code, Stdout: so, Stderr: se, StdinWritten: written}
 	}
@@ -461,31 +444,6 @@ func exitCode(ps *os.ProcessState) int {
 		return -int(ws.Signal())
 	}
 	return ps.ExitCode()
-}
-
-// readStream reads one pipe into its capture until EOF or one byte over the limit.
-func readStream(f *os.File, c *capture, eof eventKind, events chan<- eventKind) {
-	tmp := make([]byte, chunk)
-	for {
-		room := c.limit + 1 - len(c.buf)
-		if room > chunk {
-			room = chunk
-		}
-		n, err := f.Read(tmp[:room])
-		c.buf = append(c.buf, tmp[:n]...)
-		if len(c.buf) > c.limit {
-			events <- evLimit
-			return
-		}
-		if err != nil {
-			if err == io.EOF || n == 0 {
-				events <- eof
-				return
-			}
-			events <- eof
-			return
-		}
-	}
 }
 
 // killAndReap kills the group, then waits for the leader for at most reapWait. A leader that
