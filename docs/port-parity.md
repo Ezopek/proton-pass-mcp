@@ -84,7 +84,7 @@ Each later pull request moves its files from this list to a table like the one a
 | G4 (aliases) | translated in "Stage G4" below |
 | G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` (see "Stage G5" below; what needs the core's reads is listed there as G3) |
 | G6 (`login`) | done: see "Stage G6" below |
-| G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
+| G7 (equivalence, acceptance) | done: see "Stage G7" below |
 
 ## Stage G3: the core tools (`internal/core`, `internal/mcp`)
 
@@ -1270,3 +1270,45 @@ Three tests differ from their Python form because Go has no clock to patch in th
 The corpus has 27 `login:` cases that the server answers without a browser: no configuration, every shape of invalid request (with and without a
 configuration), fill off, and fill on with no backend bound. What the harness cannot drive (a tab, the page scripts, the write and the final check)
 is covered by `internal/fill` over the fake page, the fake DevTools endpoint tests and the live acceptance steps (T2 to T5, T7 to T15).
+
+## Stage G7: parity harness, acceptance runner, the last files
+
+The Python server and the Go server are compared by the differential harness over the whole corpus (`scripts/differential.py`; corpus
+`testdata/differential/corpus.json`, every tool and every audit line; five approved known differences, all for malformed input). The map is
+checked by `scripts/check_port_parity.py` in the `gate` job: a Python test method that no row names (by its method name, by its class, or by
+`(all)` for its file) fails the gate.
+
+### The acceptance driver stays
+
+`acceptance/` (the synthetic site, the scripted steps, the scans) is not part of the server. It stays Python and takes the server command as a
+parameter (`--server-command`, see `docs/ACCEPTANCE.md`), so it runs the same procedure against `server.py` and against the Go binary. Its
+tests are not translated: they test the driver, which is not ported, and they stay in the gate.
+
+| Python | Go |
+|---|---|
+| `tests/test_acceptance_command.py` (all) | new: the `--server-command` option; no Go counterpart, the driver is Python |
+| `tests/test_acceptance_doc.py` (all) | not translated: the procedure document is checked against the driver, which stays Python |
+| `tests/test_acceptance_procedure.py` (all) | not translated: the driver's steps, which stay Python |
+| `tests/test_acceptance_site.py` (all) | not translated: the synthetic site, which stays Python |
+| `tests/test_acceptance_stage2.py` (all) | not translated: the driver's stage 2, which stays Python |
+| `tests/test_acceptance_stage3.py` (all) | not translated: the driver's stage 3, which stays Python |
+| `tests/test_acceptance_stage4.py` (all) | not translated: the driver's stage 4, which stays Python |
+| `tests/test_acceptance_tools.py` (all) | not translated: the driver's scan, audit and control tools, which stay Python |
+| `process_tests/test_acceptance_live.py` (all) | not translated: the driver's real sessions; they start `server.py` and stay Python. The Go binary answers the same session (checked by hand, see the pull request) |
+| `process_tests/test_acceptance_stage2.py` (all) | not translated: the driver's probe, which stays Python |
+
+### Import and `open` checks, Python's audit guards
+
+| Python | Go |
+|---|---|
+| `tests/test_static_imports.py::ProductImports.*` (the allowlists of imports, no process or network, no dynamic code, no write calls) | `cmd/proton-pass-mcp` `TestTheBinaryIsBuiltOnlyFromTheReviewedModules` (every dependency of the binary, on Linux and on Windows, is a reviewed module), `TestOnlyTheChildStartsProcessesAndOnlyTheBrowserClientUsesTheNetwork`; the layering of packages is the compiler's (no import cycles) |
+| `tests/test_server.py::ConfigIsReadOnly.test_the_server_has_no_builtin_open_and_one_write_open` | `TestOnlyTheAuditLogIsWrittenAndOnlyTheConfigurationAndTheAuditLogAreOpened` |
+| `tests/test_guards.py` (all) | not translated: they test the audit hook that the Python suite installs against sockets, processes and the real home directory. Go has no such hook. The Go tests use only synthetic data, `t.TempDir` and loopback sockets they start themselves (the rule of `AGENTS.md`), and `gosec` and `gitleaks` run in the gate |
+| `tests/test_backend_watch.py` (all) | not translated: they test `scripts/backend_watch.py` and its workflow, which stay until the Python server is removed; `tools/backendwatch` has its own tests |
+| `process_tests/test_live.py` (all) | not translated: the official adapter through the real runner, see "Not translated in this stage" of G2 |
+
+### Executables in tests
+
+No Go test builds an executable or copies one into `t.TempDir`: the process tests start the test binary itself (`os.Executable`, with a role word
+as its first argument), because Windows cannot delete a running `.exe`. The Linux runner tests copy the test binary into a `t.TempDir`, where the
+runner needs its own file under a private directory; they do not run on Windows (`//go:build linux`).
