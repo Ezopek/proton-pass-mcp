@@ -3,6 +3,7 @@ package child
 import (
 	"io"
 	"os"
+	"runtime"
 	"strings"
 )
 
@@ -45,9 +46,20 @@ func environment(spec Spec) []string {
 	}
 	env := make([]string, 0, len(inherited)+1)
 	for _, kv := range inherited {
-		if !strings.HasPrefix(kv, spec.EnvName+"=") {
+		if !sameName(kv, spec.EnvName) {
 			env = append(env, kv)
 		}
 	}
 	return append(env, spec.EnvName+"="+spec.EnvValue)
+}
+
+// sameName reports whether the entry "NAME=value" is the variable name; Windows names are case-insensitive.
+func sameName(kv, name string) bool {
+	if len(kv) <= len(name) || kv[len(name)] != '=' {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(kv[:len(name)], name)
+	}
+	return kv[:len(name)] == name
 }

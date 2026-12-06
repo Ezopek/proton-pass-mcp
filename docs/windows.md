@@ -50,6 +50,6 @@ tree is killed.
 - The audit log is a file in your profile; unlike on Linux its access is not checked (`--audit-log`: choose a path in your profile).
 - An 8.3 short name in a path (`RUNNER~1`) is refused as not real: write the long name.
 - `run_with_secret` starts the command suspended, puts it into a Job Object and only then lets it run, so nothing it starts can be outside
-  the job. When the call ends, the deadline passes or an output limit is crossed, the whole job is killed, a background process included.
+  the job. When the call ends or the deadline passes, the whole job is killed, a background process included.
   The command is searched on the `PATH` of the server (with the usual executable extensions), not through a shell, so a `.bat` or a
   shell built-in needs `cmd.exe` named in the command.
