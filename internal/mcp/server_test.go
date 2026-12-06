@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/Ezopek/proton-pass-mcp/internal/child"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
+	"github.com/Ezopek/proton-pass-mcp/internal/secretrun"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +21,8 @@ type harness struct {
 	auditPath string
 	maxLine   int
 	core      *core.Core
+	reader    secretrun.Reader // the selected read of run_with_secret; the core's own when nil
+	spawn     child.Func       // its process boundary; the real one when nil
 }
 
 func newHarness(t *testing.T) *harness {
@@ -45,7 +49,7 @@ func (h *harness) exchange(messages ...any) []map[string]any {
 		in.WriteByte('\n')
 	}
 	var out bytes.Buffer
-	srv, err := New(Options{Version: "test", AuditPath: h.auditPath, Core: h.core})
+	srv, err := New(Options{Version: "test", AuditPath: h.auditPath, Core: h.core, Reader: h.reader, Spawn: h.spawn})
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -169,7 +173,11 @@ func TestEveryToolAnswersWithAFixedDisabledReceiptUntilTheCoreIsPorted(t *testin
 	}
 	messages := []any{initMsg("2025-06-18"), inited}
 	for _, tool := range tools {
-		messages = append(messages, rpc(tool.Name, "tools/call", msg{"name": tool.Name}))
+		params := msg{"name": tool.Name}
+		if tool.Name == "run_with_secret" { // a request that is well formed reaches the read, which the core cannot serve yet
+			params["arguments"] = msg{"vault": "work", "item_id": "L-1", "field": "login.password", "command": []string{"true"}}
+		}
+		messages = append(messages, rpc(tool.Name, "tools/call", params))
 	}
 	replies := h.exchange(messages...)
 	for i, tool := range tools {
