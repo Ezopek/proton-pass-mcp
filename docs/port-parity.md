@@ -84,7 +84,7 @@ Each later pull request moves its files from this list to a table like the one a
 | G2 (backend boundary, Linux) | `process_tests/test_runner.py`, `test_runner_spawn.py`, `test_community.py`, `test_qualification.py`, `test_live.py`; `tests/test_community.py`, `test_adapter.py`, `test_private_transport.py`, `test_live.py`, `test_backend_watch.py`, `test_build_core.py` |
 | G3 (core) | `tests/test_read.py`, `test_read_title.py`, `test_selected_read.py`, `test_note.py`, `test_discovery.py`, `test_discovery_faults.py`, `test_limit_reason.py`, `test_search_trash.py`, `test_trash_list_restore.py`, `test_write.py`, `test_core_checks.py`, `test_server_tools.py`, `test_server_management.py`, `test_journey.py`, `test_guards.py`, `test_review_followup.py`; `process_tests/test_server_management.py`, `test_server_process.py` |
 | G4 (aliases) | `tests/test_alias.py`, `test_alias_contacts.py` |
-| G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` |
+| G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` (see "Stage G5" below; what needs the core's reads is listed there as G3) |
 | G6 (`login`) | `tests/test_login.py`, `test_login_totp.py`, `test_fill.py`, `test_fill_www.py`, `test_formless.py`, `test_browser_fill.py`, `test_cdp.py`, `test_cdp_active_port.py`; `process_tests/test_cdp_loopback.py` |
 | G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_matrix_coverage.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
 
@@ -275,3 +275,100 @@ configurations); all are identical in both servers, none is a known difference.
 | `test_never_hashes_executes_or_names_another_program` | not translated: `ProposeCandidates(home)` has no `Host` parameter, so it cannot hash or execute by construction; `TestLstatOnlyStatesOverExactlyTwoFixedPaths` covers its result |
 | `process_tests/test_qualification.py::test_qualification_never_creates_chmods_or_deletes_anything` | an AST check of Python imports; the Go package imports no `os` call that writes (reviewed in the diff) |
 | `tests/test_backend_watch.py` (pin read from `COMMUNITY_PIN`, `--verify`, workflow permissions and pinned actions) | the scheduled check stays `scripts/backend_watch.py` and its workflow until the Python server is removed; `tools/backendwatch` covers the decision table and the issue texts (`TestDecideTable` and the tests of that file) |
+
+## Stage G5: `run_with_secret` on Linux (`internal/secretrun`, `internal/child`)
+
+`protonpass_tools/secret_run.py` is `internal/secretrun` (the request check, `Capture`, the receipt) and `protonpass_tools/child.py` is
+`internal/child` (Linux; a build for another system starts nothing and answers `spawn_failed`, until the Windows stage). The tool is served by
+`internal/mcp` through `secretrun.Run`: the audit line carries the vault, the item id, `argv0` and `field` as Python writes them
+(`audit.Vaults`, `audit.ItemID`, `secretrun.AuditFields`), and a panic anywhere in the call is the fixed internal-failure receipt, audited without
+those details.
+
+The tool reads its value through `core.ReadSelected`, the Go form of the `title_check=False` call of `Core.call`. Until G3 ports the reads it
+answers the fixed "capability disabled" receipt, so the tool cannot run a command in a real server yet: **G3 must put the reads behind
+`ReadSelected` (the same checks as `read.login` and `read.note`, without the entry-title rule), and the end-to-end cases of the harness
+(the community stub backend and `fake_child.py`) are G7**. Everything the tool decides itself is covered here, over a fake read and the real process
+boundary.
+
+Mechanism changes, with the same rule (plan §5.3): goroutines instead of `selectors`; `waitid(WNOWAIT)` as in the runner (the group is killed before
+the leader is reaped); the program name is searched on the `PATH` of the child's environment by `internal/child` itself, as Python's
+`Popen` did, because Go's `os.StartProcess` does not search. Output that is not UTF-8 is decoded as Python's `errors="replace"` does it, one
+U+FFFD per maximal invalid subpart (`TestEveryVectorGivesTheRecordedTextCountAndCut`).
+
+The vectors of `Capture` are one file read by both suites: `tests/support/capture-vectors.json` (made with the Python code; Python reads it in
+`MaskingVectors`, Go in `internal/secretrun`).
+
+### `tests/test_run_with_secret.py`
+
+| Python | Go |
+|---|---|
+| `Listing.test_the_tool_is_listed_between_search_and_the_reads_with_a_closed_schema` | `internal/mcp` `TestTheToolIsListedBetweenSearchAndTheReadsWithAClosedSchema`; harness `tools/list` |
+| `...test_the_description_says_what_masking_does_not_do_and_where_the_value_goes` | `TestTheToolIsListedBetweenSearchAndTheReadsWithAClosedSchema` (the phrases) |
+| `...test_the_server_starts_commands_through_the_real_process_boundary_by_default` | `TestTheServerStartsCommandsThroughTheRealProcessBoundaryByDefault` |
+| `...test_the_tools_of_before_are_unchanged` | not translated: the reads are G3; `TestInitializeListAndCall` compares the 21 definitions |
+| `Refusals.test_an_empty_command_and_a_command_that_is_not_a_list_of_text_are_refused`, `test_the_variable_name_must_be_...`, `test_the_directory_is_a_non_empty_path...` (refused half), `test_the_time_limit_is_a_number...` (refused half), `test_an_argument_that_is_missing_unknown_or_of_the_wrong_kind_is_refused` (every case except `item_id: ""` and `"L\n1"`) | `TestRefusedBeforeTheReadAndWithoutAStart`, `TestEachRequiredArgumentIsRequired`; harness `run_with_secret: refused, ...` (with and without a configuration) |
+| `...test_a_good_variable_name_is_accepted_whatever_its_shape` | `TestAGoodVariableNameIsAcceptedWhateverItsShape` |
+| `...test_the_directory_is_a_non_empty_path...` (accepted half) | `TestTheDirectoryIsANonEmptyPathWithoutNulAbsoluteOrNot` |
+| `...test_the_time_limit_is_a_number...` (accepted half), `test_the_default_time_limit_is_the_one_of_the_limits` | `TestTheTimeLimitIsANumberAboveZeroUpToTheMaximum` |
+| `...test_not_a_finite_number_is_not_a_time_limit` | `TestNotAFiniteNumberIsNotATimeLimit` (the strict parser has no `NaN` or `Infinity`; an out-of-range literal is not finite either) |
+| `...test_a_request_just_within_the_size_limit_is_accepted_and_one_byte_more_is_not` | `TestARequestJustWithinTheSizeLimitIsAcceptedAndOneByteMoreIsNot`, `TestTheSizeIsCountedOnPythonsText`; harness `run_with_secret: a request ... the size limit` |
+| `...test_text_that_cannot_be_written_as_utf8_is_refused` | not translated: a lone surrogate escape is refused by the strict transport before the tool (harness known difference `malformed: lone surrogate escape`); Go strings are valid UTF-8 by construction |
+| `...test_the_decision_function_takes_only_a_dict` | `TestADecisionFunctionTakesOnlyAnObject` |
+| `...test_a_vault_without_the_read_selector_is_denied_...`, `test_an_unknown_vault_and_a_vault_with_no_reads_are_denied_too`, `test_a_refusal_has_only_the_fixed_words_and_names_this_tool` (the denial itself) | G3: the denial is the core's own check of the vault's read list. The tool's part is `TestTheCoresRefusalIsTheReceiptWithNothingElseItCarries` |
+| `...test_an_item_that_cannot_be_resolved_is_not_found_and_starts_nothing` | `TestAnItemThatCannotBeResolvedIsNotFoundAndStartsNothing` (the tool's mapping of `field_missing`); the resolution is G3 |
+| `...test_an_item_that_is_not_there_is_not_run_against` | `TestTheCoresRefusalIsTheReceiptWithNothingElseItCarries`; the item lookup is G3 |
+| `Delivery.test_the_value_goes_to_stdin_as_its_exact_bytes_by_default_and_nowhere_else` | `TestTheValueGoesToStdinAsItsExactBytesByDefaultAndNowhereElse` |
+| `...test_the_bytes_are_those_of_the_field_whatever_they_are` | `TestTheBytesAreThoseOfTheFieldWhateverTheyAre` |
+| `...test_every_field_of_a_login_and_the_body_of_a_note_can_be_delivered` | `TestTheReadIsOfTheFieldAndBindsNothingElse` (the operation and arguments asked for); the values are G3 |
+| `...test_with_env_the_value_is_in_that_one_variable_and_stdin_is_not_used` | `TestWithEnvTheValueIsInThatOneVariableAndStdinIsNotUsed` |
+| `...test_a_value_with_a_nul_byte_cannot_be_put_in_a_variable_and_is_not_started` | `TestAValueWithANulByteCannotBePutInAVariableAndIsNotStarted` |
+| `...test_the_command_is_handed_over_as_the_argv_it_was` | `TestTheCommandIsHandedOverAsTheArgvItWas` |
+| `...test_an_empty_value_is_delivered_as_no_bytes_and_nothing_is_masked` | `TestAnEmptyValueIsDeliveredAsNoBytesAndNothingIsMasked` |
+| `Results.test_a_command_that_ran_is_ok_with_its_exit_code_whatever_it_is` | `TestACommandThatRanIsOkWithItsExitCodeWhateverItIs` |
+| `...test_the_result_has_exactly_these_fields_and_never_the_value` | `TestTheResultHasExactlyTheseFieldsAndNeverTheValue` |
+| `...test_the_value_on_stdout_and_on_stderr_is_masked_and_counted` | `TestTheValueOnStdoutAndOnStderrIsMaskedAndCounted` |
+| `...test_a_value_split_over_two_reads_is_masked` | `TestAValueSplitOverTwoReadsIsMasked` |
+| `...test_a_value_split_across_many_single_byte_reads_is_masked` | `TestAValueSplitAcrossManySingleByteReadsIsMasked` |
+| `...test_a_value_that_straddles_the_output_limit_is_masked_before_the_cut` | `TestAValueThatStraddlesTheOutputLimitIsMaskedBeforeTheCut` |
+| `...test_the_output_is_cut_after_the_mask_so_a_masked_value_shortens_it` | `TestTheOutputIsCutAfterTheMaskSoAMaskedValueShortensIt` |
+| `...test_each_stream_is_cut_on_its_own_and_a_value_after_the_cut_is_still_counted` | `TestEachStreamIsCutOnItsOwnAndAValueAfterTheCutIsStillCounted` |
+| `...test_output_that_is_not_text_is_kept_as_replacement_characters_not_dropped` | `TestOutputThatIsNotTextIsKeptAsReplacementCharactersNotDropped` and the vectors |
+| `...test_a_timeout_is_unknown_never_a_result_of_the_command_and_it_started_once` | `TestATimeoutIsUnknownNeverAResultOfTheCommandAndItStartedOnce` |
+| `...test_a_timeout_with_an_exit_code_from_the_boundary_still_has_none` | `TestATimeoutWithAnExitCodeFromTheBoundaryStillHasNone` |
+| `...test_a_command_that_could_not_be_started_is_failed_with_no_output` | `TestACommandThatCouldNotBeStartedIsFailedWithNoOutput` |
+| `...test_any_other_report_of_the_boundary_is_taken_as_unknown` | `TestAnyOtherReportOfTheBoundaryIsTakenAsUnknown` |
+| `...test_a_boundary_that_raises_ends_as_an_internal_failure_without_text_and_is_audited` | `internal/mcp` `TestABoundaryThatPanicsEndsAsAnInternalFailureWithoutTextAndIsAudited` |
+| `...test_a_core_that_returns_no_usable_text_value_is_an_upstream_failure_and_starts_nothing` | `TestACoreThatReturnsNoUsableTextValueIsAnUpstreamFailureAndStartsNothing` (Go has no lone surrogate: invalid UTF-8 stands for it), `TestAReadThatIsNotAReceiptPanicsAndStartsNothing` |
+| `...test_the_limits_it_is_given_are_the_ones_applied` | `TestTheLimitsItIsGivenAreTheOnesApplied` |
+| `Audit.test_one_line_per_call_with_tool_vault_item_program_and_outcome_and_no_value` | `internal/mcp` `TestOneLinePerCallWithToolVaultItemProgramAndOutcomeAndNoValue` |
+| `...test_the_field_is_logged_by_name_only_when_it_is_a_known_selector` | `TestTheFieldAndTheProgramAreLoggedOnlyWhenTheyHaveTheShapeOfANameAndAKnownSelector`, `TestTheFieldAndTheVaultAndTheItemInTheLineAreOnlyWhatHasTheShapeOfThem`; harness `run_with_secret: audit line ...` |
+| `...test_a_refusal_and_a_timeout_are_audited_with_their_codes` | `TestARefusalAndATimeoutAreAuditedWithTheirCodes` |
+| `...test_an_odd_program_name_is_not_written_down` | `TestAnOddProgramNameIsNotWrittenDown`; harness `run_with_secret: audit line names the program, never an odd one` |
+| `...test_the_vault_and_the_item_in_the_line_are_only_text_shaped_like_keys_and_ids` | `TestTheFieldAndTheVaultAndTheItemInTheLineAreOnlyWhatHasTheShapeOfThem`; harness `run_with_secret: audit line shows only a vault key and an item id ...` |
+| `...test_the_audit_line_that_cannot_be_written_withholds_the_result` | `TestTheAuditLineThatCannotBeWrittenWithholdsTheResult` |
+| `ConfigFile.*` | G3: the configuration is the core's; the tool reads nothing from the file (`TestWithoutAConfigurationTheCoreItselfAnswersCapabilityDisabledAndNothingStarts` shows the fail-closed answer) |
+| `Masking.*` (11 tests) | `capture_test.go`: `TestEveryExactOccurrenceIsReplacedAndTheRestIsKept`, `TestAValueIsFoundWhereverTheReadsFall`, `TestMatchesDoNotOverlapAndTheFirstOneWins`, `TestTheStartOfAValueThatNeverCompletesIsOutputAtTheEnd`, `TestEndingAStreamTwiceGivesTheHeldBytesOnce`, `TestAOneByteValueIsReplacedEverywhere`, `TestAValueThatIsEmptyHidesNothingAndDoesNotLoop`, `TestTheCutComesAfterTheMask`, `TestTheLimitIsExact`, `TestWhatIsOverTheLimitIsStillReadAndStillCountedButNeverKept`, `TestAHeldStartThatWouldBeCutIsNotShownBeyondTheLimit` |
+| new: `MaskingVectors.test_every_vector_gives_the_recorded_text_count_and_cut` | `TestEveryVectorGivesTheRecordedTextCountAndCut` |
+
+### `process_tests/test_run_with_secret.py` (`internal/secretrun/process_linux_test.go`)
+
+The synthetic command is a copy of the test binary that acts as `process_tests/fixtures/fake_child.py`.
+
+| Python | Go |
+|---|---|
+| `Delivery.test_stdin_gets_exactly_the_bytes_of_the_field_then_end_of_input` | `TestStdinGetsExactlyTheBytesOfTheFieldThenEndOfInput` |
+| `...test_the_body_of_a_note_is_delivered_the_same_way` | `TestTheReadIsOfTheFieldAndBindsNothingElse`; the delivery is the same code as for a login field |
+| `...test_with_env_the_named_variable_holds_the_value_and_stdin_is_empty` | `TestWithEnvTheNamedVariableHoldsTheValueAndStdinIsEmpty` |
+| `...test_the_rest_of_the_environment_is_inherited` | `TestTheRestOfTheEnvironmentIsInherited`, `TestTheVariableReplacesAnInheritedOneOfTheSameName` |
+| `...test_a_refusal_before_the_read_starts_nothing_and_asks_the_backend_for_nothing` | `TestRefusedBeforeTheReadAndWithoutAStart` (the fake read records that it was not asked) |
+| `...test_a_missing_read_selector_is_denied_before_the_backend_is_asked_for_anything_with_a_read_only_file`, `test_the_server_leaves_the_configuration_file_as_it_found_it` | G3 (the core's read list and configuration file) |
+| `...test_the_child_has_its_own_session_and_only_the_three_standard_descriptors` | `TestTheChildHasItsOwnSessionAndOnlyTheThreeStandardDescriptors` (a shell reports its own group, session and descriptors) |
+| `...test_a_command_that_never_reads_a_large_stdin_does_not_block_the_server` | `TestACommandThatNeverReadsALargeStdinDoesNotBlockTheServer` |
+| `Output.test_the_value_split_over_two_writes_of_the_pipe_is_masked_in_stdout_and_stderr` | `TestTheValueSplitOverTwoWritesOfThePipeIsMaskedInStdoutAndStderr` |
+| `...test_a_value_across_the_output_limit_is_masked_before_the_cut` | `TestAValueAcrossTheOutputLimitIsMaskedBeforeTheCut` |
+| `...test_output_far_over_the_limit_is_drained_and_kept_to_the_limit` | `TestOutputFarOverTheLimitIsDrainedAndKeptToTheLimit` |
+| `...test_the_exit_code_of_the_command_is_reported_as_it_is` | `TestTheExitCodeOfTheCommandIsReportedAsItIs` (also a signal, as a negative code) |
+| `...test_a_program_that_does_not_exist_and_a_directory_that_does_not_exist_are_not_started` | `TestAProgramThatDoesNotExistAndADirectoryThatDoesNotExistAreNotStarted`; new: `TestAProgramIsFoundOnThePathOfTheChildsEnvironmentAndTheRelativeOneInTheDirectory` |
+| `...test_a_value_that_cannot_be_in_a_variable_is_not_started_with_env` | `TestAValueWithANulByteCannotBePutInAVariableAndIsNotStarted` |
+| `Containment.test_a_timeout_kills_the_whole_group_a_grandchild_included_and_starts_the_command_once` | `TestATimeoutKillsTheWholeGroupAGrandchildIncludedAndStartsTheCommandOnce` (the audit line of a timeout: `TestARefusalAndATimeoutAreAuditedWithTheirCodes`) |
+| `...test_a_process_left_behind_by_a_command_that_has_exited_does_not_outlive_the_call` | `TestAProcessLeftBehindByACommandThatHasExitedDoesNotOutliveTheCall` |
