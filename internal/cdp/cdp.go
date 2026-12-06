@@ -18,7 +18,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/rand"
-	"crypto/sha1" //nolint:gosec // RFC 6455 fixes SHA-1 for the handshake accept key; it is no security use.
+	"crypto/sha1" // #nosec G505 -- RFC 6455 fixes SHA-1 for the handshake accept key; it is no security use
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -242,7 +242,7 @@ func (w *webSocket) handshake(hostHeader, path string, deadline time.Time) error
 		return err
 	}
 	status, fields := headers(head)
-	sum := sha1.Sum([]byte(key + guid)) //nolint:gosec // see the import
+	sum := sha1.Sum([]byte(key + guid)) // #nosec G401 -- see the import
 	accept := base64.StdEncoding.EncodeToString(sum[:])
 	if statusCode(status) != "101" || strings.ToLower(fields["upgrade"]) != "websocket" || fields["sec-websocket-accept"] != accept {
 		return ErrCDP
@@ -257,7 +257,7 @@ func (w *webSocket) sendFrame(opcode byte, payload []byte, deadline time.Time) e
 	case size < 126:
 		head = append(head, 0x80|byte(size))
 	case size < 1<<16:
-		head = append(head, 0x80|126, byte(size>>8), byte(size))
+		head = append(head, 0x80|126, byte(size>>8), byte(size)) // #nosec G115 -- size < 1<<16
 	default:
 		head = append(head, 0x80|127)
 		head = binary.BigEndian.AppendUint64(head, uint64(size))
@@ -305,7 +305,7 @@ func (w *webSocket) recvText(deadline time.Time) ([]byte, error) {
 			}
 			size = binary.BigEndian.Uint64(b)
 		}
-		if size > uint64(MaxMessage) || uint64(len(message))+size > uint64(MaxMessage) {
+		if size > uint64(MaxMessage) || uint64(len(message))+size > uint64(MaxMessage) { // #nosec G115 -- both are non-negative
 			return nil, ErrCDP
 		}
 		var payload []byte
@@ -508,7 +508,7 @@ func DefaultUserDataDir(goos string, getenv func(string) string, home string) st
 // ReadActivePort is (port, path, true) from DevToolsActivePort at the top level of the directory; false when the file does not exist.
 // Any other problem (unreadable, malformed, port out of range, path not /devtools/browser/<id>) is ErrCDP.
 func ReadActivePort(userDataDir string) (int, string, bool, error) {
-	f, err := os.Open(filepath.Join(userDataDir, "DevToolsActivePort")) //nolint:gosec // the directory is the operator's setting
+	f, err := os.Open(filepath.Join(userDataDir, "DevToolsActivePort")) // #nosec G304 -- the directory is the operator's setting
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, "", false, nil
 	}

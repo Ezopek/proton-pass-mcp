@@ -3,7 +3,7 @@ package cdptest
 import (
 	"bufio"
 	"bytes"
-	"crypto/sha1" //nolint:gosec // RFC 6455 handshake of the fake endpoint
+	"crypto/sha1" // #nosec G505 -- RFC 6455 handshake of the fake endpoint
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -33,7 +33,7 @@ func ServerFrame(opcode byte, payload []byte, fin bool) []byte {
 	case size < 126:
 		head = append(head, byte(size))
 	case size < 1<<16:
-		head = append(head, 126, byte(size>>8), byte(size))
+		head = append(head, 126, byte(size>>8), byte(size)) // #nosec G115 -- size < 1<<16
 	default:
 		head = append(head, 127)
 		head = binary.BigEndian.AppendUint64(head, uint64(size))
@@ -249,7 +249,7 @@ func (b *Browser) serve(sock *Sock, conn net.Conn) {
 		_, _ = conn.Write(body)
 		return
 	}
-	sum := sha1.Sum([]byte(headers["sec-websocket-key"] + guid)) //nolint:gosec // see the import
+	sum := sha1.Sum([]byte(headers["sec-websocket-key"] + guid)) // #nosec G401 -- see the import
 	accept := base64.StdEncoding.EncodeToString(sum[:])
 	if b.AcceptWrong {
 		accept = "AAAA"
