@@ -1022,7 +1022,11 @@
     "method": "ping"
    }
   ],
-  "known_difference": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call."
+  "known_difference": {
+   "reason": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call.",
+   "python_sha256": "fac453778061a009ced6c357232ab9c3819bc68dd94d214bcbb540269b361c92",
+   "go_sha256": "00a1650afb28576dc622fedde540c20528c159fb840d66452a389024dfb44a52"
+  }
  },
  {
   "name": "malformed: duplicate key in params",
@@ -1053,7 +1057,11 @@
     "method": "ping"
    }
   ],
-  "known_difference": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call."
+  "known_difference": {
+   "reason": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call.",
+   "python_sha256": "07964072af6d5dc8db487395fced33fc4974129a9bbdd300f5174020b4a74eb1",
+   "go_sha256": "00a1650afb28576dc622fedde540c20528c159fb840d66452a389024dfb44a52"
+  }
  },
  {
   "name": "malformed: duplicate key in tool arguments",
@@ -1084,7 +1092,11 @@
     "method": "ping"
    }
   ],
-  "known_difference": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call."
+  "known_difference": {
+   "reason": "Python keeps the last of a repeated key and serves the message; Go rejects it with a parse error and a null id, and nothing runs. Stricter on purpose (operator decision: duplicate keys in JSON-RPC messages are rejected). The model sees an error where Python would have run the call.",
+   "python_sha256": "83fd8287b7235237f469e1bd917b961d67b72347338e45fc04593a0238a3c67d",
+   "go_sha256": "00a1650afb28576dc622fedde540c20528c159fb840d66452a389024dfb44a52"
+  }
  },
  {
   "name": "malformed: trailing data after the message",
@@ -1145,7 +1157,11 @@
     "method": "ping"
    }
   ],
-  "known_difference": "Python accepts the escape (it yields a string that cannot be encoded); Go rejects the message with a parse error and a null id. Stricter; no value is read or written either way."
+  "known_difference": {
+   "reason": "Python accepts the escape (it yields a string that cannot be encoded); Go rejects the message with a parse error and a null id. Stricter; no value is read or written either way.",
+   "python_sha256": "b6d4f7de4d3b48a7736d053c94e27722a208ad48d9cddc0bd280e9b2a9335d04",
+   "go_sha256": "00a1650afb28576dc622fedde540c20528c159fb840d66452a389024dfb44a52"
+  }
  },
  {
   "name": "malformed: non-ASCII string id is answered in ASCII",
@@ -1240,17 +1256,6 @@
   ]
  },
  {
-  "name": "tools/list before initialize",
-  "input": [
-   {
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "tools/list"
-   }
-  ],
-  "known_difference": "The SDK enforces the MCP lifecycle: a request before initialize is an error (code 0). Python answers any request in any order. A client that skips initialize gets an error; nothing about a vault differs."
- },
- {
   "name": "ping before initialize",
   "input": [
    {
@@ -1261,15 +1266,32 @@
   ]
  },
  {
-  "name": "initialize without params",
+  "name": "tools/list before initialize",
   "input": [
    {
     "jsonrpc": "2.0",
     "id": 1,
-    "method": "initialize"
+    "method": "tools/list"
    }
-  ],
-  "known_difference": "The SDK requires params on initialize (error -32600). Python treats missing params as an empty object and answers. A client that sends no params is malformed."
+  ]
+ },
+ {
+  "name": "tools/call before initialize",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "status"
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/list"
+   }
+  ]
  },
  {
   "name": "initialize twice",
@@ -1300,7 +1322,47 @@
      }
     }
    }
+  ]
+ },
+ {
+  "name": "initialize twice with another version",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "harness",
+      "version": "0"
+     }
+    }
+   },
+   {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2024-11-05"
+    }
+   }
+  ]
+ },
+ {
+  "name": "initialize without params",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize"
+   }
   ],
-  "known_difference": "The SDK refuses a second initialize (error, code 0); Python answers it again. Malformed lifecycle; nothing about a vault differs."
+  "known_difference": {
+   "reason": "The SDK requires params on initialize (error -32600). Python treats missing params as an empty object and answers. A client that sends no params is malformed.",
+   "python_sha256": "bfc2de829a72c0234715ba8d7876c02c13e4f0b2fa063f485ee0dc91c1dcc51c",
+   "go_sha256": "f81909c61f322bbc5550ec43ec33c9389e9a41778cd6dc14399894bb58cadda5"
+  }
  }
 ]
