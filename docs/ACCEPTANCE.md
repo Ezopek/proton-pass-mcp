@@ -24,12 +24,12 @@ with its numbers, not something to repeat until it does.
 | `reset` | Clears what the site recorded and its sessions. |
 | `scan --from T --to T [--seen TEXT]... PATH...` | Searches files and directories for the synthetic password, username, seed, the key, the note body and the other vault's password, and the codes of the time range (unix seconds); prints where, never what. Exit 0 clean, 1 a hit, 2 nothing found but something could not be searched (a missing path, an unreadable file, a link, a file of 50 MB or more) or a `--seen TEXT` is in none of the files: a search that must have caught something (the script in a sample of `ps`, the tool in a transcript) is not clean when it did not. |
 | `profile-check --from T --to T PROFILE_DIR` | `scan` of the browser profile's form history and password store (`Default/Login Data` and `Default/Web Data` with their journals). |
-| `parallel --config F --work-dir D` | A7, see section 4. |
+| `parallel --config F --work-dir D [--server-command CMD]` | A7, see section 4. |
 | `audit --from T --to T PATH` | The server's audit log lines of the time range and their counts by tool, outcome and code, with `argv0` of a `run_with_secret` call. The log holds no value, so the output holds none. Exit 2 when the log cannot be read; a line that is not valid JSON is counted as `unreadable`. |
-| `call --config F --work-dir D --audit-log A TOOL [JSON]` | A2-A4: starts a fresh `server.py`, makes one call of `status`, `search`, `run_with_secret` or one of the four alias tools with the arguments as one JSON object and prints the result. It also makes the four alias calls that C4 needs after C1: `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias` (their results hold addresses, which are personal data and not secrets). It refuses every other tool, `read_login` and `read_note` included (their result is the value) and `create_alias` (C1 makes the one alias a run is allowed). |
-| `manage b1\|b2\|cleanup\|c1\|c2 --config F --work-dir D --audit-log A [--tag TAG]` | B1, B2 (section 6) and C1, C2 (section 7): starts fresh `server.py` processes and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1`, `c1` and `cleanup` need `--tag`. `c1` creates one alias and reads the audit log at `--audit-log` before and after the run; it prints the new alias's address (C4 needs it) and never the mailbox's. |
+| `call --config F --work-dir D --audit-log A [--server-command CMD] TOOL [JSON]` | A2-A4: starts a fresh server process (`server.py`, or `CMD`: see 2.3), makes one call of `status`, `search`, `run_with_secret` or one of the four alias tools with the arguments as one JSON object and prints the result. It also makes the four alias calls that C4 needs after C1: `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias` (their results hold addresses, which are personal data and not secrets). It refuses every other tool, `read_login` and `read_note` included (their result is the value) and `create_alias` (C1 makes the one alias a run is allowed). |
+| `manage b1\|b2\|cleanup\|c1\|c2 --config F --work-dir D --audit-log A [--server-command CMD] [--tag TAG]` | B1, B2 (section 6) and C1, C2 (section 7): starts fresh server processes (`server.py`, or `CMD`: see 2.3) and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1`, `c1` and `cleanup` need `--tag`. `c1` creates one alias and reads the audit log at `--audit-log` before and after the run; it prints the new alias's address (C4 needs it) and never the mailbox's. |
 | `control --type login\|note --state active\|trashed [--title T] [--expect FIELD=NAME]...` | B1, B2: reads one item's JSON from standard input (the backend's own `items get`, run by the operator) and says for the type, the state, the title and each `FIELD=NAME` whether it is `match` or `no match`; `FIELD` is `username`, `email`, `password` or `note`, `NAME` one of the synthetic values (`--help` lists them). Writes nothing and prints no value. Exit 0 all match, 1 something differs, 2 the input is not one item. |
-| `probe --client P --model M --settings F --cwd D --config F --audit-log A --log-dir D` | A5: one run of the host's client on the probe task (A5) with the real server; leaves `stream.jsonl`, `stderr.txt`, `mcp.json` and `exit.txt` in the new directory `--log-dir` and prints its exit status and nothing it said. |
+| `probe --client P --model M --settings F --cwd D --config F --audit-log A --log-dir D [--server-command CMD]` | A5: one run of the host's client on the probe task (A5) with the real server; leaves `stream.jsonl`, `stderr.txt`, `mcp.json` and `exit.txt` in the new directory `--log-dir` and prints its exit status and nothing it said. |
 
 The site pages (the path is under each origin):
 
@@ -87,6 +87,30 @@ Register the server with the MCP client used for the test with its own audit log
 ```sh
 /usr/bin/python3 -B -I /path/to/install/server.py --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --cdp-endpoint 127.0.0.1:PORT
 ```
+
+#### The Go server
+
+The same procedure runs against the Go binary. Build it from the commit under test, install the pinned backend next to it with `backendfetch`
+(it downloads the fork's release, checks the archive and the executable against the hashes in `backend.lock.json` and installs one file,
+`DIR/backend/proton`; it runs nothing), and put that file in `--executable` of the test configuration (2.2):
+
+```sh
+go build -o /path/to/test-bin/proton-pass-mcp ./cmd/proton-pass-mcp
+go run ./tools/backendfetch --target /path/to/test-bin      # installs /path/to/test-bin/backend/proton
+python3 -B -I acceptance config --executable /path/to/test-bin/backend/proton ...   # as in 2.2
+```
+
+The Go binary takes the same three options as `server.py`, so register it with the client as a separate test server, with the test
+configuration and its own audit log, and leave the production server's registration alone:
+
+```sh
+/path/to/test-bin/proton-pass-mcp --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --cdp-endpoint 127.0.0.1:PORT
+```
+
+Every acceptance command that starts the server (`call`, `manage`, `parallel`, `probe`) takes `--server-command "/path/to/test-bin/proton-pass-mcp"` and
+then starts that binary instead of `server.py` (`--config`, `--audit-log` and `--cdp-endpoint` are added to it, as for `server.py`). In the
+commands of this procedure, `CALL`, `MANAGE` and the `parallel` and `probe` lines get the option appended; nothing else changes. `probe` writes the command into the client's
+MCP configuration (`mcp.json`).
 
 **Operator:** the client's permission prompt for the `login` tool (`ask`, every use) is configured on the host, outside this
 repository. T3 and T7 check it; the other steps that call `login` through the client need the operator at the prompt.
