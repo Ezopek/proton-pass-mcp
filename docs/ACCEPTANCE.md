@@ -999,3 +999,30 @@ Stop the site, close the test browser, remove the second login for origin A if i
 `b1-cleanup.json`, `b2.json`, `c1.json`, `c2.json`, `c4-disable.json` and `c4-aliases.json`, the operator's `control` lines and counts). None of them holds a value;
 `c1.json` and `c4-aliases.json` hold the test alias's address (the dedicated test account's), and none holds a mailbox address, an alias title apart from the one of the run, or a value. B1 leaves its two items in the trash of
 `acceptance-vault` (6, B1 part 4); C1 leaves one alias there, disabled after C4 (7, C1 and C4), which only the operator can delete.
+
+## 9. The Go server from the release archive (Linux)
+
+These steps use the Linux archive of a release build (a draft release's, or one from `scripts/release.sh <version> DIR`), not a source
+tree. They need no Go toolchain on the test host. The test account is the dedicated one of 2.1; its backend session is the one of
+[docs/linux.md](linux.md) (steps 2 and 3).
+
+### L1 - install from archive
+
+1. Download the Linux archive and `SHA256SUMS` of the draft into a new, empty directory. **Pass:** `sha256sum --check --ignore-missing SHA256SUMS`
+   prints `OK` for the archive.
+2. Unpack it into a new directory: `tar -xzf proton-pass-mcp_<version>_linux_amd64.tar.gz -C DIR`. **Pass:** the top directory holds exactly
+   `proton-pass-mcp`, `backend/proton`, `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES`.
+3. `DIR/proton-pass-mcp_<version>_linux_amd64/proton-pass-mcp -help` exits 0 and lists the options.
+4. `sha256sum DIR/*/backend/proton` equals `binary_sha256` of `linux/amd64` in `backend.lock.json`.
+5. Create the session directory with mode 0700 and sign the backend in, as in [docs/linux.md](linux.md) steps 2 and 3 (**operator**: the
+   password and any human verification are entered by the operator).
+
+### L2 - status from archive
+
+1. Write the test configuration for the archive: `session.executable` is the archive's `backend/proton`, `session.directory` is the directory
+   of L1 step 5 (`python3 -B -I acceptance config --executable P --session-dir D --vault-id V --share-id S`).
+2. Start the archive's server with `--config` of that file and `--audit-log` of a new file, as the client does, and call `status`.
+   **Pass:** the result lists the vault with the permissions of the file and says the backend is ready; the call is one `ok` line in the audit
+   log, and `python3 -B -I acceptance scan` of the audit log and of the client's transcript finds no value.
+3. Start the server with a changed byte in `backend/proton` (a copy in another directory is changed, never the archive's): `status` must not
+   report the backend as ready. **Pass:** the answer names a refusal of the backend, not a result from it.
