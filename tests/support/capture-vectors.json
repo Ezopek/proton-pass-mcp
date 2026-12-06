@@ -1,0 +1,1128 @@
+[
+ {
+  "name": "every occurrence",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "786162637861626361626378"
+  ],
+  "limit": 1000,
+  "text": "x[masked]x[masked][masked]x",
+  "count": 3,
+  "truncated": false
+ },
+ {
+  "name": "reads of 1 bytes",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "2e",
+   "2e",
+   "61",
+   "62",
+   "63",
+   "2e",
+   "2e",
+   "61",
+   "62",
+   "63",
+   "2e",
+   "61",
+   "62",
+   "63",
+   "61",
+   "62",
+   "63",
+   "2e",
+   "2e"
+  ],
+  "limit": 1000,
+  "text": "..[masked]..[masked].[masked][masked]..",
+  "count": 4,
+  "truncated": false
+ },
+ {
+  "name": "reads of 2 bytes",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "2e2e",
+   "6162",
+   "632e",
+   "2e61",
+   "6263",
+   "2e61",
+   "6263",
+   "6162",
+   "632e",
+   "2e"
+  ],
+  "limit": 1000,
+  "text": "..[masked]..[masked].[masked][masked]..",
+  "count": 4,
+  "truncated": false
+ },
+ {
+  "name": "reads of 3 bytes",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "2e2e61",
+   "62632e",
+   "2e6162",
+   "632e61",
+   "626361",
+   "62632e",
+   "2e"
+  ],
+  "limit": 1000,
+  "text": "..[masked]..[masked].[masked][masked]..",
+  "count": 4,
+  "truncated": false
+ },
+ {
+  "name": "reads of 4 bytes",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "2e2e6162",
+   "632e2e61",
+   "62632e61",
+   "62636162",
+   "632e2e"
+  ],
+  "limit": 1000,
+  "text": "..[masked]..[masked].[masked][masked]..",
+  "count": 4,
+  "truncated": false
+ },
+ {
+  "name": "reads of 7 bytes",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "2e2e6162632e2e",
+   "6162632e616263",
+   "6162632e2e"
+  ],
+  "limit": 1000,
+  "text": "..[masked]..[masked].[masked][masked]..",
+  "count": 4,
+  "truncated": false
+ },
+ {
+  "name": "reads of 19 bytes",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "2e2e6162632e2e6162632e6162636162632e2e"
+  ],
+  "limit": 1000,
+  "text": "..[masked]..[masked].[masked][masked]..",
+  "count": 4,
+  "truncated": false
+ },
+ {
+  "name": "overlap one",
+  "secret_hex": "6161",
+  "chunks_hex": [
+   "616161"
+  ],
+  "limit": 1000,
+  "text": "[masked]a",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "overlap split",
+  "secret_hex": "6161",
+  "chunks_hex": [
+   "61",
+   "61",
+   "61"
+  ],
+  "limit": 1000,
+  "text": "[masked]a",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "overlap four",
+  "secret_hex": "6161",
+  "chunks_hex": [
+   "61616161"
+  ],
+  "limit": 1000,
+  "text": "[masked][masked]",
+  "count": 2,
+  "truncated": false
+ },
+ {
+  "name": "overlap aba",
+  "secret_hex": "616261",
+  "chunks_hex": [
+   "6162616261"
+  ],
+  "limit": 1000,
+  "text": "[masked]ba",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "held start never completes",
+  "secret_hex": "616263646566",
+  "chunks_hex": [
+   "78786162636465"
+  ],
+  "limit": 1000,
+  "text": "xxabcde",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "held start two reads",
+  "secret_hex": "616263646566",
+  "chunks_hex": [
+   "78786162",
+   "6364"
+  ],
+  "limit": 1000,
+  "text": "xxabcd",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "one byte value",
+  "secret_hex": "61",
+  "chunks_hex": [
+   "62616e616e61"
+  ],
+  "limit": 1000,
+  "text": "b[masked]n[masked]n[masked]",
+  "count": 3,
+  "truncated": false
+ },
+ {
+  "name": "empty value",
+  "secret_hex": "",
+  "chunks_hex": [
+   "736f6d6520",
+   "74657874"
+  ],
+  "limit": 1000,
+  "text": "some text",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "cut after the mask 7",
+  "secret_hex": "30313233343536373839",
+  "chunks_hex": [
+   "6162303132333435363738396364"
+  ],
+  "limit": 7,
+  "text": "ab[mask",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "cut after the mask 12",
+  "secret_hex": "30313233343536373839",
+  "chunks_hex": [
+   "6162303132333435363738396364"
+  ],
+  "limit": 12,
+  "text": "ab[masked]cd",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "cut after the mask 11",
+  "secret_hex": "30313233343536373839",
+  "chunks_hex": [
+   "6162303132333435363738396364"
+  ],
+  "limit": 11,
+  "text": "ab[masked]c",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "limit exact",
+  "secret_hex": "73",
+  "chunks_hex": [
+   "61626364"
+  ],
+  "limit": 4,
+  "text": "abcd",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "limit one under",
+  "secret_hex": "73",
+  "chunks_hex": [
+   "61626364"
+  ],
+  "limit": 3,
+  "text": "abc",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "limit zero",
+  "secret_hex": "73",
+  "chunks_hex": [
+   "61626364"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "limit zero empty value",
+  "secret_hex": "",
+  "chunks_hex": [
+   "61626364"
+  ],
+  "limit": 3,
+  "text": "abc",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "limit zero no output",
+  "secret_hex": "73",
+  "chunks_hex": [],
+  "limit": 0,
+  "text": "",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "over the limit still counted",
+  "secret_hex": "616263",
+  "chunks_hex": [
+   "78787878787878787878",
+   "616263",
+   "79",
+   "616263"
+  ],
+  "limit": 5,
+  "text": "xxxxx",
+  "count": 2,
+  "truncated": true
+ },
+ {
+  "name": "held start cut by the limit",
+  "secret_hex": "616263646566",
+  "chunks_hex": [
+   "7878",
+   "6162636465"
+  ],
+  "limit": 3,
+  "text": "xxa",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "not text",
+  "secret_hex": "73",
+  "chunks_hex": [
+   "6f6b20fffe20656e64"
+  ],
+  "limit": 100,
+  "text": "ok �� end",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "truncated sequence",
+  "secret_hex": "73",
+  "chunks_hex": [
+   "61e28262",
+   "f09f92",
+   "e282"
+  ],
+  "limit": 100,
+  "text": "a�b��",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "surrogate and overlong",
+  "secret_hex": "73",
+  "chunks_hex": [
+   "eda080c080c1bff4908080f888808080"
+  ],
+  "limit": 100,
+  "text": "����������������",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "multibyte secret",
+  "secret_hex": "c5bcc3b3c582c487",
+  "chunks_hex": [
+   "6120c5bcc3b3c582c487206220c5bcc3b3c582c487"
+  ],
+  "limit": 100,
+  "text": "a [masked] b [masked]",
+  "count": 2,
+  "truncated": false
+ },
+ {
+  "name": "random 0",
+  "secret_hex": "e2f0e2f0",
+  "chunks_hex": [
+   "e2f0e2f061ff0082c361e262f0",
+   "ff829fed62a08261a9829face2009fe2000062e2a0a0ffe2"
+  ],
+  "limit": 3,
+  "text": "[ma",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 1",
+  "secret_hex": "e2",
+  "chunks_hex": [
+   "82ed",
+   "c3c382e2a9829f",
+   "ac61f09fe2e2ac62f0ace2a0"
+  ],
+  "limit": 8,
+  "text": "���Â[ma",
+  "count": 4,
+  "truncated": true
+ },
+ {
+  "name": "random 2",
+  "secret_hex": "82f0",
+  "chunks_hex": [
+   "e2ffff",
+   "a9e282",
+   "f0",
+   "61ac61a9f09f61",
+   "ed009ff09fa061ff"
+  ],
+  "limit": 8,
+  "text": "�����[ma",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 3",
+  "secret_hex": "e2ace282",
+  "chunks_hex": [
+   "e2ace282a0",
+   "a90000f0ac"
+  ],
+  "limit": 1000,
+  "text": "[masked]��\u0000\u0000�",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 4",
+  "secret_hex": "e262e2e2",
+  "chunks_hex": [
+   "62acc3f0ace20062",
+   "c3e2a9a9ac",
+   "ffe2a96162a0ed9f6182a9a0f0acffc39fe261c361"
+  ],
+  "limit": 1000,
+  "text": "b����\u0000b�⩩���ab��a�����ß�a�a",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "random 5",
+  "secret_hex": "f0",
+  "chunks_hex": [
+   "62e29ff0e2",
+   "619face2ff",
+   "a0e2edffff",
+   "a9a9f0ffac",
+   "acff9fe2629f"
+  ],
+  "limit": 3,
+  "text": "b�",
+  "count": 2,
+  "truncated": true
+ },
+ {
+  "name": "random 6",
+  "secret_hex": "",
+  "chunks_hex": [
+   "",
+   "aced00ededf062000000f0a9a0c36100",
+   "acf0eda9",
+   "c3acffac00a9a9acf0c3",
+   "e2"
+  ],
+  "limit": 8,
+  "text": "��\u0000���b\u0000",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 7",
+  "secret_hex": "e2acf0",
+  "chunks_hex": [
+   "f0acc3f0a9",
+   "9ff0e2a9fff0f0ede2ede282f0",
+   "ff",
+   "aca962"
+  ],
+  "limit": 1000,
+  "text": "����������������b",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "random 8",
+  "secret_hex": "e2acac",
+  "chunks_hex": [
+   "aca96182e2a0ffa0c3e28200c3e2c3a961ff82e261e262f0e2ff82ed619ffff09fc3a062a08282a9"
+  ],
+  "limit": 8,
+  "text": "��a����",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 9",
+  "secret_hex": "e28261",
+  "chunks_hex": [
+   "f061eda0ac62acededf0a0acf0e29f9fa0c3edf0",
+   "ffe2e2a09fa0ff82e2a062f0c361e282619f"
+  ],
+  "limit": 1000,
+  "text": "�a���b�����⟟������⠟����b��a[masked]�",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 10",
+  "secret_hex": "828262",
+  "chunks_hex": [
+   "acffa99f9fe2a0a0aca9acffac9f61f0acfface2ff6162c3a0ff82ac6100e2"
+  ],
+  "limit": 15,
+  "text": "�����⠠������a",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 11",
+  "secret_hex": "ace26282",
+  "chunks_hex": [
+   "ace2",
+   "62",
+   "8282ff"
+  ],
+  "limit": 1000,
+  "text": "[masked]��",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 12",
+  "secret_hex": "acf0ac",
+  "chunks_hex": [
+   "",
+   "6100e2acac",
+   "",
+   "f0ac",
+   "aceda9"
+  ],
+  "limit": 1000,
+  "text": "a\u0000�[masked]���",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 13",
+  "secret_hex": "61",
+  "chunks_hex": [
+   "61"
+  ],
+  "limit": 1000,
+  "text": "[masked]",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 14",
+  "secret_hex": "61",
+  "chunks_hex": [
+   "00009fa0",
+   "a0",
+   "a9a9c3c3ff9fff9fc3a96182acff0062ac61a9009fa0ac"
+  ],
+  "limit": 15,
+  "text": "\u0000\u0000�����������é",
+  "count": 2,
+  "truncated": true
+ },
+ {
+  "name": "random 15",
+  "secret_hex": "82e2ac62",
+  "chunks_hex": [
+   "a0ed006162a982ac62",
+   "0062c361f0a99f629fa9ff61626282a0c362"
+  ],
+  "limit": 15,
+  "text": "��\u0000ab���b\u0000b�a�",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 16",
+  "secret_hex": "62",
+  "chunks_hex": [
+   "e29f00e262a08261ed62c39fa962ac61a0a062a99fa0e2619f62f0c3a0fffff062c3f0",
+   "",
+   "61e2a9ace2"
+  ],
+  "limit": 1000,
+  "text": "�\u0000�[masked]��a�[masked]ß�[masked]�a��[masked]����a�[masked]�à���[masked]��a⩬�",
+  "count": 6,
+  "truncated": false
+ },
+ {
+  "name": "random 17",
+  "secret_hex": "e2",
+  "chunks_hex": [
+   "ede2",
+   "82ac00"
+  ],
+  "limit": 15,
+  "text": "�[masked]��\u0000",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 18",
+  "secret_hex": "6262f0",
+  "chunks_hex": [
+   "6262f0c3"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 19",
+  "secret_hex": "ac826282",
+  "chunks_hex": [
+   "fff06200ed61eda99f61e29f",
+   "c30082a96262c3ff82e2a9a09f",
+   "f082acf0"
+  ],
+  "limit": 15,
+  "text": "��b\u0000�a���a��\u0000�",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 20",
+  "secret_hex": "f0",
+  "chunks_hex": [
+   "",
+   "c3ac00c39ff0ed61a0a082a9e2",
+   "9f62f0626161e2828261"
+  ],
+  "limit": 15,
+  "text": "ì\u0000ß[masked]�a",
+  "count": 2,
+  "truncated": true
+ },
+ {
+  "name": "random 21",
+  "secret_hex": "ac82",
+  "chunks_hex": [
+   "ffff6282e2c3e262f09fffe2edac62ac82ace200acc3"
+  ],
+  "limit": 8,
+  "text": "��b����b",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 22",
+  "secret_hex": "e261",
+  "chunks_hex": [
+   "e261c3"
+  ],
+  "limit": 8,
+  "text": "[masked]",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 23",
+  "secret_hex": "82f0",
+  "chunks_hex": [
+   "a9e2",
+   "6182a961a082c3",
+   "62a09fa9f082f0c3"
+  ],
+  "limit": 15,
+  "text": "��a��a���b����[",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 24",
+  "secret_hex": "62",
+  "chunks_hex": [
+   "",
+   "",
+   "c382",
+   "61c3a09fa9ac61ff6261"
+  ],
+  "limit": 1000,
+  "text": "Âaà���a�[masked]a",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 25",
+  "secret_hex": "ace261f0",
+  "chunks_hex": [
+   "8200ff62"
+  ],
+  "limit": 3,
+  "text": "�\u0000�",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 26",
+  "secret_hex": "",
+  "chunks_hex": [
+   "9f",
+   "006161ac9fffacc3616182e2a9edc39f82ed8262f0",
+   "006262ede2a0",
+   "62a982",
+   ""
+  ],
+  "limit": 15,
+  "text": "�\u0000aa�����aa���",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 27",
+  "secret_hex": "82acf062",
+  "chunks_hex": [
+   "",
+   "",
+   ""
+  ],
+  "limit": 1000,
+  "text": "",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "random 28",
+  "secret_hex": "",
+  "chunks_hex": [
+   "acff",
+   "620000ac9ff0"
+  ],
+  "limit": 1000,
+  "text": "��b\u0000\u0000���",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "random 29",
+  "secret_hex": "",
+  "chunks_hex": [
+   "82a962009fa0c382ac61ffa98261a98200ac",
+   "f062629f00f09f0000ed61ac"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 30",
+  "secret_hex": "62f0f0",
+  "chunks_hex": [
+   "",
+   "a962f0",
+   "f0"
+  ],
+  "limit": 1000,
+  "text": "�[masked]",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 31",
+  "secret_hex": "e2",
+  "chunks_hex": [
+   "",
+   "",
+   "ace2e2e2ac"
+  ],
+  "limit": 1000,
+  "text": "�[masked][masked][masked]�",
+  "count": 3,
+  "truncated": false
+ },
+ {
+  "name": "random 32",
+  "secret_hex": "61616161",
+  "chunks_hex": [
+   "",
+   "f09fac6161",
+   "6161a06182ed9f"
+  ],
+  "limit": 3,
+  "text": "�",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 33",
+  "secret_hex": "ac62f061",
+  "chunks_hex": [
+   "ed",
+   "a0e2c3a9",
+   "ac62f061e2ff009f009f62f0f0ff82ff",
+   ""
+  ],
+  "limit": 1000,
+  "text": "���é[masked]��\u0000�\u0000�b�����",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 34",
+  "secret_hex": "82ac61",
+  "chunks_hex": [
+   "e29fc36182ac61",
+   "8261"
+  ],
+  "limit": 8,
+  "text": "��a[mas",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 35",
+  "secret_hex": "826262",
+  "chunks_hex": [
+   "82aceded826262",
+   "f000000082f0f00082c361a0ff"
+  ],
+  "limit": 15,
+  "text": "����[masked]�\u0000\u0000",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 36",
+  "secret_hex": "616162",
+  "chunks_hex": [
+   "6200a9ac82000000f0ffc3ff616162eda06200829fa96162eda0a0a0"
+  ],
+  "limit": 8,
+  "text": "b\u0000���\u0000\u0000\u0000",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 37",
+  "secret_hex": "",
+  "chunks_hex": [
+   "",
+   "aced9fedffeda9a99fff00a0a9edc361ed",
+   "e2009ff0a061c300ed82acac62616200f0a0a000a99f"
+  ],
+  "limit": 3,
+  "text": "��",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 38",
+  "secret_hex": "",
+  "chunks_hex": [
+   "00",
+   "62",
+   ""
+  ],
+  "limit": 1000,
+  "text": "\u0000b",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "random 39",
+  "secret_hex": "ac6282ac",
+  "chunks_hex": [
+   "ac62",
+   "82ac6282",
+   "f000",
+   "ed"
+  ],
+  "limit": 3,
+  "text": "[ma",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 40",
+  "secret_hex": "e282e261",
+  "chunks_hex": [
+   "a9a9f0826282acac00ac00a062e262c39f",
+   "00e282c362a0a0c3c3",
+   "eda99f9f829fffeda0"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 41",
+  "secret_hex": "e2628261",
+  "chunks_hex": [
+   "62",
+   "e2628261aca0eda0a0e2",
+   "9f82"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 42",
+  "secret_hex": "62ac61",
+  "chunks_hex": [
+   "82ffc39f82",
+   "a9a000ff62",
+   "6182c3e2",
+   "6262f0",
+   "e2f0a0"
+  ],
+  "limit": 1000,
+  "text": "��ß���\u0000�ba���bb���",
+  "count": 0,
+  "truncated": false
+ },
+ {
+  "name": "random 43",
+  "secret_hex": "",
+  "chunks_hex": [
+   "62628282f0f0e2ffc3a90062829fedff9f6162a0f0e2c3"
+  ],
+  "limit": 15,
+  "text": "bb������é\u0000b���",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 44",
+  "secret_hex": "e2f061",
+  "chunks_hex": [
+   "00a9a9ac",
+   "616200fff0",
+   "00a982f09fe2e2f061acffc3a9000062a062ac9ff062ed9f61"
+  ],
+  "limit": 8,
+  "text": "\u0000���ab\u0000�",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 45",
+  "secret_hex": "",
+  "chunks_hex": [
+   "ff",
+   "9fe2",
+   "ed9f8262fff0e200626100e2f0006161acedff9fed6261828200ff",
+   "61ff",
+   "ed62ac"
+  ],
+  "limit": 3,
+  "text": "���",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 46",
+  "secret_hex": "ac82ac",
+  "chunks_hex": [
+   "c3a0",
+   "6182ac82ac619f",
+   "00a99f009f9f6100e2f0e2ac00829f62f0",
+   "829f9f82ace2fff0ac61c3c36200e200"
+  ],
+  "limit": 3,
+  "text": "àa",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 47",
+  "secret_hex": "",
+  "chunks_hex": [
+   "f0a0ffe2ff8262f0a06161e2009f62ace200c3f0f00082e2aceda9ed62ac62"
+  ],
+  "limit": 15,
+  "text": "�����b�aa�\u0000�b",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 48",
+  "secret_hex": "e2e2",
+  "chunks_hex": [
+   "eda0",
+   "ff82a0e2ac61ed61a99fe282ffc3e2e2a961616100829f82eda9a08200ac"
+  ],
+  "limit": 15,
+  "text": "������a�a����",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 49",
+  "secret_hex": "61ac",
+  "chunks_hex": [
+   "ff61acff62c362f0a0edaca9a0a09f9f",
+   "ace2a0c362"
+  ],
+  "limit": 1000,
+  "text": "�[masked]�b�b�����������b",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 50",
+  "secret_hex": "61ace2",
+  "chunks_hex": [
+   "f09fe2fff062ff61a0a082a0ff616161ace2a96262f0e2f0f0acacff",
+   "00e2a962acac61c3ac",
+   "9f"
+  ],
+  "limit": 3,
+  "text": "��",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 51",
+  "secret_hex": "62ac61f0",
+  "chunks_hex": [
+   "ed6261ff61a9a0ffc3c36161a09f629fa9eda0ffa0a062ac61f0"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 52",
+  "secret_hex": "616161f0",
+  "chunks_hex": [
+   "acc3ededa962c3c3ac629f00acacffacac6100616161f0f0edc3ffff9f",
+   "e2c382ac"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 53",
+  "secret_hex": "e2",
+  "chunks_hex": [
+   "c3",
+   "e29fffa0ed"
+  ],
+  "limit": 15,
+  "text": "�[masked]����",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 54",
+  "secret_hex": "f0",
+  "chunks_hex": [
+   "ffa0f061e29faca0ffeded82ed82c3e29fed00acf0aca06282ac9ff0edacffc3"
+  ],
+  "limit": 0,
+  "text": "",
+  "count": 3,
+  "truncated": true
+ },
+ {
+  "name": "random 55",
+  "secret_hex": "",
+  "chunks_hex": [
+   "6262",
+   "c3ac00a0e26100",
+   "ed9fe2c3f0a900ac629ff062"
+  ],
+  "limit": 8,
+  "text": "bbì\u0000��a",
+  "count": 0,
+  "truncated": true
+ },
+ {
+  "name": "random 56",
+  "secret_hex": "826161",
+  "chunks_hex": [
+   "62e2",
+   "616200a9ed9f62ff9f",
+   "62829f61a0826161edacc3"
+  ],
+  "limit": 15,
+  "text": "b�ab\u0000��b��b��a",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 57",
+  "secret_hex": "616262",
+  "chunks_hex": [
+   "a0616262",
+   "ed6262c3",
+   "c3ed"
+  ],
+  "limit": 15,
+  "text": "�[masked]�bb���",
+  "count": 1,
+  "truncated": false
+ },
+ {
+  "name": "random 58",
+  "secret_hex": "6162ac",
+  "chunks_hex": [
+   "",
+   "9fc36162acc3e282f000",
+   "a9"
+  ],
+  "limit": 15,
+  "text": "��[masked]���\u0000",
+  "count": 1,
+  "truncated": true
+ },
+ {
+  "name": "random 59",
+  "secret_hex": "82ac",
+  "chunks_hex": [
+   "c3edacace2a9c3acffff9f00a9a062e2a082ffa9a90062ff82e282e2c36282aca9ffaca0ffc3"
+  ],
+  "limit": 8,
+  "text": "�����ì",
+  "count": 1,
+  "truncated": true
+ }
+]

@@ -544,5 +544,22 @@ class Masking(unittest.TestCase):
         self.assertEqual((cap.text(), cap.truncated), ("xxa", True))
 
 
+class MaskingVectors(unittest.TestCase):
+    """The vectors that the Go implementation reads too (tests/support/capture-vectors.json): the same masking, cut and decoding."""
+
+    def test_every_vector_gives_the_recorded_text_count_and_cut(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "support", "capture-vectors.json")
+        with open(path, encoding="utf-8") as handle:
+            vectors = json.load(handle)
+        self.assertGreater(len(vectors), 50)
+        for vector in vectors:
+            with self.subTest(vector=vector["name"]):
+                cap = Capture(bytes.fromhex(vector["secret_hex"]), vector["limit"])
+                for chunk in vector["chunks_hex"]:
+                    cap.feed(bytes.fromhex(chunk))
+                cap.finish()
+                self.assertEqual((cap.text(), cap.count, cap.truncated), (vector["text"], vector["count"], vector["truncated"]))
+
+
 if __name__ == "__main__":
     unittest.main()
