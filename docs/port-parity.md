@@ -1303,9 +1303,174 @@ tests are not translated: they test the driver, which is not ported, and they st
 |---|---|
 | `tests/test_static_imports.py::ProductImports.*` (the allowlists of imports, no process or network, no dynamic code, no write calls) | `cmd/proton-pass-mcp` `TestTheBinaryIsBuiltOnlyFromTheReviewedModules` (every dependency of the binary, on Linux and on Windows, is a reviewed module), `TestOnlyTheChildStartsProcessesAndOnlyTheBrowserClientUsesTheNetwork`; the layering of packages is the compiler's (no import cycles) |
 | `tests/test_server.py::ConfigIsReadOnly.test_the_server_has_no_builtin_open_and_one_write_open` | `TestOnlyTheAuditLogIsWrittenAndOnlyTheConfigurationAndTheAuditLogAreOpened` |
+| `tests/test_server.py::ConfigIsReadOnly.test_calls_leave_the_configuration_untouched` | `TestCallsLeaveTheConfigurationUntouched` (`internal/mcp`, `status_linux_test.go`) |
+| `tests/test_server.py::ConfigIsReadOnly.test_a_read_only_configuration_works` | `TestAReadOnlyConfigurationWorks` (`internal/mcp`, `status_linux_test.go`) |
+| `tests/test_server.py::AuditLog.test_no_value_reaches_the_log` | `TestNoValueReachesTheLog` (`internal/mcp`, `status_linux_test.go`) |
 | `tests/test_guards.py` (all) | not translated: they test the audit hook that the Python suite installs against sockets, processes and the real home directory. Go has no such hook. The Go tests use only synthetic data, `t.TempDir` and loopback sockets they start themselves (the rule of `AGENTS.md`), and `gosec` and `gitleaks` run in the gate |
 | `tests/test_backend_watch.py` (all) | not translated: they test `scripts/backend_watch.py` and its workflow, which stay until the Python server is removed; `tools/backendwatch` has its own tests |
 | `process_tests/test_live.py` (all) | not translated: the official adapter through the real runner, see "Not translated in this stage" of G2 |
+
+### Tests that the whole-class rows did not name
+
+The check of `scripts/check_port_parity.py` accepts a class only through `Class.*` or a code token of a row for its file. These tests were named only by their class in earlier stages; each now has its own row.
+
+| Python | Go |
+|---|---|
+| `process_tests/test_run_with_secret.py::Delivery.test_the_body_of_a_note_is_delivered_the_same_way` | `internal/secretrun` `TestTheCommandIsHandedOverAsTheArgvItWas` |
+| `process_tests/test_run_with_secret.py::Delivery.test_with_env_the_named_variable_holds_the_value_and_stdin_is_empty` | `internal/secretrun` `TestWithEnvTheNamedVariableHoldsTheValueAndStdinIsEmpty` |
+| `process_tests/test_run_with_secret.py::Delivery.test_the_rest_of_the_environment_is_inherited` | `internal/secretrun` `TestTheRestOfTheEnvironmentIsInherited` |
+| `process_tests/test_run_with_secret.py::Delivery.test_a_refusal_before_the_read_starts_nothing_and_asks_the_backend_for_nothing` | `internal/secretrun` `TestRefusedBeforeTheReadAndWithoutAStart` |
+| `process_tests/test_run_with_secret.py::Delivery.test_a_missing_read_selector_is_denied_before_the_backend_is_asked_for_anything_with_a_read_only_file` | `internal/mcp` `TestAMissingReadSelectorRefusesBeforeTheBackendIsAskedForAnything` |
+| `process_tests/test_run_with_secret.py::Delivery.test_the_server_leaves_the_configuration_file_as_it_found_it` | `internal/mcp` `TestTheServerNeverWritesItsConfigurationFile` |
+| `process_tests/test_run_with_secret.py::Delivery.test_the_child_has_its_own_session_and_only_the_three_standard_descriptors` | `internal/secretrun` `TestTheChildHasItsOwnSessionAndOnlyTheThreeStandardDescriptors` |
+| `process_tests/test_run_with_secret.py::Delivery.test_a_command_that_never_reads_a_large_stdin_does_not_block_the_server` | `internal/secretrun` `TestACommandThatNeverReadsALargeStdinDoesNotBlockTheServer` |
+| `process_tests/test_run_with_secret.py::Output.test_a_value_across_the_output_limit_is_masked_before_the_cut` | `internal/secretrun` `TestAValueAcrossTheOutputLimitIsMaskedBeforeTheCut` |
+| `process_tests/test_run_with_secret.py::Output.test_output_far_over_the_limit_is_drained_and_kept_to_the_limit` | `internal/secretrun` `TestOutputFarOverTheLimitIsDrainedAndKeptToTheLimit` |
+| `process_tests/test_run_with_secret.py::Output.test_the_exit_code_of_the_command_is_reported_as_it_is` | `internal/secretrun` `TestTheExitCodeOfTheCommandIsReportedAsItIs` |
+| `process_tests/test_run_with_secret.py::Output.test_a_program_that_does_not_exist_and_a_directory_that_does_not_exist_are_not_started` | `internal/secretrun` `TestAProgramThatDoesNotExistAndADirectoryThatDoesNotExistAreNotStarted` |
+| `process_tests/test_run_with_secret.py::Output.test_a_value_that_cannot_be_in_a_variable_is_not_started_with_env` | `internal/secretrun` `TestAValueWithANulByteCannotBePutInAVariableAndIsNotStarted` |
+| `process_tests/test_run_with_secret.py::Containment.test_a_process_left_behind_by_a_command_that_has_exited_does_not_outlive_the_call` | `internal/secretrun` `TestAProcessLeftBehindByACommandThatHasExitedDoesNotOutliveTheCall` |
+| `process_tests/test_runner.py::RefusalTests.test_invalid_argv_shapes_and_alphabet` | `internal/runner` `TestInvalidArgvShapesAndAlphabet` |
+| `process_tests/test_runner.py::RefusalTests.test_invalid_limits_and_timeouts` | `internal/runner` `TestInvalidLimitsAndTimeouts` |
+| `process_tests/test_runner.py::RefusalTests.test_hash_mismatch_vanished_and_changed_binary` | `internal/runner` `TestHashMismatchVanishedAndChangedBinary` |
+| `process_tests/test_runner.py::RefusalTests.test_session_directory_that_became_insecure_or_a_symlink` | `internal/runner` `TestSessionDirectoryThatBecameInsecureOrASymlink` |
+| `process_tests/test_runner.py::RefusalTests.test_swap_between_lstat_and_open_is_refused_by_the_post_hash_recheck` | `internal/runner` `TestSwapBetweenLstatAndOpenIsRefusedByThePostHashRecheck` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_hash_and_stat_checks_the_deadline_between_chunks_and_fails_closed` | `internal/runner` `TestHashAndStatChecksTheDeadlineBetweenChunksAndFailsClosed` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_slow_cooperative_hashing_is_cut_at_the_deadline_and_nothing_spawns` | `internal/runner` `TestSlowCooperativeHashingIsCutAtTheDeadlineAndNothingSpawns` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_non_cooperative_blocked_verification_is_bounded_and_never_spawns_afterwards` | `internal/runner` `TestNonCooperativeBlockedVerificationIsBoundedAndNeverSpawnsAfterwards` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_slow_popen_returns_timeout_in_bound_and_the_late_process_is_killed_and_reaped` | `internal/runner` `TestSlowSpawnReturnsTimeoutInBoundAndTheLateProcessIsKilledAndReaped` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_probe_version_has_the_same_bound_and_cleans_up_a_late_process` | `internal/runner` `TestProbeVersionHasTheSameBoundAndCleansUpALateProcess` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_probe_version_with_slow_hashing_never_spawns` | `internal/runner` `TestProbeVersionWithSlowHashingNeverSpawns` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_positive_control_slow_but_in_budget_hashing_still_succeeds` | `internal/runner` `TestPositiveControlSlowButInBudgetHashingStillSucceeds` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_positive_control_slow_but_in_budget_spawn_still_succeeds` | `internal/runner` `TestPositiveControlSlowButInBudgetSpawnStillSucceeds` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_the_slot_is_released_last_after_the_outcome_is_published_and_the_worker_has_finished` | `internal/runner` `TestTheSlotIsReleasedLastAfterTheOutcomeIsPublishedAndTheWorkerHasFinished` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_an_unreaped_leader_keeps_its_slot_until_a_nonblocking_reap_confirms_it` | `internal/runner` `TestAnUnreapedLeaderKeepsItsSlotUntilItIsReaped` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_a_child_forked_but_not_yet_published_is_a_visible_limit_that_ends_when_popen_returns` | `internal/runner` `TestAChildStartedButNotYetPublishedIsAVisibleLimitThatEndsWhenTheStartReturns` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_the_admission_pool_is_shared_by_every_runner_instance` | `internal/runner` `TestTheAdmissionPoolIsSharedByEveryRunnerInstance` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_caller_kills_a_published_process_when_the_worker_hangs_after_spawn` | `internal/runner` `TestCallerKillsAPublishedProcessWhenTheWorkerHangsAfterSpawn` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_a_worker_paused_before_popen_never_spawns_once_the_caller_abandoned` | `internal/runner` `TestAWorkerPausedBeforeTheStartNeverSpawnsOnceTheCallerAbandoned` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_a_worker_paused_before_popen_never_spawns_once_the_deadline_passed` | `internal/runner` `TestAWorkerPausedBeforeTheStartNeverSpawnsOnceTheDeadlinePassed` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_stuck_workers_keep_their_admission_slot_and_later_calls_fail_closed` | `internal/runner` `TestStuckWorkersKeepTheirAdmissionSlotAndLaterCallsFailClosed` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_hash_and_stat_refuses_a_fifo_and_a_directory_without_blocking` | `internal/runner` `TestHashAndStatRefusesAFifoAndADirectoryWithoutBlocking` |
+| `process_tests/test_runner.py::FiniteTimeBoundTests.test_failure_to_start_the_worker_is_spawn_failed_because_nothing_ran` | `internal/runner` `TestFailureToStartTheWorkerIsSpawnFailedBecauseNothingRan` |
+| `process_tests/test_runner.py::PostSpawnFailureTests.test_failures_right_after_popen_on_the_version_probe_are_timeouts_too` | `internal/runner` `TestFailuresRightAfterTheStartAreTimeoutsAndTheProcessIsKilledAndReaped` |
+| `process_tests/test_runner.py::PostSpawnFailureTests.test_an_exception_escaping_the_supervisor_is_timeout_after_spawn_and_spawn_failed_before` | `internal/runner` `TestAnExceptionEscapingTheSupervisorIsTimeoutAfterSpawnAndSpawnFailedBefore` |
+| `process_tests/test_runner.py::PostSpawnFailureTests.test_a_popen_that_itself_fails_is_spawn_failed_because_nothing_started` | `internal/runner` `TestAStartThatItselfFailsIsSpawnFailedBecauseNothingStarted` |
+| `process_tests/test_runner.py::PostSpawnFailureTests.test_the_kill_and_reap_block_starts_in_the_same_try_as_popen` | not translated: the order of statements in the Python supervisor; the Go runner has one start path, covered by `TestFailuresRightAfterTheStartAreTimeoutsAndTheProcessIsKilledAndReaped` |
+| `process_tests/test_runner.py::StdinTests.test_both_kinds_are_allowed_and_nothing_else_may_carry_stdin` | `internal/runner` `TestBothKindsAreAllowedAndNothingElseMayCarryStdin` |
+| `process_tests/test_runner.py::StdinTests.test_a_create_without_a_payload_and_malformed_creates_are_refused_and_run_nothing` | `internal/runner` `TestACreateWithoutAPayloadAndMalformedCreatesAreRefusedAndRunNothing` |
+| `process_tests/test_runner.py::StdinTests.test_the_payload_never_appears_in_a_repr_or_in_the_outcome` | `internal/runner` `TestThePayloadNeverAppearsInTheOutcomeOrTheRunner` |
+| `process_tests/test_runner.py::StdinTests.test_a_child_that_ignores_or_closes_stdin_does_not_hang_the_runner` | `internal/runner` `TestAChildThatIgnoresOrClosesStdinDoesNotHangTheRunner` |
+| `process_tests/test_runner.py::StdinTests.test_the_deadline_still_binds_while_the_child_does_not_read_its_stdin` | `internal/runner` `TestTheDeadlineStillBindsWhileTheChildDoesNotReadItsStdin` |
+| `process_tests/test_runner.py::StdinTests.test_the_outcome_says_whether_the_pipe_accepted_the_whole_template_and_never_that_the_child_consumed_it` | `internal/runner` `TestTheOutcomeSaysWhetherThePipeAcceptedTheWholeTemplateAndNeverThatTheChildConsumedIt` |
+| `process_tests/test_runner.py::StdinTests.test_a_timeout_or_limit_with_an_unsent_tail_reports_it_too` | `internal/runner` `TestATimeoutOrLimitWithAnUnsentTailReportsItToo` |
+| `process_tests/test_runner.py::StdinTests.test_the_feed_is_complete_only_when_every_byte_was_accepted` | `internal/runner` `TestTheOutcomeSaysWhetherThePipeAcceptedTheWholeTemplateAndNeverThatTheChildConsumedIt` |
+| `process_tests/test_runner.py::StdinTests.test_output_limits_still_bind_with_a_payload` | `internal/runner` `TestOutputLimitsStillBindWithAPayload` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_invalid_session_directories_are_rejected_not_repaired` | `internal/runner` `TestInvalidSessionDirectoriesAreRejectedNotRepaired` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_session_directory_ancestor_writability_rules` | `internal/runner` `TestSessionDirectoryAncestorWritabilityRules` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_config_errors_carry_no_chained_path_in_tracebacks` | `internal/runner` `TestConfigErrorsCarryNoPathInTheirText` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_a_foreign_owner_of_the_session_directory_is_refused` | `internal/runner` `TestAForeignOwnerOfTheSessionDirectoryIsRefused` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_a_foreign_owner_of_the_executable_is_refused` | `internal/runner` `TestAForeignOwnerOfTheExecutableIsRefused` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_public_config_errors_have_no_raw_exception_in_their_chain` | `internal/runner` `TestPublicConfigErrorsHaveNoWrappedCause` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_runtime_failure_of_pidfd_open_makes_the_platform_unsupported` | not translated: `pidfd_open` is a Python runner detail; the Go runner does not use it |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_a_processspec_subclass_is_refused` | not translated: Python subclassing; Go has no such thing as a subclass of the spec |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_invalid_executables_are_rejected` | `internal/runner` `TestInvalidExecutablesAreRejected` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_invalid_pins_and_max_timeouts_are_rejected` | `internal/runner` `TestInvalidPinsAndMaxTimeoutsAreRejected` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_key_provider_is_keyword_only_and_accepts_only_none_or_the_exact_string_fs` | `internal/runner` `TestAnInvalidProfileIsRefused` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_key_provider_is_checked_before_any_filesystem_work_hashing_or_spawn` | `internal/runner` `TestAnInvalidProfileIsRefused` |
+| `process_tests/test_runner_spawn.py::ConstructionTests.test_sha256_file_streams_and_never_follows_symlinks` | `internal/runner` `TestSHA256FileStreamsAndNeverFollowsSymlinks` |
+| `process_tests/test_runner_spawn.py::RunTests.test_nonzero_and_signal_exits_are_exited_with_that_code` | `internal/runner` `TestNonzeroAndSignalExitsAreExitedWithThatCode` |
+| `process_tests/test_runner_spawn.py::RunTests.test_default_scenario_echoes_the_item_id` | `internal/runner` `TestDefaultScenarioEchoesTheItemID` |
+| `process_tests/test_runner_spawn.py::RunTests.test_overflow_is_limit_and_never_exited` | `internal/runner` `TestOverflowIsLimitAndNeverExited` |
+| `process_tests/test_runner_spawn.py::RunTests.test_exact_limit_boundary` | `internal/runner` `TestExactLimitBoundary` |
+| `process_tests/test_runner_spawn.py::RunTests.test_hang_times_out_within_the_deadline_plus_bounded_reap` | `internal/runner` `TestHangTimesOutWithinTheDeadlinePlusBoundedReap` |
+| `process_tests/test_runner_spawn.py::RunTests.test_pipe_holder_gets_a_short_finite_drain_grace_then_timeout` | `internal/runner` `TestPipeHolderGetsAShortFiniteDrainGraceThenTimeout` |
+| `process_tests/test_runner_spawn.py::RunTests.test_descendant_that_closed_its_pipes_is_killed_after_a_normal_exit` | `internal/runner` `TestDescendantThatClosedItsPipesIsKilledAfterANormalExit` |
+| `process_tests/test_runner_spawn.py::RunTests.test_setsid_escapee_survives_and_containment_stays_false` | `internal/runner` `TestSetsidEscapeeSurvivesAndContainmentStaysFalse` |
+| `process_tests/test_runner_spawn.py::RunTests.test_exception_during_supervision_still_kills_and_reaps_the_group` | `internal/runner` `TestExceptionDuringSupervisionStillKillsAndReapsTheGroup` |
+| `process_tests/test_runner_spawn.py::RunTests.test_child_environment_is_exactly_three_keys_with_a_hostile_parent_environment` | `internal/runner` `TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment` |
+| `process_tests/test_runner_spawn.py::RunTests.test_explicit_none_key_provider_keeps_the_three_key_environment` | `internal/runner` `TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment` |
+| `process_tests/test_runner_spawn.py::RunTests.test_filesystem_session_mode_child_environment_is_exactly_seven_fixed_keys` | `internal/runner` `TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment` |
+| `process_tests/test_runner_spawn.py::RunTests.test_filesystem_session_mode_keeps_the_process_semantics` | `internal/child` `TestStdinEnvironmentAndOutputReachTheCommand` |
+| `process_tests/test_runner_spawn.py::RunTests.test_filesystem_session_mode_probe_version` | `internal/runner` `TestProbeVersionRunsOnlyTheVersionArgvWithSmallLimits` |
+| `process_tests/test_runner_spawn.py::RunTests.test_neither_the_spec_nor_the_mode_flag_can_choose_environment_names_or_values` | `internal/runner` `TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment` |
+| `process_tests/test_runner_spawn.py::RunTests.test_child_has_no_network_real_home_or_keyctl` | not translated: it checks the Python runner's Linux sandbox (no network, real home or key ring); the Go child's environment is the profile's alone (`TestChildEnvironmentIsExactlyTheProfilesWithAHostileParentEnvironment`) |
+| `process_tests/test_runner_spawn.py::RunTests.test_concurrent_calls_on_one_runner_never_mix_values` | `internal/runner` `TestConcurrentCallsOnOneRunnerNeverMixValues` |
+| `process_tests/test_runner_spawn.py::RunTests.test_wrong_timeout_budget_is_enforced_per_runner_maximum` | `internal/runner` `TestWrongTimeoutBudgetIsEnforcedPerRunnerMaximum` |
+| `process_tests/test_runner_spawn.py::RunTests.test_probe_version_runs_only_the_version_argv_with_small_limits` | `internal/runner` `TestProbeVersionRunsOnlyTheVersionArgvWithSmallLimits` |
+| `process_tests/test_runner_spawn.py::RunTests.test_no_sentinel_in_repr_exception_text_or_logs` | `internal/runner` `TestNoSentinelInStringErrorTextOrOutcomeFields` |
+| `process_tests/test_server_process.py::ServerProcess.test_default_paths_come_from_the_home_directory` | `cmd/proton-pass-mcp` `TestDefaultPathsComeFromTheHomeDirectory` |
+| `tests/test_config.py::InvalidConfigs.test_H1_path_is_a_directory` | `internal/config` `TestH1PathIsADirectory` |
+| `tests/test_config.py::InvalidConfigs.test_H1_malformed_json_variants` | `internal/config` `TestH1MalformedJSONVariants` |
+| `tests/test_config.py::InvalidConfigs.test_H1_duplicate_keys_at_every_level` | `internal/config` `TestH1DuplicateKeysAtEveryLevel` |
+| `tests/test_config.py::InvalidConfigs.test_H1_schema_and_unknown_keys` | `internal/config` `TestH1SchemaAndUnknownKeys` |
+| `tests/test_config.py::InvalidConfigs.test_H1_unknown_or_future_selectors` | `internal/config` `TestH1UnknownOrFutureSelectors` |
+| `tests/test_config.py::InvalidConfigs.test_H1_session_defects` | `internal/config` `TestH1SessionDefects` |
+| `tests/test_config.py::InvalidConfigs.test_H1_vault_map_defects` | `internal/config` `TestH1VaultMapDefects` |
+| `tests/test_config.py::InvalidConfigs.test_H1_boundary_values_that_are_valid` | `internal/config` `TestH1BoundaryValuesThatAreValid` |
+| `tests/test_config.py::InvalidConfigs.test_H1_defaults_for_omitted_search_titles_read` | `internal/config` `TestH1DefaultsForOmittedSearchTitlesRead` |
+| `tests/test_config.py::InvalidConfigs.test_H1_write_flags_default_off_and_must_be_booleans` | `internal/config` `TestH1WriteFlagsDefaultOffAndMustBeBooleans` |
+| `tests/test_config.py::InvalidConfigs.test_H1_oversize_file` | `internal/config` `TestH1OversizeFile` |
+| `tests/test_config.py::InvalidConfigs.test_H1_load_config_raises_only_config_error_for_every_defect` | not translated: Python exception types; Go returns errors, and every `TestH1*` of `internal/config` checks them |
+| `tests/test_config.py::InvalidConfigs.test_H1_a_fifo_or_other_non_regular_file_is_refused_without_blocking` | `internal/config` `TestH1AFifoIsRefusedWithoutBlocking` |
+| `tests/test_config.py::InvalidConfigs.test_H1_unusable_locators_on_a_direct_core` | `internal/core` `TestH1UnusableLocatorsOnADirectCore` |
+| `tests/test_config.py::InvalidConfigs.test_H1_no_last_good_fallback_and_no_port_use` | `internal/core` `TestH1NoLastGoodFallbackAndNoPortUse` |
+| `tests/test_config.py::Immutability.test_contract_mappings_cannot_be_mutated_or_aliased` | not translated: Python mapping proxies; Go copies the contract (`TestCoreCopiesTheContractSequence`) |
+| `tests/test_config.py::Immutability.test_contract_collections_are_copied_from_mutable_inputs` | `internal/core` `TestCoreCopiesTheContractSequence` |
+| `tests/test_config.py::Immutability.test_core_copies_the_contract_sequence` | `internal/core` `TestCoreCopiesTheContractSequence` |
+| `tests/test_config.py::Immutability.test_host_identity_and_platform_pin_are_immutable_values` | `internal/core` `TestHostIdentityAndPlatformPinAreImmutableValues` |
+| `tests/test_config.py::Immutability.test_status_receipt_is_a_fresh_plain_structure_each_time` | `internal/core` `TestStatusReceiptIsAFreshPlainStructureEachTime` |
+| `tests/test_fold_title_vectors.py::FoldTitleVectors.test_every_vector` | `internal/core` `TestFoldTitleVectorsAreSharedWithPython` |
+| `tests/test_private_transport.py::Documentation.test_the_write_docstring_says_transport_is_backend_specific_and_names_what_is_in_argv` | not translated: it asserts the wording of a Python docstring of `Core._write` |
+| `tests/test_run_with_secret.py::Listing.test_the_description_says_what_masking_does_not_do_and_where_the_value_goes` | `internal/mcp` `TestTheServerStartsCommandsThroughTheRealProcessBoundaryByDefault` |
+| `tests/test_run_with_secret.py::Listing.test_the_server_starts_commands_through_the_real_process_boundary_by_default` | `internal/mcp` `TestTheServerStartsCommandsThroughTheRealProcessBoundaryByDefault` |
+| `tests/test_run_with_secret.py::Listing.test_the_tools_of_before_are_unchanged` | `internal/mcp` `TestToolsJSONIsCompleteAndWellFormed` |
+| `tests/test_run_with_secret.py::Refusals.test_the_variable_name_must_be_capitals_digits_and_underscore_and_not_start_with_a_digit` | `internal/secretrun` `TestAGoodVariableNameIsAcceptedWhateverItsShape` |
+| `tests/test_run_with_secret.py::Refusals.test_a_good_variable_name_is_accepted_whatever_its_shape` | `internal/secretrun` `TestAGoodVariableNameIsAcceptedWhateverItsShape` |
+| `tests/test_run_with_secret.py::Refusals.test_the_directory_is_a_non_empty_path_without_nul_absolute_or_not` | `internal/secretrun` `TestTheDirectoryIsANonEmptyPathWithoutNulAbsoluteOrNot` |
+| `tests/test_run_with_secret.py::Refusals.test_the_time_limit_is_a_number_above_zero_up_to_the_maximum` | `internal/secretrun` `TestTheTimeLimitIsANumberAboveZeroUpToTheMaximum` |
+| `tests/test_run_with_secret.py::Refusals.test_the_default_time_limit_is_the_one_of_the_limits` | `internal/secretrun` `TestTheLimitsItIsGivenAreTheOnesApplied` |
+| `tests/test_run_with_secret.py::Refusals.test_not_a_finite_number_is_not_a_time_limit` | `internal/secretrun` `TestNotAFiniteNumberIsNotATimeLimit` |
+| `tests/test_run_with_secret.py::Refusals.test_an_argument_that_is_missing_unknown_or_of_the_wrong_kind_is_refused` | `internal/secretrun` `TestEachRequiredArgumentIsRequired` |
+| `tests/test_run_with_secret.py::Refusals.test_a_request_just_within_the_size_limit_is_accepted_and_one_byte_more_is_not` | `internal/secretrun` `TestARequestJustWithinTheSizeLimitIsAcceptedAndOneByteMoreIsNot` |
+| `tests/test_run_with_secret.py::Refusals.test_text_that_cannot_be_written_as_utf8_is_refused` | `internal/secretrun` `TestTheSizeIsCountedOnPythonsText` |
+| `tests/test_run_with_secret.py::Refusals.test_the_decision_function_takes_only_a_dict` | `internal/secretrun` `TestADecisionFunctionTakesOnlyAnObject` |
+| `tests/test_run_with_secret.py::Refusals.test_a_vault_without_the_read_selector_is_denied_before_the_backend_is_asked_for_anything` | `internal/mcp` `TestAMissingReadSelectorRefusesBeforeTheBackendIsAskedForAnything` |
+| `tests/test_run_with_secret.py::Refusals.test_an_unknown_vault_and_a_vault_with_no_reads_are_denied_too` | `internal/mcp` `TestAVaultWithoutThePermissionIsRefusedBeforeTheBackendIsStarted` |
+| `tests/test_run_with_secret.py::Refusals.test_a_refusal_has_only_the_fixed_words_and_names_this_tool` | `internal/secretrun` `TestTheCoresRefusalIsTheReceiptWithNothingElseItCarries` |
+| `tests/test_run_with_secret.py::Refusals.test_an_item_that_cannot_be_resolved_is_not_found_and_starts_nothing` | `internal/secretrun` `TestAnItemThatCannotBeResolvedIsNotFoundAndStartsNothing` |
+| `tests/test_run_with_secret.py::Refusals.test_an_item_that_is_not_there_is_not_run_against` | `internal/secretrun` `TestAnItemThatCannotBeResolvedIsNotFoundAndStartsNothing` |
+| `tests/test_run_with_secret.py::Delivery.test_the_bytes_are_those_of_the_field_whatever_they_are` | `internal/secretrun` `TestTheBytesAreThoseOfTheFieldWhateverTheyAre` |
+| `tests/test_run_with_secret.py::Delivery.test_every_field_of_a_login_and_the_body_of_a_note_can_be_delivered` | `internal/secretrun` `TestTheValueGoesToStdinAsItsExactBytesByDefaultAndNowhereElse` |
+| `tests/test_run_with_secret.py::Delivery.test_with_env_the_value_is_in_that_one_variable_and_stdin_is_not_used` | `internal/secretrun` `TestWithEnvTheValueIsInThatOneVariableAndStdinIsNotUsed` |
+| `tests/test_run_with_secret.py::Delivery.test_a_value_with_a_nul_byte_cannot_be_put_in_a_variable_and_is_not_started` | `internal/secretrun` `TestAValueWithANulByteCannotBePutInAVariableAndIsNotStarted` |
+| `tests/test_run_with_secret.py::Delivery.test_the_command_is_handed_over_as_the_argv_it_was` | `internal/secretrun` `TestTheCommandIsHandedOverAsTheArgvItWas` |
+| `tests/test_run_with_secret.py::Delivery.test_an_empty_value_is_delivered_as_no_bytes_and_nothing_is_masked` | `internal/secretrun` `TestAnEmptyValueIsDeliveredAsNoBytesAndNothingIsMasked` |
+| `tests/test_run_with_secret.py::Results.test_the_result_has_exactly_these_fields_and_never_the_value` | `internal/secretrun` `TestTheResultHasExactlyTheseFieldsAndNeverTheValue` |
+| `tests/test_run_with_secret.py::Results.test_the_value_on_stdout_and_on_stderr_is_masked_and_counted` | `internal/secretrun` `TestTheValueOnStdoutAndOnStderrIsMaskedAndCounted` |
+| `tests/test_run_with_secret.py::Results.test_a_value_split_over_two_reads_is_masked` | `internal/secretrun` `TestAValueSplitOverTwoReadsIsMasked` |
+| `tests/test_run_with_secret.py::Results.test_a_value_split_across_many_single_byte_reads_is_masked` | `internal/secretrun` `TestAValueSplitAcrossManySingleByteReadsIsMasked` |
+| `tests/test_run_with_secret.py::Results.test_a_value_that_straddles_the_output_limit_is_masked_before_the_cut` | `internal/secretrun` `TestAValueThatStraddlesTheOutputLimitIsMaskedBeforeTheCut` |
+| `tests/test_run_with_secret.py::Results.test_the_output_is_cut_after_the_mask_so_a_masked_value_shortens_it` | `internal/secretrun` `TestTheOutputIsCutAfterTheMaskSoAMaskedValueShortensIt` |
+| `tests/test_run_with_secret.py::Results.test_each_stream_is_cut_on_its_own_and_a_value_after_the_cut_is_still_counted` | `internal/secretrun` `TestEachStreamIsCutOnItsOwnAndAValueAfterTheCutIsStillCounted` |
+| `tests/test_run_with_secret.py::Results.test_output_that_is_not_text_is_kept_as_replacement_characters_not_dropped` | `internal/secretrun` `TestOutputThatIsNotTextIsKeptAsReplacementCharactersNotDropped` |
+| `tests/test_run_with_secret.py::Results.test_a_timeout_is_unknown_never_a_result_of_the_command_and_it_started_once` | `internal/secretrun` `TestATimeoutIsUnknownNeverAResultOfTheCommandAndItStartedOnce` |
+| `tests/test_run_with_secret.py::Results.test_a_timeout_with_an_exit_code_from_the_boundary_still_has_none` | `internal/secretrun` `TestATimeoutWithAnExitCodeFromTheBoundaryStillHasNone` |
+| `tests/test_run_with_secret.py::Results.test_a_command_that_could_not_be_started_is_failed_with_no_output` | `internal/secretrun` `TestACommandThatCouldNotBeStartedIsFailedWithNoOutput` |
+| `tests/test_run_with_secret.py::Results.test_any_other_report_of_the_boundary_is_taken_as_unknown` | `internal/secretrun` `TestAnyOtherReportOfTheBoundaryIsTakenAsUnknown` |
+| `tests/test_run_with_secret.py::Results.test_a_boundary_that_raises_ends_as_an_internal_failure_without_text_and_is_audited` | `internal/mcp` `TestABoundaryThatPanicsEndsAsAnInternalFailureWithoutTextAndIsAudited` |
+| `tests/test_run_with_secret.py::Results.test_a_core_that_returns_no_usable_text_value_is_an_upstream_failure_and_starts_nothing` | `internal/secretrun` `TestACoreThatReturnsNoUsableTextValueIsAnUpstreamFailureAndStartsNothing` |
+| `tests/test_run_with_secret.py::Results.test_the_limits_it_is_given_are_the_ones_applied` | `internal/secretrun` `TestTheLimitsItIsGivenAreTheOnesApplied` |
+| `tests/test_run_with_secret.py::Audit.test_the_field_is_logged_by_name_only_when_it_is_a_known_selector` | `internal/secretrun` `TestTheFieldAndTheProgramAreLoggedOnlyWhenTheyHaveTheShapeOfANameAndAKnownSelector` |
+| `tests/test_run_with_secret.py::Audit.test_a_refusal_and_a_timeout_are_audited_with_their_codes` | `internal/mcp` `TestARefusalAndATimeoutAreAuditedWithTheirCodes` |
+| `tests/test_run_with_secret.py::Audit.test_an_odd_program_name_is_not_written_down` | `internal/mcp` `TestAnOddProgramNameIsNotWrittenDown` |
+| `tests/test_run_with_secret.py::Audit.test_the_vault_and_the_item_in_the_line_are_only_text_shaped_like_keys_and_ids` | `internal/mcp` `TestTheFieldAndTheVaultAndTheItemInTheLineAreOnlyWhatHasTheShapeOfThem` |
+| `tests/test_run_with_secret.py::Audit.test_the_audit_line_that_cannot_be_written_withholds_the_result` | `internal/mcp` `TestTheAuditLineThatCannotBeWrittenWithholdsTheResult` |
+| `tests/test_server.py::Protocol.test_unknown_client_version_gets_the_newest_supported_one` | `internal/mcp` `TestUnknownClientVersionGetsTheNewestSupportedOne` |
+| `tests/test_server.py::Protocol.test_json_rpc_errors` | `internal/mcp` `TestJSONRPCErrors` |
+| `tests/test_server.py::Protocol.test_a_notification_is_never_executed` | `internal/mcp` `TestANotificationIsNeverExecuted` |
+| `tests/test_server.py::Protocol.test_an_oversized_message_is_refused_and_the_next_one_is_served` | `internal/mcp` `TestAnOversizedMessageIsRefusedAndTheNextOneIsServed` |
+| `tests/test_server.py::Protocol.test_only_json_rpc_reaches_stdout_and_it_is_ascii` | `internal/mcp` `TestOnlyJSONRPCReachesStdoutAndItIsASCII` |
 
 ### Executables in tests
 
