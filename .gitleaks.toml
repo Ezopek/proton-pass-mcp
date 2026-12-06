@@ -1,0 +1,17 @@
+# gitleaks configuration. The built-in rules stay on; only the synthetic test values below are allowed.
+# Tests use synthetic data only (AGENTS.md): each of these is an invented marker, never a real credential.
+title = "proton-pass-mcp"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Invented markers of the synthetic test fixtures"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+  '''SYNTH[-A-Z]*''',                 # SYNTH-ACCEPT-*, SYNTHACCEPTSEED...: acceptance and process-test fixtures
+  '''SECRET-SENTINEL-[0-9a-f]+''',    # test_runner sentinel
+  '''secret=KRSXG5CTMVRXEZLU''',      # a TOTP seed of the synthetic test item
+  '''"input_hex": "[0-9a-f]+"''',     # hex of a synthetic secret frame in the shared vectors
+]
