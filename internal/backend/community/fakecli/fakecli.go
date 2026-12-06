@@ -34,6 +34,13 @@ const (
 	listKeysString = "share_id item_id revision state type create_time modify_time name username email urls alias alias_status"
 )
 
+// AliasSuffix and ReverseSuffix are what the fake makes of an address: an alias gets prefix+AliasSuffix, a contact's reverse
+// address a made-up local part and ReverseSuffix.
+const (
+	AliasSuffix   = aliasSuffix
+	ReverseSuffix = reverseSuffix
+)
+
 var listKeys = strings.Fields(listKeysString)
 
 // FrameNames are the frame names of the extended producer; LegacyFrameNames those of a CLI before it.
