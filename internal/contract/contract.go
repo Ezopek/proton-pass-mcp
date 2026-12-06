@@ -203,3 +203,15 @@ type ContactCreated struct{ ContactID string }
 
 // AliasCreated is the value of a proved `aliases create`.
 type AliasCreated struct{ Address string }
+
+// FillFacts are the facts of the login a fill uses: the snapshot facts, the login texts and a bare has_totp.
+type FillFacts struct {
+	State    string
+	Revision int
+	URLs     []string
+	Name     string
+	Username string
+	Email    string
+	Password string
+	HasTOTP  bool // a stored seed; the seed itself is never copied
+}

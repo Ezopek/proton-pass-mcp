@@ -46,8 +46,12 @@ var (
 	CoverageOneTitle = Triple{"incomplete", "coverage_unknown", "none"}
 	OTPExpiring      = Triple{"unavailable", "otp_expiring", "none"}
 	NoTOTP           = Triple{"unavailable", "no_totp", "correct_request"}
-	TitleMismatch    = Triple{"denied", "title_mismatch", "correct_request"}
-	TitleNotUnique   = Triple{"denied", "title_not_unique", "contact_operator"}
+
+	NoMatchingLogin    = Triple{"not_found", "no_matching_login", "correct_request"}
+	SnapshotChanged    = Triple{"denied", "snapshot_changed", "none"}
+	FormNotSubmittable = Triple{"denied", "form_not_submittable", "none"}
+	TitleMismatch      = Triple{"denied", "title_mismatch", "correct_request"}
+	TitleNotUnique     = Triple{"denied", "title_not_unique", "contact_operator"}
 )
 
 // The reasons a discovery says which limit it reached (fixed words, never data).
@@ -231,6 +235,16 @@ func (c *Core) run(operation string, args map[string]any, st *callState, o CallO
 	if err != nil {
 		return nil, err
 	}
+	if operation == "fill" && len(req.names) == 0 { // no vault named: every vault whose `fill` setting is on is a candidate source
+		for _, v := range snap.Vaults {
+			if v.Fill {
+				req.names = append(req.names, v.Key)
+			}
+		}
+		if len(req.names) == 0 {
+			return nil, refuse(ScopeDenied)
+		}
+	}
 	for _, name := range req.names {
 		if _, ok := snap.Vault(name); ok {
 			st.keys = append(st.keys, name)
@@ -258,6 +272,8 @@ func (c *Core) run(operation string, args map[string]any, st *callState, o CallO
 		return c.trashList(req, snap, k, st)
 	case contains(aliasOperations, operation):
 		return c.alias(operation, req, snap, k, st)
+	case operation == "fill":
+		return c.fill(req, snap, k, st)
 	}
 	return c.read(operation, req, snap, k, st)
 }
@@ -287,6 +303,8 @@ func allows(operation string, req *request, v config.Vault) bool {
 		return v.Update
 	case contains(aliasOperations, operation):
 		return v.Titles
+	case operation == "fill": // the vault's own settings; neither search, titles nor any read selector is involved
+		return v.Fill && (v.FillOTP || !req.otpGranted) && (v.FillFormless || !req.formlessGranted)
 	case operation == "create.login" || operation == "create.note":
 		return v.Create
 	case operation == "update.login" || operation == "update.note":

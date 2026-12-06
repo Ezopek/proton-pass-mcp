@@ -64,6 +64,13 @@ type request struct {
 	mailbox *string
 	prefix  *string
 	address string
+
+	// fill
+	origin                              string
+	wantUsername, wantPassword, wantOTP bool
+	formless                            bool
+	selectedOrigin                      string // the origin whose logins were chosen: the page's, or its www twin
+	otpGranted, formlessGranted         bool   // what the vault's permissions had to grant from the selection on
 }
 
 func hasControl(s string, categories ...*unicode.RangeTable) bool {
@@ -605,9 +612,66 @@ var parsers = map[string]parser{
 	"alias.create": parseAliasCreate, "alias.list": parseTrashList, "alias.mailboxes": parseTrashList,
 	"alias.disable": parseTrash, "alias.enable": parseTrash, "alias.contact_list": parseTrash,
 	"alias.contact_create": parseAliasAddress("email"), "alias.set_mailbox": parseAliasAddress("mailbox"),
+	"fill": parseFill,
 }
 
 // untitledParsers are the reads whose call no one approves by entry name.
 var untitledParsers = map[string]parser{
 	"read.login": parseRead(false, false), "read.note": parseRead(true, false),
+}
+
+// parseFill is fill: built by the host-boundary handler, never taken from the model. origin is the page's real top-level origin in
+// the form URLOrigin returns; username, password and otp say which fields the page has; vault and item_id (both optional) are the
+// model's choice of candidate; item_id and item_title (the entry's exact name) come together or not at all.
+func parseFill(args map[string]any, limits contract.Limits) (*request, error) {
+	if err := closedDict(args, []string{"origin", "vault", "item_id", "item_title", "username", "password", "otp", "formless"},
+		[]string{"origin", "username", "password", "otp"}); err != nil {
+		return nil, err
+	}
+	if err := checkRequestSize(args, limits.RequestBytes); err != nil {
+		return nil, err
+	}
+	origin, err := text(args["origin"], 2048, 1)
+	if err != nil {
+		return nil, err
+	}
+	var wants [3]bool
+	for i, name := range []string{"username", "password", "otp"} {
+		b, ok := args[name].(bool)
+		if !ok {
+			return nil, refuse(InvalidRequest)
+		}
+		wants[i] = b
+	}
+	formless := false
+	if v, ok := args["formless"]; ok {
+		if formless, ok = v.(bool); !ok {
+			return nil, refuse(InvalidRequest)
+		}
+	}
+	if canon, ok := URLOrigin(origin); !ok || canon != origin || !(wants[0] || wants[1] || wants[2]) {
+		return nil, refuse(InvalidRequest)
+	}
+	r := &request{origin: origin, wantUsername: wants[0], wantPassword: wants[1], wantOTP: wants[2], formless: formless}
+	if v, ok := args["vault"]; ok {
+		vault, err := text(v, oneMiB, 0)
+		if err != nil {
+			return nil, err
+		}
+		r.vault, r.names = vault, []string{vault}
+	}
+	_, hasID := args["item_id"]
+	_, hasTitle := args["item_title"]
+	if hasID != hasTitle {
+		return nil, refuse(InvalidRequest)
+	}
+	if hasID {
+		if r.itemID, err = itemIDArg(args, limits); err != nil {
+			return nil, err
+		}
+		if r.itemTitle, err = readTitle(args, limits); err != nil {
+			return nil, err
+		}
+	}
+	return r, nil
 }

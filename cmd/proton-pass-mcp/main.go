@@ -13,9 +13,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
+	"github.com/Ezopek/proton-pass-mcp/internal/cdp"
+	"github.com/Ezopek/proton-pass-mcp/internal/fill"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
 	"github.com/Ezopek/proton-pass-mcp/internal/mcp"
 )
@@ -74,11 +77,41 @@ func parseArgs(args []string, stderr io.Writer) (options, int) {
 		return o, 2
 	}
 	o.minOTPValidity = n
+	if o.cdpEndpoint != "" {
+		if _, _, err := cdp.ParseEndpoint(o.cdpEndpoint); err != nil {
+			fmt.Fprintln(stderr, "-cdp-endpoint: expected host:port")
+			return o, 2
+		}
+	}
 	if o.cdpEndpoint != "" && o.browserData != "" {
 		fmt.Fprintln(stderr, "-browser-user-data-dir cannot be combined with -cdp-endpoint")
 		return o, 2
 	}
 	return o, 0
+}
+
+// browserOpener is how the login tool finds its tab: the explicit endpoint, else the DevToolsActivePort file of the browser's
+// user-data directory (the given one or the system's default), which falls back to the default endpoint when it does not exist.
+func browserOpener(o options) (fill.OpenPage, error) {
+	var open cdp.OpenPage
+	var err error
+	if o.cdpEndpoint != "" {
+		open, err = cdp.MakeOpenPage(o.cdpEndpoint, nil, "")
+	} else {
+		dir := ""
+		if o.browserData != "" {
+			dir, err = expand(o.browserData)
+		} else if home, herr := os.UserHomeDir(); herr == nil {
+			dir = cdp.DefaultUserDataDir(runtime.GOOS, os.Getenv, home)
+		}
+		if err == nil {
+			open, err = cdp.MakeOpenPage(cdp.DefaultEndpoint, nil, dir)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fill.FromCDP(open), nil
 }
 
 // expand makes a path absolute, with a leading ~ replaced by the home directory.
@@ -115,7 +148,12 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	// The server always asks for the community backend, as the Python server does.
 	c := live.BuildCore(live.Settings{ConfigPath: configPath, LiveBackend: live.CommunityBackend, MinOTPValiditySeconds: o.minOTPValidity},
 		backendBinding(stderr))
-	srv, err := mcp.New(mcp.Options{Version: version, AuditPath: auditPath, Core: c})
+	openPage, err := browserOpener(o)
+	if err != nil {
+		fmt.Fprintln(stderr, "browser:", err)
+		return 2
+	}
+	srv, err := mcp.New(mcp.Options{Version: version, AuditPath: auditPath, Core: c, OpenPage: openPage})
 	if err != nil {
 		fmt.Fprintln(stderr, "server:", err)
 		return 1

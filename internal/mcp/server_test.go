@@ -184,6 +184,9 @@ func TestEveryToolAnswersAndTheOnesOfLaterStagesWithAFixedDisabledReceipt(t *tes
 		r := replies[i+1]
 		rc := receipt(t, r)
 		operation, isServed := servedTools[tool.Name]
+		if tool.Name == "login" { // served by the fill package: a call without an origin is an invalid request
+			operation, isServed = "login", true
+		}
 		if !isServed { // a tool of a later stage
 			if rc["outcome"] != "unavailable" || rc["code"] != "capability_disabled" || rc["next_action"] != "inspect_capability" ||
 				rc["operation"] != tool.Name || r["result"].(msg)["isError"] != true {
