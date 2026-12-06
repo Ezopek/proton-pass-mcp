@@ -174,8 +174,8 @@ func writeRecord(name string, extra map[string]any) {
 		if syscall.Fstat(fd, &st) != nil {
 			continue
 		}
-		// the Go runtime's own epoll and event descriptors are not inherited ones
-		if link, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err == nil && !strings.HasPrefix(link, "anon_inode:") {
+		// the Go runtime's own epoll and event descriptors, and the cgroup file it reads for GOMAXPROCS, are not inherited ones
+		if link, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err == nil && !strings.HasPrefix(link, "anon_inode:") && !strings.HasPrefix(link, "/sys/fs/cgroup/") {
 			fds = append(fds, fd)
 			fdLinks = append(fdLinks, link)
 		}
