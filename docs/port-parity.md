@@ -90,7 +90,7 @@ Each later pull request moves its files from this list to a table like the one a
 
 ## Stage G2: runner (`internal/runner`)
 
-`protonpass_tools/runner.py` is `internal/runner` (Linux; a Windows build answers `unsupported_platform` until G11). The runner has no default
+`protonpass_tools/runner.py` is `internal/runner` (Linux; Windows is `runner_windows.go`, see Stage G11 below; any other system answers `unsupported_platform`). The runner has no default
 profile: the argv shapes, the stdin rule and the environment of the backend are a `Profile` given to `runner.New` (the community profile is
 `internal/backend/community`). The tests use a stand-in profile with the shapes the Python process tests use, because those shapes are what the
 translated assertions are written against. The synthetic executable of the tests is a copy of the test binary named `sentinel`
@@ -384,3 +384,21 @@ Test map of this stage. The stage adds no behaviour of the server and translates
 | the workflow creates a draft only, attests the archives, uses a GitHub-hosted runner | `tools/archivecheck` `TestReleaseWorkflow` |
 | Linux install and `status` from the archive | `docs/ACCEPTANCE.md` section 9, steps L1 and L2 (by hand, live) |
 
+
+## Stage G11: native Windows, step 1 (`internal/runner`, `internal/backend/community`)
+
+No Python test is translated here: Python has no Windows build. The new tests carry the Windows parts of plan 6.1.
+
+| Part | Go test |
+|---|---|
+| The access rule (owner, no DACL, ALLOW entries of other principals, inherited and `INHERIT_ONLY` entries; one table per role) | `internal/runner/dacl_rule_test.go` (all systems) |
+| A session directory with a loose ACL is refused; a private one is accepted; a junction is refused | `TestASessionDirectoryWithALooseACLIsRefused`, `TestASessionDirectoryThatIsALinkIsRefused` (Windows) |
+| The backend file: group-writable by `Users` is refused, a name without `.exe` is refused; paths that are not drive paths are refused | `TestAnExecutableThatOthersMayWriteIsRefused`, `TestPathsThatAreNotDrivePathsAreRefused` (Windows) |
+| The default ACLs of `C:\` and `C:\Users` pass the ancestor rule | `TestTheDefaultACLsOfTheDriveRootAndTheUsersDirectoryPass` (Windows) |
+| The backend's child processes are killed with the job, at exit and at the deadline | `TestTheBackendsChildProcessesAreKilledWithTheJobWhenTheBackendExits`, `...OnTheDeadline` (Windows) |
+| The hash is checked at every start | `TestAnExecutableWhoseHashIsNotThePinIsNeverRun` (Windows) |
+| The backend's environment: `APPDATA`, `LOCALAPPDATA`, `SystemRoot`, the fixed constants | `TestTheChildEnvironmentIsTheSessionDirectoryAndFixedConstantsOnly` (`internal/backend/community`, per system), `TestTheChildSeesTheSessionDirectoryAsItsApplicationDataAndNothingOfTheParent` (Windows) |
+
+Differences from the Linux runner: no process-group kill but a Job Object; the digest is not cached (the file is hashed at every start); the
+caller's goroutine does the work (no worker and no abandoned call), under the same admission pool. The stand-in backend is the test binary
+itself, never built or copied into a temporary directory, so no test leaves a running `.exe` to delete.

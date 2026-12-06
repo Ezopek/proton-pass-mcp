@@ -1,0 +1,53 @@
+# Installing on Windows
+
+Native Windows (`windows/amd64`), with this limit for now: **`run_with_secret` is not available on Windows yet.** The tool answers
+`unavailable` / `capability_disabled` and starts nothing. Every other tool works. macOS and `arm64` are not supported.
+
+## 1. Install
+
+1. Download the `proton-pass-mcp_<version>_windows_amd64.zip` archive and `SHA256SUMS` from the release. Check the archive:
+   `Get-FileHash -Algorithm SHA256 .\proton-pass-mcp_<version>_windows_amd64.zip` must equal its line in `SHA256SUMS`.
+2. Unpack it **under your user profile**, for example `C:\Users\<you>\proton-pass-mcp`. The archive holds `proton-pass-mcp.exe`
+   and `backend\proton.exe` (the pinned backend, a fork of `proton-cli`; the server runs it only when its SHA-256 equals the pin in the program).
+3. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`. Only you (and
+   `SYSTEM` and `Administrators`) may have access to it; a directory made inside your profile has that by default.
+4. Copy `examples\config.example.json`, set `session.directory` to the session directory and `session.executable` to the full path of
+   `backend\proton.exe`, and give the vaults their permissions as in the README.
+5. Register the server with your MCP client as the command `C:\Users\<you>\proton-pass-mcp\proton-pass-mcp.exe` with the argument `--config`
+   and the path of the configuration file.
+6. Sign the backend in once, with the session directory as its application-data directory (the server does it for the backend on every
+   call; for the one-time sign-in use the same setting by hand):
+
+   ```powershell
+   $env:APPDATA = "C:\Users\<you>\proton-pass-session"; $env:LOCALAPPDATA = $env:APPDATA
+   & "C:\Users\<you>\proton-pass-mcp\backend\proton.exe" account login
+   ```
+
+   The session file appears under `proton-cli\sessions\` in that directory and not in your real `%APPDATA%`.
+
+## 2. What the server checks, and what it refuses
+
+The server refuses to start the backend, with a fixed code and no path, when any of these is false:
+
+- All paths are absolute drive paths (`C:\...`), written in their normal form, without UNC (`\\host\share`), `\\?\`, `/`, `..`, streams
+  (`:name`), junctions or symbolic links; the backend file ends in `.exe`.
+- **Session directory:** its owner is you, `SYSTEM` or `Administrators`; it has a DACL; no principal other than you, `SYSTEM`,
+  `Administrators` and `TrustedInstaller` is allowed to read or write its data, or to change its DACL or owner (inherited entries count).
+  Fix a refusal with `icacls <dir> /inheritance:r /grant:r "<you>:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"`.
+- **Backend file:** no other principal may write it, delete it, or change its DACL or owner.
+- **Every parent directory up to the drive root:** no other principal may delete a child, delete the directory, write or take over its DACL, or
+  hold generic write; creating new entries is allowed (so `C:\` passes). A directory such as `C:\tools` made by an administrator typically
+  gives `Authenticated Users` the right to modify what is inside it: it is refused, and the fix is a directory under your profile.
+- The SHA-256 of the backend file equals the pin, at every start.
+
+The backend runs with an environment built from scratch (`APPDATA` and `LOCALAPPDATA` are the session directory, plus `SystemRoot` and fixed
+`PROTON_*` constants), without a window, inside a Job Object: when the call ends, the deadline passes or an output limit is crossed, the whole process
+tree is killed.
+
+## 3. Limits
+
+- `run_with_secret` is not available (see above).
+- The audit log is a file in your profile; unlike on Linux its access is not checked (`--audit-log`: choose a path in your profile).
+- An 8.3 short name in a path (`RUNNER~1`) is refused as not real: write the long name.
+- The Job Object is assigned right after the backend starts. The backend starts no processes of its own, so nothing escapes; a command chosen by
+  a model, which could, will be started inside the job from its first instruction when `run_with_secret` comes to Windows.
