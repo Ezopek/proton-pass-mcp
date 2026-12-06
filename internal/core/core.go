@@ -110,6 +110,11 @@ func New(o Options) *Core {
 		pin := qualification.PlatformPin()
 		o.PlatformPin = &pin
 	}
+	o.Contracts = append([]*contract.Contract(nil), o.Contracts...) // the caller's slice is not ours
+	if o.Host != nil {
+		host := *o.Host
+		o.Host = &host
+	}
 	if o.Limits == (contract.Limits{}) {
 		o.Limits = contract.DefaultLimits()
 	}
