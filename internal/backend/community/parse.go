@@ -90,6 +90,15 @@ func intVal(v any) int64 {
 	return i
 }
 
+// smallInt reads an integer that fits an int; a larger one is malformed.
+func smallInt(v any) int {
+	n, ok := v.(strictjson.Number)
+	check(ok && n.IsInt())
+	i, err := strconv.ParseInt(string(n), 10, strconv.IntSize)
+	check(err == nil)
+	return int(i)
+}
+
 // isOne reports whether v is the integer 1, without failing on a number outside int64.
 func isOne(v any) bool {
 	n, ok := v.(strictjson.Number)
@@ -264,7 +273,7 @@ func row(r any, req *contract.PortRequest, c *contract.Contract, rich bool) cont
 		rec.VaultID = *req.VaultID
 	}
 	if rich { // the fill listing: the revision and the URL rules are the snapshot a later `items get` must still match
-		rev := int(intVal(row.Values["revision"]))
+		rev := smallInt(row.Values["revision"])
 		rec.Revision = &rev
 		rec.URLs = urlList(row)
 	}
@@ -361,7 +370,7 @@ func parseItem(stdout []byte, req *contract.PortRequest) obj {
 func ParseItem(stdout []byte, req *contract.PortRequest) (itemType string, state int, err error) {
 	defer guard(&err)
 	doc := parseItem(stdout, req)
-	return doc.Values["type"].(string), int(intVal(doc.Values["state"])), nil
+	return doc.Values["type"].(string), smallInt(doc.Values["state"]), nil
 }
 
 // AliasItem is what a decision about an alias needs from its one `items get`.
@@ -424,7 +433,7 @@ func ParseFillItem(stdout []byte, req *contract.PortRequest, c *contract.Contrac
 	}
 	check(isInt(doc.Values["revision"]))
 	out.State = stateOf(doc.Values["state"], c)
-	out.Revision = int(intVal(doc.Values["revision"]))
+	out.Revision = smallInt(doc.Values["revision"])
 	out.URLs = urlList(doc)
 	out.Name = strOr(doc, "name")
 	out.Username, out.Email, out.Password = strOr(doc, "username"), strOr(doc, "email"), strOr(doc, "password")
