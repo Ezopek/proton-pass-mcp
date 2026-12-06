@@ -452,6 +452,40 @@ func TestANavigationAfterTheSubmitIsNoticedByTheDocumentIdentityAndTheNewDocumen
 	}
 }
 
+// A slow sign-in page keeps the password in the field while its own submit runs, and leaves the document after about 6 s (virtual time: the sleep is faked).
+func slowSubmit(h *harness, navigateAt time.Duration) *time.Duration {
+	var clock time.Duration
+	navigated := false
+	h.sleep = func(d time.Duration) {
+		h.sleeps = append(h.sleeps, d)
+		clock += d
+		if navigateAt > 0 && clock >= navigateAt && !navigated {
+			navigated = true
+			h.page.Navigate("")
+		}
+	}
+	return &clock
+}
+
+func TestASlowSubmitThatLeavesTheDocumentAfterSixSecondsIsOk(t *testing.T) {
+	h := newHarness(t)
+	clock := slowSubmit(h, 6*time.Second)
+	h.expect(h.tool(nil), fill.OK)
+	if *clock < 6*time.Second || *clock >= fill.SubmitWait {
+		t.Errorf("waited %v", *clock)
+	}
+}
+
+func TestASlowSubmitThatNeverLeavesTheDocumentIsStillCleanupUnverified(t *testing.T) {
+	h := newHarness(t)
+	h.page.Sticky = []string{"password"} // the busy form keeps the password
+	clock := slowSubmit(h, 0)
+	h.assertUnverified(h.tool(nil), both())
+	if *clock != fill.SubmitWait {
+		t.Errorf("waited %v", *clock)
+	}
+}
+
 func TestANewDocumentThatSendsThePasswordBackHasItCleared(t *testing.T) {
 	h := newHarness(t)
 	h.page.OnSubmit = func(p *cdptest.Page) { p.Navigate(""); p.DOM = map[string]string{"password": pw} }
