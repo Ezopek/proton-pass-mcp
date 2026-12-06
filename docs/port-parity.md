@@ -83,7 +83,7 @@ Each later pull request moves its files from this list to a table like the one a
 | G2 (backend boundary, Linux) | `process_tests/test_runner.py`, `test_runner_spawn.py`, `test_community.py`, `test_qualification.py`, `test_live.py`; `tests/test_community.py`, `test_adapter.py`, `test_private_transport.py`, `test_live.py`, `test_backend_watch.py`, `test_build_core.py` |
 | G4 (aliases) | translated in "Stage G4" below |
 | G5 (`run_with_secret`) | `tests/test_run_with_secret.py`; `process_tests/test_run_with_secret.py` (see "Stage G5" below; what needs the core's reads is listed there as G3) |
-| G6 (`login`) | `tests/test_login.py`, `test_login_totp.py`, `test_fill.py`, `test_fill_www.py`, `test_formless.py`, `test_browser_fill.py`, `test_cdp.py`, `test_cdp_active_port.py`; `process_tests/test_cdp_loopback.py` |
+| G6 (`login`) | done: see "Stage G6" below |
 | G7 (equivalence, acceptance) | `tests/test_acceptance_*.py`, `test_static_imports.py`; `process_tests/test_acceptance_*.py` |
 
 ## Stage G3: the core tools (`internal/core`, `internal/mcp`)
@@ -1208,12 +1208,14 @@ The masking and capture tests of G5 (`internal/secretrun`, the vectors) use fake
 
 ## Stage G6: login, the part that needs no core (`internal/cdp`, `internal/fill`, `internal/core/origin.go`)
 
+## Stage G6: login (`internal/cdp`, `internal/fill`, `internal/core/fill.go`, `internal/core/origin.go`)
+
 `cdp.py` is `internal/cdp`; `browser_fill.py` is `internal/fill`, with the page scripts copied unchanged into `internal/fill/js` and
 embedded (a test compares them with the Python server's while it exists). `core.url_origin` and `core.www_twin` are
-`core.URLOrigin` and `core.WWWTwin`. The fakes of `tests/support/fake_cdp.py` are `internal/cdp/cdptest`. The `fill` operation of the core
-and everything that runs through it come with the core (G3) and are listed under "Left for the core" below.
+`core.URLOrigin` and `core.WWWTwin`. The fakes of `tests/support/fake_cdp.py` are `internal/cdp/cdptest`. The `fill` operation of the core is
+`internal/core/fill.go`; the `login` tool is `internal/mcp` (`login`), wired to the browser by `cmd/proton-pass-mcp` (`browserOpener`).
 
-### Translated in this part
+### Translated: the page, the CDP client, the origins
 
 | Python | Go |
 |---|---|
@@ -1227,8 +1229,40 @@ and everything that runs through it come with the core (G3) and are listed under
 | `tests/test_browser_fill.py::ComposedEvents`, `CodeFieldRules`; `tests/test_formless.py::PageScripts` | the script-text tests of `internal/fill`; `TestThePageScriptsAreThePythonServersScripts` is new (byte equality with Python) |
 | `tests/test_formless.py::Formless` (the page-facing tests) | `internal/fill` `TestTheOneButtonIsClicked...`, `TestWithoutOneButtonATrustedEnter...`, `TestALostEnter...`, ... |
 
-### Left for the core (G3), in the same pull request
+### Translated: the core `fill` operation (`internal/core`, Linux, over the fake community CLI)
 
-`tests/test_fill.py` (all but `UrlOrigin`), `tests/test_fill_www.py::TwinTier` and the rest, `tests/test_formless.py::CoreFlag`,
-`tests/test_login.py`, `tests/test_login_totp.py`, the core-facing tests of `tests/test_browser_fill.py` (`Totp`, the configuration
-and snapshot cases of `Refusals` and `BetweenInspectionAndWrite`) and `tests/test_cdp_active_port.py`'s server-level tests of `login`.
+Go test names are the Python method names in CamelCase, without `test_`. Files: `fill_linux_test.go` (`test_fill.py`),
+`fill_www_linux_test.go` (`test_fill_www.py`), `formless_linux_test.go` (`test_formless.py::CoreFlag`), rig in `fill_helpers_linux_test.go`.
+
+| Python | Go |
+|---|---|
+| `test_fill.py::Selection`, `ItemTitle`, `Limited`, `SnapshotInvariant`, `Totp`, `TotpWait`, `TotpGuards`, `Backend` | the tests of the same names in `fill_linux_test.go` |
+| `test_fill_www.py::TwinTier`, `FlagOff`, `Config` | the tests of the same names in `fill_www_linux_test.go` |
+| `test_formless.py::CoreFlag` | the tests of the same names in `formless_linux_test.go` |
+
+Not translated, with the reason: `Selection.test_the_official_backend_has_no_fill` (the Go port has no official contract; the community half
+is translated); the log-record assertions of the fill tests (the Go core logs nothing; the audit line is checked in `internal/mcp`);
+`TotpGuards.test_a_code_answer_that_is_not_a_text_and_a_number_of_seconds` is translated with the Go analogues of the tampered values;
+`TotpWait.test_the_range_is_above_the_browser_write_budget...` (a Python constant), `...a_value_outside_the_range_or_not_a_whole_number_is_refused`
+(`TestMinOTPValidity` in `cmd/proton-pass-mcp`).
+
+### Translated: the `login` tool through the MCP server (`internal/mcp`, Linux, fake browser and fake community CLI)
+
+| Python | Go |
+|---|---|
+| `test_login.py` (`Success`, `ItemChoice`, `TabChoice`, `FormAction`, `Permissions`, `ResultCodes`) | `login_linux_test.go` |
+| `test_login_totp.py` (`Read`, `Wait`, `RunWithSecret`) | `login_totp_linux_test.go` (not translated: `Read.test_the_plain_read_role_never_returns_the_seed`, covered by the adapter's `TestTheTotpSeedAndForeignSelectorsAreNotAReadValue`) |
+| `test_formless.py::Formless` | `formless_linux_test.go` |
+| `test_browser_fill.py::Login`, `Totp`, `Refusals`, `BetweenInspectionAndWrite`, `WriteFailures` (the core-facing tests) | `login_browser_linux_test.go` (the page-facing duplicates are in `internal/fill`) |
+| `test_fill_www.py::Handler`, `Audit` | `login_www_linux_test.go` |
+| `test_cdp_active_port.py::Options`, `MinOtpValidityOption` | `cmd/proton-pass-mcp` `TestBrowserOptionsExcludeEachOther`, `TestAnExplicitEndpointNeverReadsTheFile`, `TestAMalformedCDPEndpointIsRefused`, `TestTheMinimumOTPValidityReachesTheOptions`, `TestABadMinimumOTPValidityStopsTheStartWithAMessage` |
+
+Three tests differ from their Python form because Go has no clock to patch in the page flow: `TestTheEnterIsNotSentWhenTheWriteCallHasUsedItsTime`
+(shortens `fill.WriteTimeout` during the write call), the timeout case of `TestACDPErrorDuringTheInspectionIsBrowserRequiredAndItsTextIsDropped`
+(a peer that never answers), and the tests that move a tab off its origin (they set the tab's URL first and move the page afterwards).
+
+### Differential harness
+
+The corpus has 27 `login:` cases that the server answers without a browser: no configuration, every shape of invalid request (with and without a
+configuration), fill off, and fill on with no backend bound. What the harness cannot drive (a tab, the page scripts, the write and the final check)
+is covered by `internal/fill` over the fake page, the fake DevTools endpoint tests and the live acceptance steps (T2 to T5, T7 to T15).

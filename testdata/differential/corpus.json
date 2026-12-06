@@ -22415,5 +22415,1024 @@
     }
    }
   }
+ },
+ {
+  "name": "login: a good request without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: a good request, a named item, without a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "I-1",
+      "item_title": "Alpha"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, no origin",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {}
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, no origin, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {}
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an origin with a path",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid/login"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an origin with a path, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid/login"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an origin in capitals",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://One.example.invalid"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an origin in capitals, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://One.example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an origin that is not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an origin that is not a string, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an origin without a scheme",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "one.example.invalid"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an origin without a scheme, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "one.example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an item id without a title",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "I-1"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an item id without a title, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "I-1"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, a title without an item id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_title": "Alpha"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, a title without an item id, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_title": "Alpha"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an empty item id",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "",
+      "item_title": "Alpha"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an empty item id, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "",
+      "item_title": "Alpha"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, a title that is not a string",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "I-1",
+      "item_title": 5
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, a title that is not a string, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "item_id": "I-1",
+      "item_title": 5
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, an unknown argument",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "submit": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, an unknown argument, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "submit": true
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: refused, a vault argument",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "vault": "main"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "login: refused, a vault argument, with a configuration",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid",
+      "vault": "main"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: a good request, fill off",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: a good request, fill on, no backend",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
+ },
+ {
+  "name": "login: a good request, fill, fill_otp, fill_formless and fill_www on, no backend",
+  "input": [
+   {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+     "name": "login",
+     "arguments": {
+      "origin": "https://one.example.invalid"
+     }
+    }
+   }
+  ],
+  "config": {
+   "schema": "protonpass-tools.config/v1",
+   "session": {
+    "directory": "/opt/example/session",
+    "type": "user",
+    "executable": "/opt/example/bin/proton"
+   },
+   "vaults": {
+    "main": {
+     "vault_id": "V-1",
+     "share_id": "S-1",
+     "search": true,
+     "titles": true,
+     "read": [
+      "login.username",
+      "login.email",
+      "login.password",
+      "login.totp",
+      "note.body"
+     ],
+     "create": true,
+     "update": true,
+     "trash": true,
+     "fill": true,
+     "fill_otp": true,
+     "fill_formless": true,
+     "fill_www": true
+    },
+    "plain": {
+     "vault_id": "V-2",
+     "share_id": "S-2",
+     "search": true,
+     "titles": false,
+     "read": [
+      "login.password"
+     ]
+    },
+    "bare": {
+     "vault_id": "V-3",
+     "share_id": "S-3"
+    }
+   }
+  }
  }
 ]
