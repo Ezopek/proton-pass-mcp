@@ -183,3 +183,54 @@ its own goroutine, which gives the slot back, instead of by a later admission th
 | `...test_probe_version_runs_only_the_version_argv_with_small_limits` | `TestProbeVersionRunsOnlyTheVersionArgvWithSmallLimits` |
 | `...test_no_sentinel_in_repr_exception_text_or_logs` | `TestNoSentinelInStringErrorTextOrOutcomeFields` (the runner never logs: it imports no logger) |
 | `FilesystemSessionModeAdapterTests.*` (2) | not translated: the `pass_cli` adapter in `fs` mode |
+
+## Stage G2: community adapter (`internal/backend/community`)
+
+`internal/backend/community` is `protonpass_tools/community_cli.py`: the frames writer, the argv allow-list and the builders, the
+runner profile, the strict parsers and the adapter. `internal/backend/community/fakecli` is `tests/support/fake_community_cli.py` as a
+`contract.ProcessRunner`; the later stages' tests use it too. The Python tests that drive the whole core (`Core`) are translated only as far
+as they exercise the adapter through a port request; what the core adds (receipts, permissions, titles) is left for G3 and listed below.
+Receipt codes of those tests map to adapter results: `schema_mismatch` is `malformed`, `scope_denied` from a bad row or vault is
+`scope_mismatch`, `field_missing` is `unresolved`, `uncertain_write` is an `unclassified` result of a write that was `started`, and "change none" is
+`spawn_failed` with dispatch `not_started`.
+
+### Translated in this stage
+
+| Python | Go (`internal/backend/community`) |
+|---|---|
+| `tests/test_community.py::FrameEncoding.*` (3 tests) | `TestEveryAcceptedVectorIsReproducedByteForByteAndReadBackByTheFakeCli` (reads the shared `tests/support/secret-frames-vectors.json`), `TestValuesAreNeverTrimmedAndTheLengthIsTheByteLength`, `TestWhatTheCliWouldRefuseIsRefusedBeforeAProcessWithoutEchoingIt` |
+| `...ArgvShapes.*` (5 tests) | `TestTheBuildersMakeOnlyShapesTheRunnerProfileAllows`, `TestTheProfileRefusesEverythingElse`, `TestTheBuildersRefuseWhatTheProfileWouldRefuse`, `TestStdinIsAllowedOnlyForTheShapesThatNameTheFramesFlagAndIsBounded`, `TestTheChildEnvironmentIsTheSessionDirectoryAndFixedConstantsOnly` |
+| `...Reads.*` except the permission ones | `TestTheLoginPasswordIsReturnedExactly...`, `TestAnEmptyPasswordIsAnEmptyValue...`, `TestTheLoginUsernameAndEmailAreEachReturnedAlone...`, `TestAnAbsentOrEmptyUsernameOrEmail...`, `TestAUsernameOrEmailThatIsNotText...`, `TestTheNoteBodyIsReturnedExactlyUntrimmed`, `TestAWrongTypeIsUnresolved...`, `TestAnItemOfAnotherShareIsRefused...`, `TestAVaultWhoseIdIsNotTheConfiguredShare...`, `TestAMalformedItemIsMalformed...`, `TestTheProducersSkippedCount...` |
+| `...Discovery.*` (the listing part) | `TestEnumerationOfANonEmptyListing...`, `TestAnEmptyItemListingIsCompleteOnlyWithoutPartialMarks...`, `TestAVaultMappingMismatchStopsDiscovery...`, `TestARowOfAnotherShareIsReportedAsItIs...` |
+| `...Creates.*` except the flag test | all nine, same names with the Python words (`TestALoginCreateSendsPasswordAndUsername...`, `TestAnUnprovedCreateIsUncertain...`, `TestExitZeroProvesACreateOnlyTogether...`, ...) |
+| `...Updates.*` except the two permission tests | all eight, same names (`TestAPasswordUpdateChangesOnlyThePassword...`, `TestExitZeroProvesAnUpdateOnlyTogether...`, ...) |
+| `...RealRunnerContainment.*` | `TestTheContainedFlagOfTheOutcomeIsReportedAsItIs` (the adapter passes the flag on; the core's tolerance of `contained=False` is G3) |
+| `...Adapter.*` (3 tests) | `TestARunnerThatPanicsOrReturnsGarbageIsANotStartedWrite...`, `TestARequestWithoutAVaultId...`, `TestTheBudgetIsOneDeadlineAcrossTheCallsOfOneOperation` |
+| `tests/test_private_transport.py::Transport.*` (11 tests) and `Shapes.*` (2 tests) | `transport_test.go`: `TestCreateSendsUsernameEmailAndPasswordOnlyAsFrames`, `TestValuesAreStoredExactly...`, `TestOnlyAUsernameOrOnlyAnEmail...`, `TestACreateWithoutAnySecretValue...`, `TestAnExplicitlyEmptyUsernameOrEmail...`, `TestANoteCreateCannotCarryALoginIdentity`, `TestUpdateChangesExactlyTheNamedLoginFields...`, `TestUpdateOfTheIdentityIsRefusedForANote...`, `TestAnUnprovedIdentityUpdate...`, `TestAProducerThatDoesNotKnowTheNewFrames...`, `TestTheAdapterCanNoLongerExpressAUsernameOrEmailFlag`, `TestTheFramesWriterKnowsTheFourFields...` |
+| `process_tests/test_community.py::CommunityThroughTheRealRunner.*` (adapter part) | the same scenarios against `fakecli`: `TestOneTrashGoesThroughWithExactArgvAndNoStdin`, `TestOneTrashListingAndOneRestoreGoThrough...`, `TestARestoreWithoutTheProducersResultObject...`, `TestAChildThatNeverReadsALargeStdin...`, `TestAFailingWriteIsUncertain...`, `TestAWrongTypeUpdateTargetIsRefused...` (an empty-listing and a frames-on-stdin scenario are covered by the discovery and create tests above) |
+| `process_tests/test_community.py::ProfileBoundary.*` (profile part) | `TestTheProfileRefusesAnAliasShapeThatIsNotOneOfTheThree`, `TestStdinIsAllowedOnly...`, `TestTheMaximumFramesInputEncodesWhole` |
+| new: roles the Python suites reach only through the alias, fill and login tests | `TestTheTotpCodeAndTheFillRoles...`, `TestTheAliasStepsRunOnlyUnderTheirOwnOperation`, `TestAPartialMailboxOrContactListIsMalformed`, `TestATrashListingWithAnActiveRowIsMalformed`, `TestAReadItemWithADuplicateKey...` (strict JSON of the CLI's output) |
+
+### Left for a later stage, from the same files
+
+| Python | Stage and reason |
+|---|---|
+| `test_community.py::Reads.test_the_username_and_email_need_their_own_read_permission_and_the_login_type`, `test_the_read_permission_still_decides`, `Creates.test_create_stays_off_unless_its_own_flag_is_on`, `Updates.test_update_stays_off_unless_its_own_flag_is_on`, `test_the_other_vault_keeps_its_own_permissions` | G3: they test the core's scope check, not the adapter |
+| `Discovery.test_an_exact_id_and_a_unique_exact_title_are_found_and_titles_are_withheld_unless_asked` | G3: matching and the title projection are the core's (the adapter's listing carries every title) |
+| `Registration.*` (4 tests) | the stage that wires `live_backend` and the pin (`build_core` equivalent) |
+| `process_tests/test_community.py::CommunityThroughTheRealRunner.test_a_binary_whose_digest_is_not_the_code_pin_is_never_run`, `test_a_password_update_reaches_the_child_only_as_exact_frames_on_stdin_with_a_fixed_environment` (the environment and the recorded child), `ProfileBoundary.test_the_community_profile_refuses_the_official_shapes_and_the_default_runner_refuses_the_community_ones`, `test_stdin_rules_are_enforced_by_the_profile_before_a_spawn`, `test_a_profile_must_answer_exactly_the_three_questions`, and the real-child half of `test_the_maximum_frames_input_goes_through_whole` | the runner's process tests (they need the real runner and a stub child); the questions they ask of the profile are answered by `TestTheProfileRefuses...` and `TestStdinIsAllowedOnly...` here |
+| `test_private_transport.py::Documentation.test_the_write_docstring_...` | not translated: it asserts the wording of a Python docstring of `Core._write` |
+
+### Not translated
+
+| Python | Reason |
+|---|---|
+| `tests/test_adapter.py` (all) | not translated: `PassCliAdapter` is the unported reference adapter (plan 5.1: `pass_cli.py` is not moved; `server.py` always builds the fork's adapter). Its argv builders and parsers have no Go counterpart to test |
+
+### Known differences of the adapter from Python
+
+- A number outside the 64-bit integer range, or with more than 4300 digits, in the CLI's output is `malformed` (Python accepts the first
+  kind). A lone surrogate escape (`\ud800`) anywhere in the output is `malformed` (strict JSON of G1); Python rejects it only in the
+  fields it checks as text. Both fail closed.
+- A `name` of a fill item that is not text is `malformed`; Python passes the value on.
+- A request that lacks an item id where one is needed starts nothing; Python would build `.../None`.
