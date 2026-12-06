@@ -76,7 +76,7 @@ Every permission is off until the file turns it on. Use absolute paths. The file
 claude mcp add --transport stdio --scope user proton-pass -- "$PPM_DIR/proton-pass-mcp"
 ```
 
-Call the `status` tool: it lists the vaults and their permissions as the configuration sets them. It reads the configuration only and does not start or check the backend; check the backend's hash against `backend.lock.json` yourself (`sha256sum "$PPM_DIR/backend/proton"`).
+Call the `status` tool: it lists the vaults and their permissions as the configuration sets them. It reads the configuration only and does not start or check the backend; check the backend's hash against `backend.lock.json` of the repository ([link](https://github.com/Ezopek/proton-pass-mcp/blob/main/backend.lock.json)) yourself (`sha256sum "$PPM_DIR/backend/proton"`).
 
 **Updating**
 

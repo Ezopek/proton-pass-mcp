@@ -9,7 +9,7 @@ This repository is being ported from Python to Go, with native Windows support. 
 - the Go server (`cmd/proton-pass-mcp`) is being built tool by tool and is checked against the Python one on a shared corpus; so far only `status` works, and every other tool answers `capability_disabled`. Release archives for
   Linux (`tar.gz`) and Windows (`zip`) are built by `scripts/release.sh` and published as drafts only. Each holds the server, the pinned
   backend as `backend/proton` (`backend/proton.exe` on Windows), `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES`, and `SHA256SUMS` covers both
-  archives. Install a Linux archive as described in [docs/linux.md](docs/linux.md);
+  archives. Install a Linux archive as described in [docs/linux.md](https://github.com/Ezopek/proton-pass-mcp/blob/main/docs/linux.md);
 - the Go server is not yet accepted against a live account, and Windows is not yet checked end to end (`run_with_secret` included), so
   there is no published release.
 
