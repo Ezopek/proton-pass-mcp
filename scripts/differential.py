@@ -8,14 +8,16 @@ The corpus (testdata/differential/corpus.json) is one JSON file of cases. A case
   ``{"raw_hex": "ff fe"}`` sends those bytes plus a newline; ``{"repeat": "x", "count": N}`` sends N copies of the character, no newline
   of its own plus the line end. Both servers get the same bytes, the same configuration and an audit log of their own.
 * ``config`` (optional) is written as the configuration file; without it the file does not exist for either server.
-* ``known_difference`` (optional, malformed input only) is the reason this case is allowed to differ. A case that differs and has no
-  reason fails the run; a case that has a reason and is identical also fails, so that the list of known differences stays true.
+* ``known_difference`` (optional, malformed input only) is ``{"reason", "python_sha256", "go_sha256"}``: why this case may differ, and the
+  SHA-256 of each server's canonical observation (``--pins`` prints them). Only that exact difference is approved: any other answer, exit
+  status or audit line fails the run. A case that differs and has no entry fails; a listed case that is identical also fails.
 
 What is compared: every reply line, parsed (serverInfo.version of an initialize result dropped; the receipt inside a tool result is
 parsed and its observed_at dropped), in order; and the audit lines (their time dropped). Exit status 0 only when nothing unexpected differs.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -88,10 +90,15 @@ def observe(command, case, base):
         return {"replies": [normalize_reply(r) for r in replies], "audit": [normalize_audit(a) for a in audit], "exit": status}
 
 
+def pin(observation):
+    return hashlib.sha256(json.dumps(observation, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--go-binary", required=True)
     parser.add_argument("--corpus", default=os.path.join(ROOT, "testdata", "differential", "corpus.json"))
+    parser.add_argument("--pins", action="store_true", help="print the pins of every case that differs, for the corpus")
     parser.add_argument("--verbose", action="store_true", help="show the two observations of every difference")
     opts = parser.parse_args(argv)
     with open(opts.corpus, encoding="utf-8") as handle:
@@ -108,20 +115,22 @@ def main(argv=None):
         for case in cases:
             py, go = observe(python, case, base), observe(golang, case, base)
             same = py == go
-            reason = case.get("known_difference")
-            if same and reason:
+            approved = case.get("known_difference")
+            if opts.pins and not same:
+                print(json.dumps({"case": case["name"], "python_sha256": pin(py), "go_sha256": pin(go)}))
+            if same and approved:
                 failures.append((case["name"], "listed as a known difference but identical: remove the entry"))
             elif same:
                 identical += 1
-            elif reason:
-                known.append((case["name"], reason))
+            elif approved and (pin(py), pin(go)) == (approved.get("python_sha256"), approved.get("go_sha256")):
+                known.append((case["name"], approved["reason"]))
                 if opts.verbose:
                     print("--- %s\n python: %s\n go:     %s" % (case["name"], json.dumps(py, sort_keys=True)[:2000],
                                                                json.dumps(go, sort_keys=True)[:2000]), file=sys.stderr)
             else:
-                failures.append((case["name"], "differs"))
+                failures.append((case["name"], "differs beyond its approved known difference" if approved else "differs"))
                 print("--- %s\n python: %s\n go:     %s" % (case["name"], json.dumps(py, sort_keys=True)[:2000],
-                                                               json.dumps(go, sort_keys=True)[:2000]), file=sys.stderr)
+                                                           json.dumps(go, sort_keys=True)[:2000]), file=sys.stderr)
     print("cases: %d identical, %d approved known differences, %d failures" % (identical, len(known), len(failures)))
     for name, reason in known:
         print("  known difference: %s: %s" % (name, reason))
