@@ -11,7 +11,7 @@ var Mask = []byte("[masked]")
 // Capture is what one output stream of the command leaves: the text with every exact occurrence of
 // the secret replaced by [masked], cut to the limit after the replacement. Feed takes the raw
 // chunks as they come off the pipe; Finish ends the stream. A Capture is fed by one goroutine at a
-// time and read after the stream has ended. Port of Capture in protonpass_tools/secret_run.py.
+// time and read after the stream has ended. Port of Capture in the Python server's secret_run.py.
 type Capture struct {
 	secret    []byte // empty means there is nothing to hide
 	limit     int

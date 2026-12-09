@@ -1,5 +1,5 @@
 // Package child is the process boundary of run_with_secret: it starts the model's command and
-// feeds its output to the masking sinks. Port of protonpass_tools/child.py.
+// feeds its output to the masking sinks. Port of the Python server's child.py.
 //
 // The argv is started without a shell, in a session of its own (so a process group of its own),
 // with all three standard streams piped or closed: the server's own stdin and stdout are the MCP

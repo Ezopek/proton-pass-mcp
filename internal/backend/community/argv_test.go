@@ -13,7 +13,7 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 )
 
-const vectorsPath = "../../../tests/support/secret-frames-vectors.json"
+const vectorsPath = "../../../testdata/vectors/secret-frames-vectors.json"
 
 func TestEveryAcceptedVectorIsReproducedByteForByteAndReadBackByTheFakeCli(t *testing.T) {
 	raw, err := os.ReadFile(vectorsPath)

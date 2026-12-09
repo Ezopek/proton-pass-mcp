@@ -1,5 +1,5 @@
 // Package secretrun is the decision code of run_with_secret: the tool that runs the model's command
-// with one secret field, without the value reaching the model. Port of protonpass_tools/secret_run.py.
+// with one secret field, without the value reaching the model. Port of the Python server's secret_run.py.
 //
 // It has no process, environment or file access of its own. The process boundary is the child.Func
 // the caller passes in (child.Run in the server, a fake in the offline tests); this package decides

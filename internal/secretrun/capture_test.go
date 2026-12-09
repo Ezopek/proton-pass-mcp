@@ -141,9 +141,9 @@ func TestOutputThatIsNotTextIsKeptAsReplacementCharactersNotDropped(t *testing.T
 	}
 }
 
-// The vectors are shared with the Python suite (tests/support/capture-vectors.json), which produced them.
+// The vectors (testdata/vectors/capture-vectors.json) were produced by the Python server.
 func TestEveryVectorGivesTheRecordedTextCountAndCut(t *testing.T) {
-	data, err := os.ReadFile("../../tests/support/capture-vectors.json")
+	data, err := os.ReadFile("../../testdata/vectors/capture-vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}

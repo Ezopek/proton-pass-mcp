@@ -114,8 +114,7 @@ built and publishes each release, and each minor release is tested by hand again
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a change. How to build and test is in [docs/development.md](docs/development.md); the
 layout is in [docs/layout.md](docs/layout.md); what CI checks is in [docs/ci.md](docs/ci.md); how a release is made is in
-[docs/releasing.md](docs/releasing.md); the live acceptance procedure is [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). The earlier Python server is
-being removed. Security reports go through the account's security policy, not a public issue.
+[docs/releasing.md](docs/releasing.md); the live acceptance procedure is [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). Security reports go through the account's security policy, not a public issue.
 
 ## Licence
 

@@ -12,7 +12,7 @@ The live observations below were made on a dedicated Proton development account 
 ## What it drives
 
 The community `proton pass ...` CLI of the verified fork release **`v5.6.0-ezop.1`** of Ezopek/proton-cli (tag commit
-`fc2d2f484ae0a76e32683c6531a14b0034eea60b`), linux/x86_64 only. It is identified by one code constant, `live.COMMUNITY_PIN`: the SHA-256 of
+`fc2d2f484ae0a76e32683c6531a14b0034eea60b`), linux/x86_64 only. It is identified by one code constant, `live.CommunityPin`: the SHA-256 of
 the **raw** release asset `proton-cli_linux_amd64`, `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29`. Provenance: the line
 `asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.6.0-ezop.1.md` on branch `ezop` of Ezopek/proton-cli
 (landed in commit `b231ee225e6ce602b4e73ca5a640941f666a8953`; record file SHA-256
@@ -22,12 +22,11 @@ the **raw** release asset `proton-cli_linux_amd64`, `def97a2929ed86dc78e768c220b
 
 ## Enabling
 
-The server always builds its core for this backend: `server.py` calls `build_core(config_path, COMMUNITY_BACKEND_VALUE)`, where
-`COMMUNITY_BACKEND_VALUE` is `community-proton-cli-v5.6.0-ezop.1`. There is no server option or configuration key that selects another
+The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.6.0-ezop.1`. There is no server option or configuration key that selects another
 backend or that names the binary by a hash. The configuration file (`--config`, default `~/.config/proton-pass-mcp/config.json`) names the
 executable in `session.executable`; a missing or invalid file fails closed (`capability_disabled`) and every permission is off until the file
 turns it on. Every call checks the
-configured executable against `live.COMMUNITY_PIN` and refuses to run one whose SHA-256 differs; the digest is recomputed whenever the file's
+configured executable against `live.CommunityPin` and refuses to run one whose SHA-256 differs; the digest is recomputed whenever the file's
 metadata key (device, inode, size, mtime_ns, ctime_ns) changes and is otherwise reused from a cache, so an edit that preserves that metadata is not re-hashed. The configuration file, per-vault `search` / `titles` / `read` / `create` / `update` / `trash` flags and their
 defaults (`trash` is off by default and independent of the others; it enables `trash.item` and `trash.restore`, and with `titles` also `trash.list`) are exactly as for the official backend; the session directory is the CLI's private config directory (mode 0700), where the
 operator has already logged in (the server never logs in; the CLI writes its own run log there, see limits).
@@ -191,14 +190,14 @@ operator has already logged in (the server never logs in; the CLI writes its own
 ## Observed checks of the released binary (2026-11-29, no account)
 
 Binary: asset `proton-cli_linux_amd64` of release `v5.6.0-ezop.1`, downloaded from the fork release into a new empty directory;
-SHA-256 `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29` = `checksums.txt` = the record = `live.COMMUNITY_PIN`. The commands ran
+SHA-256 `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29` = `checksums.txt` = the record = `live.CommunityPin`. The commands ran
 with an empty temporary `HOME` and stdin from `/dev/null` (no session; the network was not cut off). Observed, with the binary's own words:
 
 | Command | Observed |
 |---|---|
 | `go version -m` | `go1.27.4`; `golang.org/x/crypto v0.59.0`, `golang.org/x/net v0.62.0`; `-X github.com/roman-16/proton-cli/internal/cli.version=5.6.0-ezop.1` |
 | `govulncheck -mode=binary` | No vulnerabilities found |
-| `proton --version` | `proton version 5.6.0-ezop.1`, exit 0 (the string `live.COMMUNITY_HOST` carries); `proton version` also prints `Go: go1.27.4`, `Platform: linux/amd64`, `Revision: fc2d2f484ae0` |
+| `proton --version` | `proton version 5.6.0-ezop.1`, exit 0 (the string `live.CommunityHost` carries); `proton version` also prints `Go: go1.27.4`, `Platform: linux/amd64`, `Revision: fc2d2f484ae0` |
 | `--help` of `pass vaults list`, `pass items list\|get\|totp\|trash\|create\|update`, `pass trash list\|restore`, `pass aliases list\|create\|enable\|disable`, `pass aliases contacts list\|create`, `pass settings mailboxes list` | print usage, exit 0 |
 | `pass items create --help`, `pass items update --help` | list `--secret-frames string` ("Read the password, the note, the username and the email from standard input as length-prefixed frames, byte for byte; - is stdin"), exit 0 |
 | `pass items update --help` | lists `--mailbox stringArray` ("Replace where mail to it arrives (alias, repeatable)") |
@@ -219,8 +218,8 @@ This is the run that the acceptance round of v5.6.0-ezop.1 replays (see "Live ob
 Evidence class: observed against the dedicated Proton development account, through the product, with the released binary. Not a source
 reading, not an offline test. Account address, vault/share/item ids, session files and raw CLI output are deliberately not recorded here.
 
-**Invocation.** The real entry `build_core(config_path, backend)` with the backend value
-`community-proton-cli-v5.1.0-ezop.3` (the call `server.py` made then), the downloaded release asset (SHA-256 `5d1ed646...7366` = the pin of that release; the pin
+**Invocation.** The real entry (`build_core(config_path, backend)` of the Python server) with the backend value
+`community-proton-cli-v5.1.0-ezop.3` (the call the Python server made then), the downloaded release asset (SHA-256 `5d1ed646...7366` = the pin of that release; the pin
 check ran on every call and passed), its own configuration file, and a task-private `HOME`/`XDG_CONFIG_HOME` (mode 0700) as the session
 directory. Run outside the offline guards (the live call needs the network). Nothing was installed or activated anywhere. At the end the
 session was logged out and its directory removed; the fixtures below were left in the account.
@@ -315,11 +314,10 @@ write there); probably an earlier test alias, and it is the 1 alias the account 
 ## The weekly check
 
 The workflow `.github/workflows/backend-watch.yml` runs every Monday and on request (`workflow_dispatch`); it has no pull request or push
-trigger. It reads the pinned fork release, its upstream base and the SHA-256 from the code (`COMMUNITY_BACKEND_VALUE`, `live.COMMUNITY_HOST`,
-`live.COMMUNITY_PIN`), downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
+trigger. It reads the pinned fork release and the SHA-256 of the Linux binary from `backend.lock.json` (the upstream repository is fixed in the workflow), downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
 nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the base (for the pin
 above `v5.6.0`) with the latest release of `roman-16/proton-cli`; "newer" means a higher version. The decision code is
-`scripts/backend_watch.py`, tested offline by `tests/test_backend_watch.py`.
+`tools/backendwatch`, tested by its own Go tests.
 
 It reports through one issue of this repository with the fixed title "Pinned backend: newer release or known vulnerability" (no label). When
 there is a finding (a GO- ID, with its CVE aliases where govulncheck gives them), a newer upstream release, or both, it opens the issue or
@@ -328,13 +326,13 @@ checks are clean it creates nothing and closes an open issue with a comment link
 the check itself (download, hash, API, govulncheck) fails the run and leaves the issue as it is.
 
 When the issue opens: read the release notes and the findings with the operator, then file the pin move as a separate request and follow
-"Upgrading the binary". The workflow never changes `live.COMMUNITY_PIN`, the fork or any file here, never opens a pull request and has only
+"Upgrading the binary". The workflow never changes `live.CommunityPin`, the fork or any file here, never opens a pull request and has only
 `contents: read` and `issues: write`.
 
 ## Upgrading the binary
 
 A new binary is never accepted by an operator-supplied hash. A new release needs a new immutable verified record in Ezopek/proton-cli
-(`fork/verification/<tag>.md`, `status: verified`); then a reviewed pull request here replaces `live.COMMUNITY_PIN`, the backend value, the host
+(`fork/verification/<tag>.md`, `status: verified`); then a reviewed pull request here replaces `live.CommunityPin`, the backend value, the host
 identity and the contract id, reviews the contract (listing completeness, flags, JSON shapes) against that release and updates these
 documents. Until that merges, the server refuses any other file.
 
@@ -350,6 +348,6 @@ on a dedicated test account.
 
 ## Tests
 
-`tests/test_community.py` (Core + adapter + fake CLI), `tests/support/fake_community_cli.py`, `tests/support/secret-frames-vectors.json`
-(the 48 shared frame vectors of the producer), `process_tests/test_community.py` with the synthetic executable
-`process_tests/fixtures/community_stub.py` (real runner, real pipes, bwrap). The commands are in [development.md](development.md).
+`internal/backend/community` (the adapter and its parsers, over the fake CLI in `internal/backend/community/fakecli`), `internal/core` and
+`internal/mcp` (the core and the tools over the same fake), `internal/boundary` (the real runner and real pipes, on Linux) and
+`testdata/vectors/secret-frames-vectors.json` (the 48 shared frame vectors of the producer). The commands are in [development.md](development.md).

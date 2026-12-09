@@ -17,9 +17,8 @@ and answers MCP over stdio.
 - `internal/boundary/` - process tests that cross packages; it has no production code.
 - `tools/` - `backendfetch` (installs the pinned backend), `backendwatch` (the weekly backend check), `notices` (the third-party notices)
   and `archivecheck` (checks a release archive).
-- `scripts/` - `release.sh` ([releasing.md](releasing.md)) and the helpers of the CI jobs.
+- `scripts/` - `release.sh` ([releasing.md](releasing.md)).
 - `acceptance/` - the synthetic login site on loopback, the synthetic fixtures and the scripted parts of the procedure in
   [ACCEPTANCE.md](ACCEPTANCE.md). `examples/` holds the example configurations.
-- `docs/` - this documentation. [port-parity.md](port-parity.md) records how the Go port was checked against the earlier Python server.
-
-The earlier Python server (`server.py`, `protonpass_tools/`, `tests/`, `process_tests/`) is still in the repository and is being removed.
+- `testdata/` - test vectors read by the Go tests.
+- `docs/` - this documentation. [provenance.md](provenance.md) also names the last commit that has the earlier Python server.

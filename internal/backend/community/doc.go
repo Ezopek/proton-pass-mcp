@@ -5,5 +5,5 @@
 // It imports no process, network or environment package: the runner (the host boundary) asks the
 // Profile which argv, stdin and environment are admissible. Stderr is never inspected beyond its
 // length and never returned; there are no error classes, so a failed start of a write is an unproved
-// write that the core reports as uncertain. Port of protonpass_tools/community_cli.py.
+// write that the core reports as uncertain. Port of the Python server's community_cli.py.
 package community

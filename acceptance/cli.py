@@ -69,18 +69,17 @@ def site_state(attempts, fields, flags=()):
 
 
 def _server_command(args):
-    """The argv start from ``--server-command`` (``shlex`` rules), or None for the Python server."""
-    text = getattr(args, "server_command", None)
-    return shlex.split(text) if text else None
+    """The argv start from ``--server-command`` (``shlex`` rules)."""
+    return shlex.split(args.server_command)
 
 
 def _factory(args, given):
     """The session factory: the one a test passes, else the real session of the command ``--server-command`` names."""
     from . import process
 
+    if given:
+        return given
     command = _server_command(args)
-    if given or not command:
-        return given or process.ServerSession
     return lambda *a: process.ServerSession(*a, command=command)
 
 
@@ -89,7 +88,7 @@ def _build():
     sub = parser.add_subparsers(dest="command", required=True)
 
     def server_option(p):
-        p.add_argument("--server-command", help="the server to run, as a command line (default: the Python server.py); the Go binary: its path. "
+        p.add_argument("--server-command", required=True, help="the server to run, as a command line: the Go binary's path. "
                        "--config, --audit-log and --cdp-endpoint are added to it")
     sub.add_parser("serve", help="serve the synthetic site on the three loopback ports until interrupted")
     p = sub.add_parser("items", help="print the synthetic saved logins the procedure needs (JSON); --stage 2: the items of stage 2")
@@ -171,14 +170,14 @@ def _serve():
 
 
 def _parallel(args, session_factory=None, open_page_factory=None, site_get=None, site_reset=None):
-    """A7. The four callables default to the real ones (a ``server.py`` process, the CDP client, the site over HTTP); a test passes fakes."""
+    """A7. The four callables default to the real ones (a server process, the CDP client, the site over HTTP); a test passes fakes."""
     from . import parallel, process
 
     session_factory = _factory(args, session_factory)
     site_get = site_get or process.site_get
     site_reset = site_reset or process.site_reset
     if open_page_factory is None:
-        from protonpass_tools import cdp
+        from . import cdp
 
         open_page_factory = cdp.make_open_page
     config, work = os.path.abspath(args.config), os.path.abspath(args.work_dir)  # each server runs with the work directory as its own cwd
@@ -266,8 +265,7 @@ def _probe(args, runner=None):
 
     runner = runner or process.run_probe
     mcp_file = os.path.join(os.path.abspath(args.log_dir), "mcp.json")
-    mcp = probe.mcp_config(process.SERVER, os.path.abspath(args.config), os.path.abspath(args.audit_log),
-                            command=_server_command(args))
+    mcp = probe.mcp_config(os.path.abspath(args.config), os.path.abspath(args.audit_log), _server_command(args))
     status = runner(probe.client_argv(args.client, args.model, os.path.abspath(args.settings), mcp_file), os.path.abspath(args.cwd),
                     os.path.abspath(args.log_dir), mcp, probe.TIMEOUT_S)
     print("client exit status %d; files in %s" % (status, os.path.abspath(args.log_dir)))

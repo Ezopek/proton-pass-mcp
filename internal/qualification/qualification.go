@@ -7,7 +7,7 @@
 // The runner is not imported: the three things this package needs from it (the executable check, the
 // hash, a runner that probes the version) arrive in a Host, which the program binds to the real runner.
 //
-// Port of protonpass_tools/qualification.py.
+// Port of the Python server's qualification.py.
 package qualification
 
 import (

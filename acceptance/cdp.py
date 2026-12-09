@@ -1,15 +1,8 @@
-"""Host boundary of the browser login: a minimal Chrome DevTools Protocol client over the standard library.
+"""A minimal Chrome DevTools Protocol client over the standard library, for the acceptance tool only (it puts each tab back on its form).
 
-It connects to the configured DevTools endpoint (``host:port``, default ``127.0.0.1:9222``), asks it for the browser WebSocket
-(``GET /json/version``, taking only the PATH of ``webSocketDebuggerUrl``: the connection always goes to the configured host and port),
-opens that WebSocket without an ``Origin`` header, finds the one page whose main document has the requested origin and attaches to it
-with a flat session. The result is the handle ``browser_fill`` needs: ``page_session_id`` and ``call(method, params, session_id=,
-timeout=)``. One handle per call of the tool; ``close()`` ends the connection, which detaches the session.
-
-Three layers, each small: ``_Http`` (one GET), ``WebSocket`` (RFC 6455 text messages over a socket-like object) and ``Cdp`` (request ids,
-replies, events skipped). The socket comes from an injected ``connector(host, port, timeout)``; the tests inject an in-memory fake, so no
-network exists in the offline suites. Nothing here is kept between calls and nothing of a reply, an error or a URL is ever put into an
-exception text: callers turn every failure into a fixed code.
+It connects to a DevTools endpoint (``host:port``), asks it for the browser WebSocket (``GET /json/version``), finds the one page whose
+main document has the requested origin and attaches to it with a flat session. The handle has ``page_session_id``, ``call`` and ``close``.
+The server under test has its own client (``internal/cdp``); this one is not shared with it.
 """
 
 import base64
@@ -19,22 +12,17 @@ import os
 import re
 import socket
 import struct
-import sys
 import time
 
-from .browser_fill import AmbiguousTab
-from .core import url_origin
+from urllib.parse import urlsplit
 
 DEFAULT_ENDPOINT = "127.0.0.1:9222"
 CONNECT_TIMEOUT_S = 3.0
-APPROVAL_TIMEOUT_S = 30.0  # handshake allowance on the DevToolsActivePort path: a person may need to click "Allow" in the browser
-MAX_PORT_FILE = 4096  # bytes read of DevToolsActivePort
 CALL_TIMEOUT_S = 5.0
 MAX_MESSAGE = 8 * 1024 * 1024  # bytes of one WebSocket message
 MAX_HTTP = 64 * 1024  # bytes of the HTTP answer (head and body)
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 _ENDPOINT = re.compile(r"(?P<host>[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):(?P<port>[0-9]{1,5})")
-_PATH = re.compile(r"/devtools/browser/[A-Za-z0-9-]+")
 _BROWSER_PATH = re.compile(r"wss?://[^/?#]+(?P<path>/devtools/browser/[A-Za-z0-9-]+)")
 
 
@@ -187,7 +175,7 @@ class WebSocket:
 
 
 class Cdp:
-    """The handle ``browser_fill`` uses: ``page_session_id`` and ``call``."""
+    """The handle ``acceptance.parallel`` uses: ``page_session_id`` and ``call``."""
 
     def __init__(self, ws):
         self._ws = ws
@@ -217,15 +205,27 @@ class Cdp:
         self._ws.close()
 
 
+def _origin(url):
+    """``scheme://host[:port]`` of an http(s) URL, or None."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except (TypeError, ValueError):
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    return "%s://%s%s" % (parts.scheme, parts.hostname, "" if port is None else ":%d" % port)
+
+
 def _attach(ws, host_header, path, deadline, origin):
     cdp = Cdp(ws)
     try:
         ws.handshake(host_header, path, deadline)
         infos = cdp.call("Target.getTargets")["result"].get("targetInfos")
         found = [info["targetId"] for info in infos if type(info) is dict and info.get("type") == "page"
-                 and type(info.get("targetId")) is str and url_origin(info.get("url")) == origin]
+                 and type(info.get("targetId")) is str and _origin(info.get("url")) == origin]
         if len(found) > 1:
-            raise AmbiguousTab()
+            raise LookupError("several tabs")
         if not found:
             raise LookupError("no tab")
         session = cdp.call("Target.attachToTarget", {"targetId": found[0], "flatten": True})["result"].get("sessionId")
@@ -253,58 +253,11 @@ def _open(connector, host, port, origin):
     return _attach(WebSocket(connector(host, port, CONNECT_TIMEOUT_S)), host_header, match.group("path"), deadline, origin)
 
 
-def default_user_data_dir(platform=None, env=None, home=None):
-    """The Chrome Stable user-data directory of this system, or None when it cannot be named (Windows without LOCALAPPDATA)."""
-    platform = platform or sys.platform
-    env = os.environ if env is None else env
-    home = home or os.path.expanduser("~")
-    if platform.startswith("win"):
-        base = env.get("LOCALAPPDATA")
-        return os.path.join(base, "Google", "Chrome", "User Data") if base else None
-    if platform == "darwin":
-        return os.path.join(home, "Library", "Application Support", "Google", "Chrome")
-    return os.path.join(home, ".config", "google-chrome")
-
-
-def read_active_port(user_data_dir):
-    """(port, path) from ``DevToolsActivePort`` at the top level of the directory; None when the file does not exist.
-
-    Any other problem (unreadable, malformed, port out of range, path not ``/devtools/browser/<id>``) raises CdpError."""
-    try:
-        with open(os.path.join(user_data_dir, "DevToolsActivePort"), "rb") as handle:
-            data = handle.read(MAX_PORT_FILE + 1)
-    except FileNotFoundError:
-        return None
-    except OSError:
-        raise CdpError() from None
-    if len(data) > MAX_PORT_FILE:
-        raise CdpError()
-    lines = data.decode("ascii", "replace").splitlines()
-    if len(lines) < 2 or not re.fullmatch(r"[0-9]{1,5}", lines[0]) or not 0 < int(lines[0]) < 65536 or not _PATH.fullmatch(lines[1]):
-        raise CdpError()
-    return int(lines[0]), lines[1]
-
-
-def _open_from_file(connector, port, path, origin):
-    """The browser socket named by DevToolsActivePort: always ``127.0.0.1``, no ``/json/version``, a long handshake for the approval."""
-    host_header = "127.0.0.1:%d" % port
-    sock = connector("127.0.0.1", port, CONNECT_TIMEOUT_S)
-    return _attach(WebSocket(sock), host_header, path, time.monotonic() + APPROVAL_TIMEOUT_S, origin)
-
-
-def make_open_page(endpoint=DEFAULT_ENDPOINT, connector=connect_socket, user_data_dir=None):
-    """``open_page(origin)`` for ``browser_fill``: the handle on the one tab whose main document has that origin.
-
-    Raises ``AmbiguousTab`` for several such tabs and any other exception for no tab, no browser or a failed exchange; the caller maps
-    those to fixed codes. ``endpoint`` is ``host:port`` (ValueError when malformed, at build time). With ``user_data_dir`` the
-    ``DevToolsActivePort`` file there is tried first; when it does not exist the endpoint is used as above, and any other failure on
-    the file path is a failure of the call."""
+def make_open_page(endpoint=DEFAULT_ENDPOINT, connector=connect_socket):
+    """``open_page(origin)``: the handle on the one tab whose main document has that origin. Raises when there is none or several."""
     host, port = parse_endpoint(endpoint)
 
     def open_page(origin):
-        found = read_active_port(user_data_dir) if user_data_dir else None
-        if found is not None:
-            return _open_from_file(connector, found[0], found[1], origin)
         return _open(connector, host, port, origin)
 
     return open_page

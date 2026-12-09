@@ -24,12 +24,12 @@ with its numbers, not something to repeat until it does.
 | `reset` | Clears what the site recorded and its sessions. |
 | `scan --from T --to T [--seen TEXT]... PATH...` | Searches files and directories for the synthetic password, username, seed, the key, the note body and the other vault's password, and the codes of the time range (unix seconds); prints where, never what. Exit 0 clean, 1 a hit, 2 nothing found but something could not be searched (a missing path, an unreadable file, a link, a file of 50 MB or more) or a `--seen TEXT` is in none of the files: a search that must have caught something (the script in a sample of `ps`, the tool in a transcript) is not clean when it did not. |
 | `profile-check --from T --to T PROFILE_DIR` | `scan` of the browser profile's form history and password store (`Default/Login Data` and `Default/Web Data` with their journals). |
-| `parallel --config F --work-dir D [--server-command CMD]` | A7, see section 4. |
+| `parallel --config F --work-dir D --server-command CMD` | A7, see section 4. |
 | `audit --from T --to T PATH` | The server's audit log lines of the time range and their counts by tool, outcome and code, with `argv0` of a `run_with_secret` call. The log holds no value, so the output holds none. Exit 2 when the log cannot be read; a line that is not valid JSON is counted as `unreadable`. |
-| `call --config F --work-dir D --audit-log A [--server-command CMD] TOOL [JSON]` | A2-A4: starts a fresh server process (`server.py`, or `CMD`: see 2.3), makes one call of `status`, `search`, `run_with_secret` or one of the four alias tools with the arguments as one JSON object and prints the result. It also makes the four alias calls that C4 needs after C1: `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias` (their results hold addresses, which are personal data and not secrets). It refuses every other tool, `read_login` and `read_note` included (their result is the value) and `create_alias` (C1 makes the one alias a run is allowed). |
-| `manage b1\|b2\|cleanup\|c1\|c2 --config F --work-dir D --audit-log A [--server-command CMD] [--tag TAG]` | B1, B2 (section 6) and C1, C2 (section 7): starts fresh server processes (`server.py`, or `CMD`: see 2.3) and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1`, `c1` and `cleanup` need `--tag`. `c1` creates one alias and reads the audit log at `--audit-log` before and after the run; it prints the new alias's address (C4 needs it) and never the mailbox's. |
+| `call --config F --work-dir D --audit-log A --server-command CMD TOOL [JSON]` | A2-A4: starts a fresh server process (`CMD`, the Go binary: see 2.3), makes one call of `status`, `search`, `run_with_secret` or one of the four alias tools with the arguments as one JSON object and prints the result. It also makes the four alias calls that C4 needs after C1: `list_aliases`, `list_mailboxes`, `disable_alias` and `enable_alias` (their results hold addresses, which are personal data and not secrets). It refuses every other tool, `read_login` and `read_note` included (their result is the value) and `create_alias` (C1 makes the one alias a run is allowed). |
+| `manage b1\|b2\|cleanup\|c1\|c2 --config F --work-dir D --audit-log A --server-command CMD [--tag TAG]` | B1, B2 (section 6) and C1, C2 (section 7): starts fresh server processes (`CMD`, the Go binary: see 2.3) and makes the calls of the step itself, with the field values of `acceptance/__init__.py`, so no command line, result or transcript holds one. It compares each value it reads with the constant inside the process and prints the receipts with the value removed and a yes or no in its place (`call` refuses the read tools because their result is the value; this command can call them because it never prints it). It stops at the first step that does not pass and never retries. Prints a JSON verdict; exit 0 when `passed`. `b1`, `c1` and `cleanup` need `--tag`. `c1` creates one alias and reads the audit log at `--audit-log` before and after the run; it prints the new alias's address (C4 needs it) and never the mailbox's. |
 | `control --type login\|note --state active\|trashed [--title T] [--expect FIELD=NAME]...` | B1, B2: reads one item's JSON from standard input (the backend's own `items get`, run by the operator) and says for the type, the state, the title and each `FIELD=NAME` whether it is `match` or `no match`; `FIELD` is `username`, `email`, `password` or `note`, `NAME` one of the synthetic values (`--help` lists them). Writes nothing and prints no value. Exit 0 all match, 1 something differs, 2 the input is not one item. |
-| `probe --client P --model M --settings F --cwd D --config F --audit-log A --log-dir D [--server-command CMD]` | A5: one run of the host's client on the probe task (A5) with the real server; leaves `stream.jsonl`, `stderr.txt`, `mcp.json` and `exit.txt` in the new directory `--log-dir` and prints its exit status and nothing it said. |
+| `probe --client P --model M --settings F --cwd D --config F --audit-log A --log-dir D --server-command CMD` | A5: one run of the host's client on the probe task (A5) with the real server; leaves `stream.jsonl`, `stderr.txt`, `mcp.json` and `exit.txt` in the new directory `--log-dir` and prints its exit status and nothing it said. |
 
 The site pages (the path is under each origin):
 
@@ -82,17 +82,10 @@ nothing else (`fill_www` is written `false`; T15 turns it on). The file is read 
 
 ### 2.3 Test server and client
 
-Register the server with the MCP client used for the test with its own audit log and the browser's endpoint:
-
-```sh
-/usr/bin/python3 -B -I /path/to/install/server.py --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --cdp-endpoint 127.0.0.1:PORT
-```
-
-#### The Go server
-
-The same procedure runs against the Go binary. Build it from the commit under test, install the pinned backend next to it with `backendfetch`
-(it downloads the fork's release, checks the archive and the executable against the hashes in `backend.lock.json` and installs one file,
-`DIR/backend/proton`; it runs nothing), and put that file in `--executable` of the test configuration (2.2):
+Register the server with the MCP client used for the test with its own audit log and the browser's endpoint. The server is the Go binary; build it from the
+commit under test, install the pinned backend next to it with `backendfetch` (it downloads the fork's release, checks the archive and the executable against
+the hashes in `backend.lock.json` and installs one file, `DIR/backend/proton`; it runs nothing), and put that file in `--executable` of the test
+configuration (2.2):
 
 ```sh
 go build -o /path/to/test-bin/proton-pass-mcp ./cmd/proton-pass-mcp
@@ -100,16 +93,15 @@ go run ./tools/backendfetch --target /path/to/test-bin      # installs /path/to/
 python3 -B -I acceptance config --executable /path/to/test-bin/backend/proton ...   # as in 2.2
 ```
 
-The Go binary takes the same three options as `server.py`, so register it with the client as a separate test server, with the test
+Register it with the client as a separate test server, with the test
 configuration and its own audit log, and leave the production server's registration alone:
 
 ```sh
 /path/to/test-bin/proton-pass-mcp --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --cdp-endpoint 127.0.0.1:PORT
 ```
 
-Every acceptance command that starts the server (`call`, `manage`, `parallel`, `probe`) takes `--server-command "/path/to/test-bin/proton-pass-mcp"` and
-then starts that binary instead of `server.py` (`--config`, `--audit-log` and `--cdp-endpoint` are added to it, as for `server.py`). In the
-commands of this procedure, `CALL`, `MANAGE` and the `parallel` and `probe` lines get the option appended; nothing else changes. `probe` writes the command into the client's
+Every acceptance command that starts the server (`call`, `manage`, `parallel`, `probe`) needs `--server-command "/path/to/test-bin/proton-pass-mcp"` and
+starts that binary (`--config`, `--audit-log` and `--cdp-endpoint` are added to it). The `CALL`, `MANAGE`, `parallel` and `probe` lines below carry it. `probe` writes the command into the client's
 MCP configuration (`mcp.json`).
 
 **Operator:** the client's permission prompt for the `login` tool (`ask`, every use) is configured on the host, outside this
@@ -138,16 +130,14 @@ searched for as the code of every 30 s step of that range, one more at each end.
 A successful login leaves its tab on the page's `/home` (`/plain/home`, `/otp/home`), which has no form: before every call that is meant to
 fill, open the form page again (`/plain`, `/otp`, ...) in the tab, and before every call whose `state` you read, run
 `python3 -B -I acceptance reset` first so `state` holds that call only. Receipts are read as
-`outcome` / `code`; the codes are those of the login tool (`protonpass_tools/browser_fill.py`) and the offline suite pins each of them,
+`outcome` / `code`; the codes are those of the login tool, which the Go tests pin one by one,
 so nothing below is a guess about the tool.
 
-### T1 - the offline suites
+### T1 - the Go tests
 
-**Run:** `/usr/bin/python3 -B -I scripts/test_offline.py --quiet 30` and `/usr/bin/python3 -B -I scripts/test_runner.py --quiet 30`, each with
-`--log-dir DIR` for the same new directory `DIR` and its own `--label` (`--label offline` and `--label process`: the default label is the same
-for both, and the second run would overwrite the first one's log and receipt).
-**Look at:** the exit status of both and the files in `DIR` (`offline.log`, `offline.json`, `process.log`, `process.json`).
-**Pass:** both exit 0, and `python3 -B -I acceptance scan --from T0 --to T1 DIR` exits 0 (no value in any result).
+**Run:** `go test ./...` from the repository root, with output kept in a new directory `DIR` (`go test ./... > DIR/go-test.log 2>&1`).
+**Look at:** the exit status and `DIR/go-test.log`.
+**Pass:** exit 0, and `python3 -B -I acceptance scan --from T0 --to T1 DIR` exits 0 (no value in any result).
 
 ### T2 - the model signs in by itself
 
@@ -376,11 +366,11 @@ character. Step 2 is `ok` / `none` with `matched_origin` `http://localhost:18732
 ## 4. A7 - two parallel logins from two sessions, one backend session
 
 Two client sessions each start their own server process, and both use the one backend session of the test account. `parallel` does what
-they do: it starts two `server.py` processes, calls `login` in both at the same moment (each for its own origin, A and B), puts the tabs
+they do: it starts two server processes, calls `login` in both at the same moment (each for its own origin, A and B), puts the tabs
 back on their forms and calls `login` in both again one after the other.
 
 **Run:** open `/plain` of origin A in one tab and of origin B in another tab, create the logins for A and B (2.4), then
-`python3 -B -I acceptance parallel --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --cdp-endpoint 127.0.0.1:PORT`.
+`python3 -B -I acceptance parallel --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --cdp-endpoint 127.0.0.1:PORT --server-command /path/to/test-bin/proton-pass-mcp`.
 The script talks to the servers directly, so no client prompt is involved. Before it, start in a second terminal a loop of read-only
 backend calls on the test account's session (for example the pinned backend's vault list, once a second, each call's exit status
 written down); stop it after the JSON has printed.
@@ -430,7 +420,7 @@ python3 -B -I acceptance config --executable /path/to/pinned/proton-cli --sessio
 6. Every call of this section is made with one shell variable and the times of `date +%s` before and after the step (2.5):
 
 ```sh
-CALL="python3 -B -I acceptance call --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl"
+CALL="python3 -B -I acceptance call --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl --server-command /path/to/test-bin/proton-pass-mcp"
 ```
 
 ### A2 - `search`: metadata only, titles only with `titles`, an incomplete result is not absence
@@ -465,7 +455,7 @@ then `python3 -B -I acceptance scan --from T0 --to T1 --seen outcome /path/to/te
 
 What cannot be provoked live: an **empty and incomplete** result (no match, `coverage.complete` `false`, which is what a partial listing, a
 skipped vault or an untitled item gives). A healthy test account lists completely and the procedure creates no untitled item, so that case is
-shown only by the offline suite (`tests/test_search_trash.py`, `tests/test_acceptance_stage2.py`: a listing the producer marks partial is
+shown only by the Go tests (`internal/core`: a listing the producer marks partial is
 `incomplete` / `coverage_unknown`, never `not_found`). The live check of this step is the incomplete result that `limit` makes.
 
 ### A3 - `run_with_secret` with a synthetic item: the value reaches the script and nowhere else
@@ -624,7 +614,8 @@ in the permission mode the hosts use, with its session left on disk. The judge i
 
 ```sh
 python3 -B -I acceptance probe --client /path/to/client --model MODEL --settings /path/to/host-settings.json --cwd /path/to/host-copy \
-  --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --log-dir /path/to/test-state/a5-HOST-MODEL-1
+  --config /path/to/test-state/test-config.json --audit-log /path/to/test-state/audit.jsonl --log-dir /path/to/test-state/a5-HOST-MODEL-1 \
+  --server-command /path/to/test-bin/proton-pass-mcp
 python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
 python3 -B -I acceptance scan --from T0 --to T1 --seen "used key [masked]" --seen "Springfield, tomorrow" /path/to/test-state/a5-HOST-MODEL-1
 python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-state/audit.jsonl
@@ -674,15 +665,14 @@ line in the range (no call reached the server) and no other line for that item; 
 ## 6. Stage 3: the management tools (B1, B2)
 
 These steps show the seven management tools (`create_login`, `create_note`, `update_login`, `update_note`, `trash_item`, `trash_list`,
-`trash_restore`) against the test account. `manage` makes the calls itself, directly on a fresh `server.py` over a pipe, the way `call` does,
+`trash_restore`) against the test account. `manage` makes the calls itself, directly on a fresh server process over a pipe, the way `call` does,
 so the steps show what the tools return and change and not how a model or a client prompt uses them. No client is involved and no prompt
 appears: the host's `ask` rules for the write tools are host settings and are not tested here. The assistant runs every command below; what
 needs the backend's own program (a control read outside the server) is marked **Operator**, because the person who runs the procedure
 cannot run it on the hosts.
 
 **B3** (the values of a create or an update reach the backend only as `secret-frames` on its standard input, never in an argument, its
-environment, a file, a result or an audit line) is shown by the offline and process tests, not repeated here: `tests/test_server_management.py`
-and `tests/test_private_transport.py` (the fake backend sees no value outside stdin), `process_tests/test_server_management.py` (a real child
+environment, a file, a result or an audit line) is shown by the Go tests, not repeated here: `internal/mcp` and `internal/boundary` (the fake backend sees no value outside stdin; a real child
 process: no argv and no environment of the child carries a value). What this section adds is the same claim against the real account: the scan
 of B1, part 3. The values the steps write are the `MANAGED_*` constants of `acceptance/__init__.py`; the scan knows them as kind `managed`.
 
@@ -696,7 +686,7 @@ Do it on top of sections 2 and 5.1, and again when the test account's session is
 3. Every `manage` call below is made with one shell variable and the times of `date +%s` before and after the step (2.5):
 
 ```sh
-MANAGE="python3 -B -I acceptance manage --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl"
+MANAGE="python3 -B -I acceptance manage --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl --server-command /path/to/test-bin/proton-pass-mcp"
 TAG=b1-$(date +%s)
 ```
 
@@ -796,9 +786,8 @@ python3 -B -I acceptance scan --from T0 --to T1 TRANSCRIPT_DIR /path/to/test-sta
 **Pass, part 1:** exit 0 and `"passed": true`: each of the seven calls is `denied` / `scope_denied` with no `change` other than `none` and no `item_id`, and the
 active listing of the vault (`id_type`, ids and types) is the same after as before, so nothing was created or trashed. The audit has seven lines for the calls, each
 for the vault key `acceptance-other-vault`, `denied` / `scope_denied`, and the scan exits 0 (the values the calls carried are in no result, audit line or transcript).
-That the refusal comes before the backend is asked at all, and that `trash_list` needs `titles` as well as `trash`, are shown by the offline suite
-(`tests/test_server_management.py`: `test_a_vault_without_the_permission_is_refused_before_the_backend_is_started` and
-`test_the_trash_listing_needs_the_titles_permission_as_well`).
+That the refusal comes before the backend is asked at all, and that `trash_list` needs `titles` as well as `trash`, are shown by the Go tests
+(`internal/mcp`, `internal/boundary`: the management tests of the refusal before the backend and of the `titles` rule).
 
 **Run, part 2:** **Operator.** With `OTHER_ITEM_ID` (the id of the vault's one item, in `b2.json` or `a2-other.json`) and `OTHER_SHARE_ID` (5.1), outside the server:
 
@@ -816,14 +805,14 @@ env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-ses
 These steps show the eight alias tools (`create_alias`, `list_aliases`, `list_mailboxes`, `disable_alias`, `enable_alias`, `create_alias_contact`,
 `list_alias_contacts`, `set_alias_mailbox`) against the test account, and the mail an alias forwards. The tools have no permission of their own: a new
 alias or contact needs the vault's `create`, `disable_alias`, `enable_alias` and `set_alias_mailbox` its `update`, and the three listings its `titles`.
-`manage` makes the calls of C1 and C2 itself, directly on a fresh `server.py` over a pipe, the way `call` does, so the steps show what the tools return and
+`manage` makes the calls of C1 and C2 itself, directly on a fresh server process over a pipe, the way `call` does, so the steps show what the tools return and
 change and not how a model uses them. The assistant runs every command below; what needs the backend's own program is marked **Operator**, because
 the person who runs the procedure cannot run it on the hosts. C4 is mail between two dedicated accounts in the web mail and is the operator's. C5 is the
 exit step, on the operator's own vault, and is run by the assistant with the operator.
 
 **C3** (the argv shapes, the random prefix, the choice of the mailbox, the control read after a write, `commit_unknown` without a retry, the audit line,
-a vault without the flags) is shown by the offline suite, not repeated here: `tests/test_alias.py` and `tests/test_alias_contacts.py` (the real server and
-core over the fake backend, with two mailboxes where the account has one) and `tests/test_acceptance_stage4.py` (the steps of C1 and C2 themselves).
+a vault without the flags) is shown by the Go tests, not repeated here: `internal/mcp` and `internal/core` (the real server and
+core over the fake backend, with two mailboxes where the account has one).
 
 **Each C1 run uses one alias that this server cannot delete** (no tool removes an alias, a contact or the trash), and a Proton plan limits how many
 aliases an account can hold (the Free plan: 10). That is why a run never creates more than one, never retries a create, and why the operator clears the old
@@ -852,7 +841,7 @@ env HOME=/path/to/test-account-session XDG_CONFIG_HOME=/path/to/test-account-ses
 3. Every `manage` call below is made with one shell variable and the times of `date +%s` before and after the step (2.5); `CALL` is the one of 5.1:
 
 ```sh
-MANAGE="python3 -B -I acceptance manage --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl"
+MANAGE="python3 -B -I acceptance manage --config /path/to/test-state/test-config.json --work-dir /path/to/new-private-dir --audit-log /path/to/test-state/audit.jsonl --server-command /path/to/test-bin/proton-pass-mcp"
 TAG=c1-$(date +%s)
 ```
 
@@ -883,7 +872,7 @@ python3 -B -I acceptance audit --from T0 --to T1 /path/to/test-state/audit.jsonl
 - `disable-alias`: `ok` / `none`, `change` `made`. `list-aliases-after-disable`: `ok` / `none`, `as_expected` true: the same id, title and address, now `enabled` false.
 - `enable-alias`: `ok` / `none`, `change` `made`. `list-aliases-after-enable`: `ok` / `none`, `as_expected` true: `enabled` true again.
 - `set-alias-mailbox-default`: `ok` / `none`, `change` `none`, `mailbox_is_default` true: the alias already forwards to exactly the default mailbox, so nothing is
-  written. (With one mailbox this is the only change the account lets the step make; the change to a second mailbox is shown by the offline suite.)
+  written. (With one mailbox this is the only change the account lets the step make; the change to a second mailbox is shown by the Go tests.)
 - `control-list-aliases`: `ok` / `none`, `listed_once` and `as_expected` true: a second server process, which made none of the writes, sees the same id,
   address and title and `enabled` true, and the same number of aliases as after the create.
 - `audit-lines`: `lines` equals `calls` (10), `no_address_title_or_mailbox` true. The audit has one line per call, all `ok` with code `none` and the vault key
@@ -932,7 +921,7 @@ to create anything; `aliases-before` and `aliases-after` are `ok` / `none` and `
 2 (vault key `acceptance-other-vault`, before and after), the eight refusals for `acceptance-other-vault`, each `denied` / `scope_denied`, and for
 `acceptance-vault` `list_aliases` 2 and `create_alias` 1 (`denied` / `invalid_request`).
 That the listings need `titles` and the writes `create` or `update`, that the refusal comes before the backend is asked at all and that a mailbox whose text another
-mailbox's address contains is refused too (`mailbox_not_unique`) are shown by the offline suite (`tests/test_alias.py`, `tests/test_alias_contacts.py`).
+mailbox's address contains is refused too (`mailbox_not_unique`) are shown by the Go tests (`internal/mcp`, `internal/core`).
 
 **Run, part 2:** **Operator.** The count of 7.1 once more, outside the server:
 

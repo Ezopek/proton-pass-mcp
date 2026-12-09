@@ -23,12 +23,4 @@ Tests use only synthetic data, or sanitised recordings from a dedicated test acc
 backend. What the continuous checks run is in [ci.md](ci.md); how a release is made is in [releasing.md](releasing.md); the procedure that
 runs the server against a live test account is [ACCEPTANCE.md](ACCEPTANCE.md); the layout is in [layout.md](layout.md).
 
-Until the Python server is removed, its suites run in the same checks:
-
-```sh
-/usr/bin/python3 -B -I -m unittest discover -s tests -t . -v      # unit suite, stdlib only
-/usr/bin/python3 -B -I scripts/test_offline.py --quiet 30         # the same suite in a bwrap sandbox (CI)
-/usr/bin/python3 -B -I scripts/test_runner.py --quiet 30          # the process suite in a bwrap sandbox (CI), incl. the CDP client on loopback
-```
-
 Every change goes in through a pull request that passes the `gate` check and the review check (see [CONTRIBUTING.md](../CONTRIBUTING.md)).

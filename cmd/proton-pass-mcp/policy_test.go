@@ -13,8 +13,8 @@ import (
 	"testing"
 )
 
-// The Go counterparts of the Python checks of imports and of `open` (tests/test_static_imports.py,
-// tests/test_server.py::ConfigIsReadOnly): what the server may depend on, and who may touch files.
+// The Go counterparts of the Python checks of imports and of `open` (the Python tests of the imports,
+// ConfigIsReadOnly of the server tests): what the server may depend on, and who may touch files.
 
 // allowedModules are the third-party module paths the binary may be built from (go.mod, reviewed in each pull request).
 var allowedModules = []string{

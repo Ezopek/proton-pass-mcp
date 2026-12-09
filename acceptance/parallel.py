@@ -1,6 +1,6 @@
 """A7: two parallel ``login`` calls from two sessions that share one backend session, then a sequential round.
 
-Pure: the sessions and the page reset are injected (``process.py`` builds the real ones: one ``server.py`` process per session, which is what
+Pure: the sessions and the page reset are injected (``process.py`` builds the real ones: one server process per session, which is what
 two client sessions each have). A session is an object with ``initialize()``, ``call(tool, arguments) -> dict`` (the parsed receipt) and
 ``close()``. The two calls leave a barrier together, so they overlap in the backend. The sequential round afterwards shows the backend
 session still works: it must read the credentials again and finish.

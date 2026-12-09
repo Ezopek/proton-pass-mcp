@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// The page scripts are copied unchanged from protonpass_tools/browser_fill.py (the same text, so that the page sees the same
+// The page scripts are copied unchanged from the Python server's browser_fill.py (the same text, so that the page sees the same
 // code in both servers) and assembled the way that module does: the code-field rules are pasted into the inspection and the final
 // check, the DOM helpers into the inspection and the write script.
 //

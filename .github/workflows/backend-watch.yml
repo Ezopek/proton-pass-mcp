@@ -41,17 +41,24 @@ jobs:
       # Every step up to "Decide" only reads. A failure in one of them fails the run and leaves the issue as it is.
       - name: Read the pin from the code
         id: pin
-        run: /usr/bin/python3 -B -I scripts/backend_watch.py pin >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          {
+            echo "fork=$(jq -er '.repo' backend.lock.json)"
+            echo "tag=$(jq -er '.tag' backend.lock.json)"
+            echo "sha256=$(jq -er '.platforms["linux/amd64"].binary_sha256' backend.lock.json)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Download the pinned binary and check its SHA-256
         env:
           FORK: ${{ steps.pin.outputs.fork }}
           TAG: ${{ steps.pin.outputs.tag }}
+          SHA256: ${{ steps.pin.outputs.sha256 }}
         run: |
           set -euo pipefail
           dir=$(mktemp -d "$RUNNER_TEMP/pinned.XXXXXX")
           gh release download "$TAG" --repo "$FORK" --pattern proton-cli_linux_amd64 --dir "$dir" < /dev/null
-          /usr/bin/python3 -B -I scripts/backend_watch.py verify "$dir/proton-cli_linux_amd64"
+          echo "$SHA256  $dir/proton-cli_linux_amd64" | sha256sum --check -
           echo "BINARY=$dir/proton-cli_linux_amd64" >> "$GITHUB_ENV"
 
       # With -format json govulncheck exits 0 whether or not it found anything; a non-zero exit means it could not scan.
@@ -63,7 +70,7 @@ jobs:
 
       - name: Read the latest upstream release (not a draft or pre-release)
         env:
-          UPSTREAM: ${{ steps.pin.outputs.upstream }}
+          UPSTREAM: roman-16/proton-cli
         run: |
           set -euo pipefail
           gh api "repos/$UPSTREAM/releases/latest" > "$RUNNER_TEMP/release.json"
@@ -81,7 +88,7 @@ jobs:
           set -euo pipefail
           open=false
           [ -s "$RUNNER_TEMP/issue-number" ] && open=true
-          /usr/bin/python3 -B -I scripts/backend_watch.py decide \
+          go run ./tools/backendwatch \
             --latest-tag "$(cat "$RUNNER_TEMP/latest-tag")" \
             --latest-url "$(cat "$RUNNER_TEMP/latest-url")" \
             --govulncheck "$RUNNER_TEMP/govulncheck.json" \

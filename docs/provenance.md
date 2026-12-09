@@ -15,3 +15,9 @@ its source, so that a fix made in one place can be carried to the others.
 | Draft-only release workflow with the build provenance attestation | `.github/workflows/release.yml` | `proton-calendar-mcp`, `.github/workflows/release.yml` (revision `4c7b4c5`) | names; the smoke test runs `-help` of the server (it has no `doctor` command) |
 | The notices tool: modules of a binary, licence and notice files, the rendered `THIRD_PARTY_NOTICES` | `tools/notices/` | `proton-calendar-mcp`, `tools/notices/` (revision `4c7b4c5`) | the server's name in the section title |
 | The backend's environment on Windows: `APPDATA` and `LOCALAPPDATA` set to the private session directory (pattern, not code) | `internal/backend/community/env_windows.go` | idea of `proton-calendar-mcp`, `internal/runner/env.go` | written anew for the community profile, with `SystemRoot` and the fixed `PROTON_*` constants |
+
+## The removed Python server
+
+The repository held a Python server (`server.py`, `protonpass_tools/`, the Python tests and the Python-to-Go differential harness) until the Go server replaced it.
+The last commit that still has all of it is `c33efe7f95356136925cf571c2028fc34b1e129f`. To bring it back, check that commit out or revert the commit that removed it.
+Comments in the Go sources that name a Python file or test (for example "Translation of `tests/test_read.py`") name the file as it is at that commit.

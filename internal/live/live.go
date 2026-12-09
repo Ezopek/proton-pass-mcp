@@ -6,8 +6,8 @@
 // The runner and the adapter are not imported here. They arrive through RunnerFactory and
 // AdapterFactory, so that this package stays pure and the program binds the real ones.
 //
-// Port of protonpass_tools/live.py (the community part; the official backend of the Python server
-// is a reference adapter that is not ported) and of build_core in protonpass_tools/__init__.py.
+// Port of the Python server's live.py (the community part; the official backend of the Python server
+// is a reference adapter that is not ported) and of build_core in the Python server's __init__.py.
 package live
 
 import (
