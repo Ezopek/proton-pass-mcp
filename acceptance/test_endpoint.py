@@ -25,6 +25,15 @@ class EndpointTest(unittest.TestCase):
                 self.assertEqual(raised.exception.code, 2)
                 self.assertIn("--cdp-endpoint", err.getvalue())
 
+    def test_refused_with_empty_endpoint(self):
+        for name, argv in COMMANDS.items():
+            for empty in ("", "  "):
+                with self.subTest(name, empty=empty), contextlib.redirect_stderr(io.StringIO()) as err:
+                    with self.assertRaises(SystemExit) as raised:
+                        cli.main(argv + ["--cdp-endpoint", empty])
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn("empty", err.getvalue())
+
     def test_endpoint_accepted_by_all(self):
         for name, argv in COMMANDS.items():
             with self.subTest(name):
