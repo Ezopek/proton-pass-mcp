@@ -10,8 +10,8 @@ import (
 
 // FoldTitle is the caseless, accent-insensitive, compatibility-folded form of a title or a query word, used only by
 // title_contains: NFKD, combining marks (category Mn) dropped, full case folding, NFKC. So "Café", "CAFE", "ＢＡＮＫ" and
-// "Straße"/"STRASSE" meet. A search aid, not an identity. Port of fold_title in protonpass_tools/core.py; the vectors in
-// tests/support/fold-title-vectors.json are read by both suites.
+// "Straße"/"STRASSE" meet. A search aid, not an identity. Port of fold_title in the Python server's core.py; the vectors in
+// testdata/vectors/fold-title-vectors.json are the output of the Python reference.
 func FoldTitle(text string) string {
 	decomposed := norm.NFKD.String(text)
 	stripped := strings.Map(func(r rune) rune {

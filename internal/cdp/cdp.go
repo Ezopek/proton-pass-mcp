@@ -11,7 +11,7 @@
 // Nothing here is kept between calls and nothing of a reply, an error or a URL is ever put into an error text: callers turn every
 // failure into a fixed code.
 //
-// Port of protonpass_tools/cdp.py.
+// Port of the Python server's cdp.py.
 package cdp
 
 import (

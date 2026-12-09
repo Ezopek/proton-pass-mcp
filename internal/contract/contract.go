@@ -1,7 +1,7 @@
 // Package contract is the core's vocabulary: the capability contract, the request and result of the
 // execution port, and the process envelope the runner and the adapter exchange. It is plain data and
-// imports nothing of the process or network layers. Port of protonpass_tools/contracts.py and of the
-// ProcessSpec and ProcessOutcome types of protonpass_tools/pass_cli.py.
+// imports nothing of the process or network layers. Port of the Python server's contracts.py and of the
+// ProcessSpec and ProcessOutcome types of the Python server's pass_cli.py.
 package contract
 
 import "time"
@@ -87,7 +87,7 @@ type Limits struct {
 	CommandOutputBytes  int
 }
 
-// DefaultLimits are the limits of protonpass_tools/contracts.py.
+// DefaultLimits are the limits of the Python server's contracts.py.
 func DefaultLimits() Limits {
 	return Limits{
 		RequestBytes: 16 * 1024, WriteRequestBytes: 128 * 1024, OpaqueIDBytes: 512, TitleQueryBytes: 256, ReasonBytes: 256,

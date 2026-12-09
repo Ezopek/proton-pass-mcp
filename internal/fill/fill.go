@@ -1,5 +1,5 @@
 // Package fill is the host boundary of the browser login fill: it logs in on the page a CDP-driven browser already has open.
-// Port of protonpass_tools/browser_fill.py.
+// Port of the Python server's browser_fill.py.
 //
 // It imports no browser or host module and runs no process. The CDP handle is injected: Login takes an OpenPage callable that gets
 // the origin the model asked for and returns the handle on the one tab whose main document has that origin (cdp.MakeOpenPage), fails

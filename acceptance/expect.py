@@ -1,6 +1,6 @@
 """The result codes the procedure expects, by step. One table: the procedure's text and the offline tests both read it.
 
-Codes are those of the login tool (``protonpass_tools/browser_fill.py`` and the core): ``outcome`` / ``code``.
+Codes are those of the login tool (the server's login tool): ``outcome`` / ``code``.
 """
 
 OK = ("ok", "none")

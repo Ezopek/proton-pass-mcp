@@ -3,7 +3,7 @@
 // opaque ids, never a value (except the one value a read returns). It never panics out of Call.
 //
 // Stage G3 ports status, discover, read.login, read.note, the three write kinds and trash.list, stage G4 the eight alias
-// operations. The operations of later stages (fill) answer the fixed "capability disabled" receipt until their stage ports them. Port of protonpass_tools/core.py.
+// operations. The operations of later stages (fill) answer the fixed "capability disabled" receipt until their stage ports them. Port of the Python server's core.py.
 package core
 
 import (

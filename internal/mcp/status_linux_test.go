@@ -13,7 +13,7 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/config"
 )
 
-// Translation of tests/test_server.py: Status, FailClosed, and parts of ConfigIsReadOnly and AuditLog. The server here is the
+// Translation of the Python server tests: Status, FailClosed, and parts of ConfigIsReadOnly and AuditLog. The server here is the
 // real one over a core bound to the community contract (the fake CLI never answers a status).
 
 // statusServer is a server whose configuration file is cfgPath (the file need not exist).

@@ -9,9 +9,6 @@ venv/
 build/
 dist/
 *.egg-info/
-# Mutation run (scripts/test_mutation.py): its virtualenv and, with --keep, nothing else in the tree
-.venv-mutation/
-mutants/
 .coverage
 htmlcov/
 

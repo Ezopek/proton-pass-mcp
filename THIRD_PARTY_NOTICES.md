@@ -3,7 +3,7 @@
 This repository is licensed under the MIT license ([LICENSE](LICENSE)). One file in it comes from another MIT-licensed project and
 carries that project's notice:
 
-- `tests/support/secret-frames-vectors.json` is a test-vector file (48 vectors for the `secret-frames/1` stdin format) copied from
+- `testdata/vectors/secret-frames-vectors.json` is a test-vector file (48 vectors for the `secret-frames/1` stdin format) copied from
   the `proton-cli` fork [Ezopek/proton-cli](https://github.com/Ezopek/proton-cli), where it is
   `internal/cli/kit/testdata/secret-frames-vectors.json` on branch `ezop`. The fork is a fork of
   [roman-16/proton-cli](https://github.com/roman-16/proton-cli) and keeps that project's licence file unchanged. The format and the

@@ -1,4 +1,4 @@
-# Advisory, like mutation.yml: it reports which mutants of the Go decision code the tests miss. It is not the `gate` job and no branch
+# Advisory: it reports which mutants of the Go decision code the tests miss. It is not the `gate` job and no branch
 # rule waits for it (the jobs also never turn red on surviving mutants). One job per package. Details: docs/MUTATION-TESTING.md.
 name: mutation-go
 on:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The decision code of the Python scope: the core (permissions, titles, aliases, the choice of the login), the browser fill, the
+        # The decision code: the core (permissions, titles, aliases, the choice of the login), the browser fill, the
         # CDP client, the community adapter's argv and parsers, and the masking of run_with_secret.
         package:
           - internal/core

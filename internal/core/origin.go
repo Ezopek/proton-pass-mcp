@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Origins of the browser login fill. Port of the `url_origin` and `www_twin` functions of protonpass_tools/core.py.
+// Origins of the browser login fill. Port of the `url_origin` and `www_twin` functions of the Python server's core.py.
 
 var (
 	originAuthority = regexp.MustCompile(`^(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::(?P<port>[1-9][0-9]{0,4}))?$`)
