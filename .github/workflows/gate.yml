@@ -48,6 +48,11 @@ jobs:
           fi
           go test ./...
 
+      # The offline tests of the acceptance tool, with the Python the hosted runner provides.
+      - name: Acceptance tool offline tests
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 -B -I -m unittest discover -s acceptance -t . -p 'test_*.py'
+
       # The security checks follow the tests; govulncheck is last, so that a
       # finding there still lets every other step run and be timed.
       - name: Fetch gosec and gitleaks (each checked against its SHA-256)
