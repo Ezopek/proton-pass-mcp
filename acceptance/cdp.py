@@ -16,7 +16,6 @@ import time
 
 from urllib.parse import urlsplit
 
-DEFAULT_ENDPOINT = "127.0.0.1:9222"
 CONNECT_TIMEOUT_S = 3.0
 CALL_TIMEOUT_S = 5.0
 MAX_MESSAGE = 8 * 1024 * 1024  # bytes of one WebSocket message
@@ -253,7 +252,7 @@ def _open(connector, host, port, origin):
     return _attach(WebSocket(connector(host, port, CONNECT_TIMEOUT_S)), host_header, match.group("path"), deadline, origin)
 
 
-def make_open_page(endpoint=DEFAULT_ENDPOINT, connector=connect_socket):
+def make_open_page(endpoint, connector=connect_socket):
     """``open_page(origin)``: the handle on the one tab whose main document has that origin. Raises when there is none or several."""
     host, port = parse_endpoint(endpoint)
 

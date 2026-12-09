@@ -83,6 +83,9 @@ def _factory(args, given):
     return lambda *a: process.ServerSession(*a, command=command)
 
 
+ENDPOINT_HELP = "HOST:PORT of the dedicated test browser's DevTools endpoint; there is no default, so a run never reaches another browser by omission"
+
+
 def _build():
     parser = argparse.ArgumentParser(prog="acceptance", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -115,7 +118,7 @@ def _build():
     p.add_argument("--config", required=True, help="the test configuration")
     p.add_argument("--work-dir", required=True, help="a private directory: the server's home and working directory")
     p.add_argument("--audit-log", required=True)
-    p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
+    p.add_argument("--cdp-endpoint", required=True, help=ENDPOINT_HELP)
     server_option(p)
     p.add_argument("tool", choices=VALUE_FREE_TOOLS)
     p.add_argument("arguments", nargs="?", default="{}", help="the tool's arguments as one JSON object")
@@ -125,7 +128,7 @@ def _build():
     p.add_argument("--config", required=True, help="the test configuration")
     p.add_argument("--work-dir", required=True, help="a private directory: the servers' home and working directory")
     p.add_argument("--audit-log", required=True)
-    p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
+    p.add_argument("--cdp-endpoint", required=True, help=ENDPOINT_HELP)
     server_option(p)
     p.add_argument("--tag", help="b1, c1 and cleanup: the run's tag, letters, digits and dashes (it ends the titles of the items B1 and C1 create)")
     p = sub.add_parser("control", help="B1, B2: compare the backend's own item JSON on standard input with the synthetic values (no value printed)")
@@ -142,6 +145,7 @@ def _build():
     p.add_argument("--config", required=True, help="the test configuration")
     p.add_argument("--audit-log", required=True)
     p.add_argument("--log-dir", required=True, help="a new directory for the run's stream, errors and exit status")
+    p.add_argument("--cdp-endpoint", required=True, help=ENDPOINT_HELP)
     server_option(p)
     p = sub.add_parser("profile-check", help="T9: search the form history and password store of a browser profile directory")
     p.add_argument("--from", dest="start", type=float, required=True)
@@ -150,7 +154,7 @@ def _build():
     p = sub.add_parser("parallel", help="A7: two parallel login calls from two sessions, then a sequential round (JSON verdict)")
     p.add_argument("--config", required=True, help="the test configuration")
     p.add_argument("--work-dir", required=True, help="an empty private directory for the audit logs")
-    p.add_argument("--cdp-endpoint", default="127.0.0.1:9222")
+    p.add_argument("--cdp-endpoint", required=True, help=ENDPOINT_HELP)
     p.add_argument("--origin", action="append", help="one per session (default: origins A and B of the site)")
     server_option(p)
     return parser
@@ -265,7 +269,7 @@ def _probe(args, runner=None):
 
     runner = runner or process.run_probe
     mcp_file = os.path.join(os.path.abspath(args.log_dir), "mcp.json")
-    mcp = probe.mcp_config(os.path.abspath(args.config), os.path.abspath(args.audit_log), _server_command(args))
+    mcp = probe.mcp_config(os.path.abspath(args.config), os.path.abspath(args.audit_log), args.cdp_endpoint, _server_command(args))
     status = runner(probe.client_argv(args.client, args.model, os.path.abspath(args.settings), mcp_file), os.path.abspath(args.cwd),
                     os.path.abspath(args.log_dir), mcp, probe.TIMEOUT_S)
     print("client exit status %d; files in %s" % (status, os.path.abspath(args.log_dir)))
