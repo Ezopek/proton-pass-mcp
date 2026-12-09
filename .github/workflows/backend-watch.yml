@@ -88,11 +88,14 @@ jobs:
           set -euo pipefail
           open=false
           [ -s "$RUNNER_TEMP/issue-number" ] && open=true
+          # The latest upstream release is compared with the upstream base of the pinned fork tag (v5.6.0-ezop.1 -> v5.6.0).
+          pinned=$(jq -er '.tag | sub("-ezop\\.[0-9]+$"; "")' backend.lock.json)
           go run ./tools/backendwatch \
+            --pinned-tag "$pinned" \
             --latest-tag "$(cat "$RUNNER_TEMP/latest-tag")" \
             --latest-url "$(cat "$RUNNER_TEMP/latest-url")" \
             --govulncheck "$RUNNER_TEMP/govulncheck.json" \
-            --issue-open "$open" \
+            --issue-open="$open" \
             --body-file "$RUNNER_TEMP/body.md" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             > "$RUNNER_TEMP/action"

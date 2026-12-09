@@ -4,7 +4,7 @@ The adopted backend, behind the same Core, permissions and receipts. Three kinds
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
 checks of the released binary (2026-11-29, "Observed checks"), and the **live observations** against the dedicated Proton
 development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for this release v5.6.0-ezop.1). Statements marked "source" below were written before the live run and were not rewritten;
-the live section says which of them the run confirmed. The official pass-cli backend and its tests are unchanged and remain the reference.
+the live section says which of them the run confirmed. The official pass-cli backend of the earlier Python server was removed with that server; mentions of it below are history.
 The MCP server (see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see [tools.md](tools.md)): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
