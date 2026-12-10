@@ -88,6 +88,7 @@ func (t target) verify(files map[string][]byte, version string, p backendlock.Pl
 	expected := []string{
 		top + "LICENSE", top + "README.md", top + "THIRD_PARTY_NOTICES",
 		top + "proton-pass-mcp" + t.exe, top + "backend/proton" + t.exe,
+		top + "docs/linux.md", top + "docs/windows.md",
 	}
 	have := map[string]bool{}
 	for name := range files {
@@ -100,6 +101,12 @@ func (t target) verify(files map[string][]byte, version string, p backendlock.Pl
 		delete(have, name)
 		if len(files[name]) == 0 {
 			return fmt.Errorf("%s is empty", name)
+		}
+	}
+	// The docs directory holds every page of the repository's docs/, so any file under it is fine.
+	for name := range have {
+		if strings.HasPrefix(name, top+"docs/") {
+			delete(have, name)
 		}
 	}
 	if len(have) != 0 {

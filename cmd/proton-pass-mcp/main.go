@@ -24,7 +24,7 @@ import (
 )
 
 // version is set at build time: -ldflags "-X main.version=1.2.3".
-var version = "0.1.0-dev"
+var version = "0.0.0-dev"
 
 const (
 	defaultConfig   = "~/.config/proton-pass-mcp/config.json"
