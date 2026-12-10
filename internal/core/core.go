@@ -34,14 +34,18 @@ var (
 	PermissionDenied    = Triple{"denied", "permission_denied", "contact_operator"}
 	SessionUnavailable  = Triple{"unavailable", "session_unavailable", "contact_operator"}
 	UpstreamUnavailable = Triple{"unavailable", "upstream_unavailable", "contact_operator"}
-	SchemaMismatch      = Triple{"unavailable", "schema_mismatch", "inspect_capability"}
-	FieldMissing        = Triple{"unavailable", "field_missing", "correct_request"}
-	ScopeFailure        = Triple{"unavailable", "scope_denied", "inspect_capability"}
-	ResourceUnavailable = Triple{"unavailable", "resource_limit", "narrow_scope"}
-	ResourceIncomplete  = Triple{"incomplete", "resource_limit", "narrow_scope"}
-	FailedRejected      = Triple{"failed", "upstream_rejected", "correct_request"}
-	UncertainWrite      = Triple{"uncertain_write", "commit_unknown", "contact_operator"}
-	CoverageUnknown     = Triple{"incomplete", "coverage_unknown", "inspect_capability"}
+	// The pre-start checks of the runner refused: the session directory's owner and permissions, the backend file, or its pinned hash.
+	SessionDirectoryRefused = Triple{"unavailable", "session_directory_refused", "fix_permissions"}
+	ExecutableRefused       = Triple{"unavailable", "executable_refused", "fix_permissions"}
+	ExecutableHashMismatch  = Triple{"unavailable", "executable_hash_mismatch", "reinstall_backend"}
+	SchemaMismatch          = Triple{"unavailable", "schema_mismatch", "inspect_capability"}
+	FieldMissing            = Triple{"unavailable", "field_missing", "correct_request"}
+	ScopeFailure            = Triple{"unavailable", "scope_denied", "inspect_capability"}
+	ResourceUnavailable     = Triple{"unavailable", "resource_limit", "narrow_scope"}
+	ResourceIncomplete      = Triple{"incomplete", "resource_limit", "narrow_scope"}
+	FailedRejected          = Triple{"failed", "upstream_rejected", "correct_request"}
+	UncertainWrite          = Triple{"uncertain_write", "commit_unknown", "contact_operator"}
+	CoverageUnknown         = Triple{"incomplete", "coverage_unknown", "inspect_capability"}
 	// CoverageOneTitle is exactly one observed title match under unknown coverage: usable, uniqueness and absence stay unknown.
 	CoverageOneTitle = Triple{"incomplete", "coverage_unknown", "none"}
 	OTPExpiring      = Triple{"unavailable", "otp_expiring", "none"}
@@ -85,8 +89,11 @@ type Options struct {
 	Host          *contract.HostIdentity
 	ConfigLocator string
 	Port          Port
-	Contracts     []*contract.Contract
-	Limits        contract.Limits
+	// Preflight runs the runner's pre-start checks for (executable, session directory) without starting the backend and
+	// returns "" when they pass, else the code of the check that refused. Nil: no check (a core with no real runner).
+	Preflight func(executable, sessionDirectory string) string
+	Contracts []*contract.Contract
+	Limits    contract.Limits
 	// MinOTPValiditySeconds is the minimum validity of a TOTP code (login and run_with_secret use it).
 	MinOTPValiditySeconds int
 	Now                   func() time.Time // wall clock of the receipts; default time.Now
@@ -251,6 +258,9 @@ func (c *Core) run(operation string, args map[string]any, st *callState, o CallO
 		}
 	}
 	if operation == "status" {
+		if err := c.preflight(snap); err != nil {
+			return nil, err
+		}
 		return c.receipt(operation, OK, Receipt{"scope": c.scope(snap)}), nil
 	}
 	if err := c.checkScope(operation, req, snap); err != nil { // step 5
@@ -261,6 +271,9 @@ func (c *Core) run(operation string, args map[string]any, st *callState, o CallO
 	}
 	k, err := c.eligible(operation, req, snap) // step 6
 	if err != nil {
+		return nil, err
+	}
+	if err := c.preflight(snap); err != nil { // the runner's own checks, named instead of a bare upstream failure
 		return nil, err
 	}
 	switch {
@@ -276,6 +289,22 @@ func (c *Core) run(operation string, args map[string]any, st *callState, o CallO
 		return c.fill(req, snap, k, st)
 	}
 	return c.read(operation, req, snap, k, st)
+}
+
+// preflight refuses with the code of the runner's pre-start check that fails. It does nothing for a core with no backend bound.
+func (c *Core) preflight(s config.Snapshot) error {
+	if c.opts.Preflight == nil || c.opts.Port == nil || c.opts.Host == nil {
+		return nil
+	}
+	switch c.opts.Preflight(s.Session.Executable, s.Session.Directory) {
+	case "":
+		return nil
+	case "session_directory_refused":
+		return refuse(SessionDirectoryRefused)
+	case "executable_hash_mismatch":
+		return refuse(ExecutableHashMismatch)
+	}
+	return refuse(ExecutableRefused)
 }
 
 func (c *Core) snapshot() (config.Snapshot, error) {

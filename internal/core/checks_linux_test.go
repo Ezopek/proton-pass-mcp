@@ -36,8 +36,9 @@ var (
 		"capability_disabled", "permission_denied", "session_unavailable", "upstream_unavailable",
 		"schema_mismatch", "field_missing", "resource_limit", "coverage_unknown", "upstream_rejected", "commit_unknown",
 		"browser_required", "no_matching_login", "no_fields", "origin_changed", "snapshot_changed", "otp_expiring",
-		"title_mismatch", "title_not_unique", "form_not_submittable", "mailbox_not_unique", "no_totp", "spawn_failed", "timeout")
-	gdVocabNext = gdSet("none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope")
+		"title_mismatch", "title_not_unique", "form_not_submittable", "mailbox_not_unique", "no_totp", "spawn_failed", "timeout",
+		"session_directory_refused", "executable_refused", "executable_hash_mismatch")
+	gdVocabNext = gdSet("none", "correct_request", "contact_operator", "inspect_capability", "narrow_scope", "fix_permissions", "reinstall_backend")
 )
 
 var gdObservedAtShape = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)

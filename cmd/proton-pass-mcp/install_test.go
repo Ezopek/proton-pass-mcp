@@ -77,8 +77,9 @@ func TestTheInstallCommandServesTheSessionFromAnotherDirectory(t *testing.T) {
 		t.Errorf("tools %v", names)
 	}
 	rc := statusReceipt(t, replies[2])
-	scope, _ := rc["scope"].(map[string]any)
-	if rc["outcome"] != "ok" || len(scope) != 1 || scope["example-vault"] == nil {
+	// The example names a session directory that does not exist, which the backend's pre-start checks refuse: status says so
+	// instead of answering ok.
+	if rc["outcome"] != "unavailable" || rc["code"] != "session_directory_refused" || rc["next_action"] != "fix_permissions" {
 		t.Errorf("status %v", rc)
 	}
 	data, err := os.ReadFile(audit)
@@ -87,7 +88,7 @@ func TestTheInstallCommandServesTheSessionFromAnotherDirectory(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 	var line map[string]any
-	if len(lines) != 1 || json.Unmarshal([]byte(lines[0]), &line) != nil || line["tool"] != "status" || line["code"] != "none" {
+	if len(lines) != 1 || json.Unmarshal([]byte(lines[0]), &line) != nil || line["tool"] != "status" || line["code"] != "session_directory_refused" {
 		t.Errorf("audit %q", data)
 	}
 	if info, err := os.Stat(audit); err != nil {
