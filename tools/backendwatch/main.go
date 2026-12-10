@@ -12,8 +12,13 @@
 //
 // Anything it cannot read is an error with exit code 1 and no action.
 //
+// With --issue-body-file (the body of the open issue) and --comment-file, an update whose latest release or
+// vulnerability list differs from what that body records also writes a short comment to --comment-file.
+// An unchanged result writes none.
+//
 //	backendwatch --latest-tag TAG --latest-url URL --govulncheck FILE
 //	             --issue-open=BOOL --body-file FILE [--pinned-tag TAG] [--run-url URL]
+//	             [--issue-body-file FILE --comment-file FILE]
 package main
 
 import (
@@ -24,6 +29,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -89,6 +95,81 @@ func Body(in Input) string {
 	return b.String()
 }
 
+var (
+	recordedLatest = regexp.MustCompile("(?m)^- \\*\\*Latest release:\\*\\* `([^`]+)`")
+	recordedVuln   = regexp.MustCompile("(?m)^  - `([^`]+)` \\(https://pkg.go.dev/vuln/")
+)
+
+// Recorded reads the latest release and the vulnerability IDs back from the
+// body of an issue that Body wrote. ok is false when the body does not record a
+// latest release (edited by hand, or not written by this tool).
+func Recorded(body string) (latest string, ids []string, ok bool) {
+	m := recordedLatest.FindStringSubmatch(body)
+	if m == nil {
+		return "", nil, false
+	}
+	for _, v := range recordedVuln.FindAllStringSubmatch(body, -1) {
+		ids = append(ids, v[1])
+	}
+	slices.Sort(ids)
+	return m[1], slices.Compact(ids), true
+}
+
+// Comment is the short note to post on the open issue when the result differs
+// from what its body records, or "" when it does not differ. A body that
+// records nothing readable counts as a different result.
+func Comment(in Input, oldBody string) string {
+	oldLatest, oldIDs, ok := Recorded(oldBody)
+	var changes []string
+	if !ok {
+		changes = append(changes, "the issue did not record a readable result before")
+	}
+	if !ok || oldLatest != in.LatestTag {
+		changes = append(changes, fmt.Sprintf("latest upstream release: `%s`", in.LatestTag))
+	}
+	added, removed := diff(oldIDs, in.Findings)
+	if len(added) > 0 {
+		changes = append(changes, "vulnerabilities added: "+codeList(added))
+	}
+	if len(removed) > 0 {
+		changes = append(changes, "vulnerabilities removed: "+codeList(removed))
+	}
+	if ok && oldLatest == in.LatestTag && len(added) == 0 && len(removed) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("The weekly check has a new result; the issue body is updated.\n\n")
+	for _, c := range changes {
+		fmt.Fprintf(&b, "- %s\n", c)
+	}
+	if in.RunURL != "" {
+		fmt.Fprintf(&b, "\nChecked by %s\n", in.RunURL)
+	}
+	return b.String()
+}
+
+func diff(old, now []string) (added, removed []string) {
+	for _, id := range now {
+		if !slices.Contains(old, id) {
+			added = append(added, id)
+		}
+	}
+	for _, id := range old {
+		if !slices.Contains(now, id) {
+			removed = append(removed, id)
+		}
+	}
+	return added, removed
+}
+
+func codeList(ids []string) string {
+	q := make([]string, len(ids))
+	for i, id := range ids {
+		q[i] = "`" + id + "`"
+	}
+	return strings.Join(q, ", ")
+}
+
 // Findings reads the JSON stream of `govulncheck -format json` and returns the
 // IDs of the vulnerabilities it reports as findings, sorted and unique. It
 // fails on a stream that is not complete govulncheck output, so that a scan
@@ -149,6 +230,8 @@ func run(args []string, stdout, stderr io.Writer, lock *backendlock.Lock) int {
 	open := fs.Bool("issue-open", false, "whether the issue is open now")
 	bodyFile := fs.String("body-file", "", "where to write the issue body (create and update)")
 	runURL := fs.String("run-url", "", "URL of the run, for the text")
+	issueBody := fs.String("issue-body-file", "", "file with the body of the open issue (enables the comment)")
+	commentFile := fs.String("comment-file", "", "where to write the comment for a changed result (update only)")
 	if err := fs.Parse(args); err != nil {
 		return fail(stderr, 2, err.Error())
 	}
@@ -163,10 +246,22 @@ func run(args []string, stdout, stderr io.Writer, lock *backendlock.Lock) int {
 	if err != nil {
 		return fail(stderr, 1, err.Error())
 	}
-	action, body := Decide(Input{
+	in := Input{
 		PinnedTag: *pinned, LatestTag: *latest, LatestURL: *latestURL, Findings: findings,
 		IssueOpen: *open, RunURL: *runURL, PinnedRepo: lock.Repo,
-	})
+	}
+	action, body := Decide(in)
+	if action == ActionUpdate && *issueBody != "" && *commentFile != "" {
+		old, err := os.ReadFile(*issueBody)
+		if err != nil {
+			return fail(stderr, 1, err.Error())
+		}
+		if c := Comment(in, string(old)); c != "" {
+			if err := os.WriteFile(*commentFile, []byte(c), 0o600); err != nil {
+				return fail(stderr, 1, err.Error())
+			}
+		}
+	}
 	if body != "" {
 		if err := os.WriteFile(*bodyFile, []byte(body), 0o600); err != nil {
 			return fail(stderr, 1, err.Error())
