@@ -40,6 +40,7 @@ func archive(t *testing.T, dir string, tg target, mutate func(map[string]string)
 	files := map[string]string{
 		top + "LICENSE": "l", top + "README.md": "r", top + "THIRD_PARTY_NOTICES": notices,
 		top + "proton-pass-mcp" + tg.exe: "server", top + "backend/proton" + tg.exe: backends[tg.platform],
+		top + "docs/linux.md": "d", top + "docs/windows.md": "d",
 	}
 	if mutate != nil {
 		mutate(files)

@@ -57,7 +57,7 @@ jobs:
         run: |
           check=$(mktemp -d)
           tar -xzf dist/*_linux_amd64.tar.gz -C "$check"
-          "$check"/*/proton-pass-mcp -help
+          scripts/smoke-archive.sh "$(echo "$check"/*)" "${GITHUB_REF_NAME#v}"
           (cd dist && sha256sum -c SHA256SUMS)
 
       - name: Attest the archives

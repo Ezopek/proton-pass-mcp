@@ -67,6 +67,7 @@ for os in linux windows; do
     --backend-name "$backend_name" --goos "$os" --downloads "$stage/$os.downloads" \
     --goroot "$(go env GOROOT)" --out "$dir/THIRD_PARTY_NOTICES"
   cp LICENSE README.md "$dir/"
+  cp -r docs "$dir/docs"
 
   if [ "$os" = linux ]; then
     tar -C "$stage" -czf "$out/$name.tar.gz" "$name"
