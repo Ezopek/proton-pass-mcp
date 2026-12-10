@@ -15,8 +15,18 @@ go run ./tools/backendfetch --target . --platform windows/amd64
    `Get-FileHash -Algorithm SHA256 .\proton-pass-mcp_<version>_windows_amd64.zip` must equal its line in `SHA256SUMS`.
 2. Unpack it **under your user profile**, for example `C:\Users\<you>\proton-pass-mcp`. The archive holds `proton-pass-mcp.exe`
    and `backend\proton.exe` (the pinned backend, a fork of `proton-cli`; the server runs it only when its SHA-256 equals the pin in the program).
-3. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`. Only you (and
-   `SYSTEM` and `Administrators`) may have access to it; a directory made inside your profile has that by default.
+3. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`, and make it
+   private from the start. Do not rely on what it inherits: a grant that a parent folder passes down (for example one a sandboxing tool adds to a
+   folder of your profile such as `.local`) makes the server refuse it. In PowerShell, with SIDs so that it works on any Windows language
+   (`S-1-5-18` is `SYSTEM`, `S-1-5-32-544` is `Administrators`):
+
+   ```powershell
+   $dir = "C:\Users\<you>\proton-pass-session"
+   New-Item -ItemType Directory -Path $dir | Out-Null
+   icacls $dir /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+   ```
+
+   If `backend\proton.exe` lies in a folder that passes a grant down, do the same for the folder that holds it (step 2).
 4. Copy `examples\config.example.json`, set `session.directory` to the session directory and `session.executable` to the full path of
    `backend\proton.exe`, and give the vaults their permissions as in [configuration.md](configuration.md).
 5. Register the server with your MCP client as the command `C:\Users\<you>\proton-pass-mcp\proton-pass-mcp.exe` with the argument `--config`
@@ -43,7 +53,11 @@ go run ./tools/backendfetch --target . --platform windows/amd64
 
 ## 2. What the server checks, and what it refuses
 
-The server refuses to start the backend, with a fixed code and no path, when any of these is false:
+The server refuses to start the backend, with a fixed code and no path, when any of these is false. `status` runs the same checks without
+starting the backend and does not answer `ok` when one fails; a tool that needs the backend gets the same code, with the next action
+`fix_permissions` (`reinstall_backend` for the pin), and the audit line holds that code. The session directory, its parent directories, the backend directory in it and
+everything in them give `session_directory_refused`; the backend file and its parent directories give `executable_refused`;
+a wrong SHA-256 gives `executable_hash_mismatch`. The server never repairs a permission itself.
 
 - All paths are absolute drive paths (`C:\...`), written in their normal form, without UNC (`\\host\share`), `\\?\`, `/`, `..`, streams
   (`:name`), junctions or symbolic links; the backend file ends in `.exe`.
@@ -64,7 +78,7 @@ The backend runs with an environment built from scratch (`APPDATA` and `LOCALAPP
 `PROTON_*` constants), without a window, inside a Job Object: when the call ends, the deadline passes or an output limit is crossed, the whole process
 tree is killed.
 
-A server started without `SystemRoot` in its environment gets `upstream_unavailable` from the backend: when you start it from a tool that builds
+A server started without `SystemRoot` in its environment passes these checks (`status` is `ok`) and gets `upstream_unavailable` from the backend: when you start it from a tool that builds
 the environment itself, pass `SystemRoot` on.
 
 ## 3. Limits

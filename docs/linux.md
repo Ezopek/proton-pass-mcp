@@ -36,7 +36,10 @@ export PPM_SESSION="$HOME/.local/share/proton-pass-mcp/session"
 mkdir -p -m 700 "$PPM_SESSION"
 ```
 
-The server refuses a session directory that is not owned by you with mode `0700`.
+The server refuses a session directory that is not owned by you with mode `0700`: `status` and every tool that needs the backend then answer
+`unavailable` / `session_directory_refused` with the next action `fix_permissions` (not `upstream_unavailable`). Fix it with `chmod 700 "$PPM_SESSION"`;
+the server never changes the mode itself. A backend file that others can write gives `executable_refused`, a file that is not the pinned build
+`executable_hash_mismatch`.
 
 **3. Sign the backend in**
 
@@ -76,7 +79,7 @@ Every permission is off until the file turns it on. Use absolute paths. The file
 claude mcp add --transport stdio --scope user proton-pass -- "$PPM_DIR/proton-pass-mcp"
 ```
 
-Call the `status` tool: it lists the vaults and their permissions as the configuration sets them. It reads the configuration only and does not start or check the backend; check the backend's hash against `backend.lock.json` of the repository ([link](https://github.com/Ezopek/proton-pass-mcp/blob/main/backend.lock.json)) yourself (`sha256sum "$PPM_DIR/backend/proton"`).
+Call the `status` tool: it lists the vaults and their permissions as the configuration sets them. It also runs the server's pre-start checks of the session directory and the backend file, including its pinned hash, without starting the backend, and says which one fails (`session_directory_refused`, `executable_refused`, `executable_hash_mismatch`); `ok` does not show that the backend is signed in. To see the hash yourself, compare it with `backend.lock.json` of the repository ([link](https://github.com/Ezopek/proton-pass-mcp/blob/main/backend.lock.json)) yourself (`sha256sum "$PPM_DIR/backend/proton"`).
 
 **Updating**
 
