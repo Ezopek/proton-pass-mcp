@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are published only as GitHub Releases; there is no changelog file. No release has been published yet.
+Releases are published only as GitHub Releases; there is no changelog file.
 
 1. Pushing a tag `vX.Y.Z` on a commit of `main` starts `.github/workflows/release.yml`. It refuses any other tag form and any commit that is
    not on `main`.
