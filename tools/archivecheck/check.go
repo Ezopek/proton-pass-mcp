@@ -33,6 +33,8 @@ var targets = []target{
 	{platform: "windows/amd64", suffix: "zip", exe: ".exe",
 		// The Windows Backend carries a replacement of winhello and a self-updater that the Linux one does not link.
 		notices: []string{"github.com/ProtonMail/winhello", "github.com/minio/selfupdate"}},
+	{platform: "darwin/arm64", suffix: "tar.gz"},
+	{platform: "darwin/amd64", suffix: "tar.gz"},
 }
 
 // Check verifies the release directory.
@@ -88,7 +90,7 @@ func (t target) verify(files map[string][]byte, version string, p backendlock.Pl
 	expected := []string{
 		top + "LICENSE", top + "README.md", top + "THIRD_PARTY_NOTICES",
 		top + "proton-pass-mcp" + t.exe, top + "backend/proton" + t.exe,
-		top + "docs/linux.md", top + "docs/windows.md",
+		top + "docs/linux.md", top + "docs/windows.md", top + "docs/macos.md",
 	}
 	have := map[string]bool{}
 	for name := range files {
@@ -254,7 +256,7 @@ func checkSums(file string, sums map[string]string) error {
 		seen[name] = true
 	}
 	if len(seen) != len(sums) {
-		return errors.New("SHA256SUMS does not cover both archives")
+		return errors.New("SHA256SUMS does not cover every archive")
 	}
 	return nil
 }

@@ -2,8 +2,8 @@
 //
 //	archivecheck --version X.Y.Z DIR
 //
-// It fails unless DIR holds exactly the two archives and SHA256SUMS, SHA256SUMS
-// covers both archives and matches them, each archive holds exactly the expected
+// It fails unless DIR holds exactly the four archives and SHA256SUMS, SHA256SUMS
+// covers all of them and matches them, each archive holds exactly the expected
 // files under one top directory, the Backend in it is the file the lock pins,
 // and the Windows THIRD_PARTY_NOTICES names the modules that only that
 // Backend carries.
