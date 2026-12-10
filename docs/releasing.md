@@ -30,11 +30,13 @@ acceptance on the current minor, and (c) no breaking change is planned. Versions
    and only a tag push does. It refuses any other tag form and any commit that is not on `main`.
 2. The binary version comes only from the tag, without the `v` (tag `v0.2.0` gives `0.2.0`): `scripts/release.sh X.Y.Z dist` passes it with
    `-X main.version`. The source default is `0.0.0-dev`.
-3. `scripts/release.sh` builds, for `linux/amd64` (`tar.gz`) and `windows/amd64` (`zip`), the archive `proton-pass-mcp_<version>_<os>_<arch>`
+3. `scripts/release.sh` builds, for `linux/amd64`, `darwin/arm64` and `darwin/amd64` (`tar.gz`) and `windows/amd64` (`zip`), the archive `proton-pass-mcp_<version>_<os>_<arch>`
    holding one directory of the same name with the server, the locked backend (`tools/backendfetch`), `LICENSE`, `README.md`,
    `THIRD_PARTY_NOTICES` (`tools/notices`) and `docs/`. It writes `SHA256SUMS` beside the archives and ends with `tools/archivecheck`.
 4. The workflow runs `scripts/smoke-archive.sh` on the Linux archive: `-help`, then `initialize`, which must report a `serverInfo.version`
-   equal to the tag without `v`. It then checks `SHA256SUMS`, attaches a build provenance attestation to both archives and creates a **draft**
+   equal to the tag without `v`. The darwin archives cannot run on the Linux runner; the workflow checks that their server and backend are
+   Mach-O files of the right architecture (`tools/archivecheck` has already checked layout and hashes). It then checks `SHA256SUMS`, attaches a
+   build provenance attestation to every archive and creates a **draft**
    release. Its notes are a one-line placeholder with `TODO`, not generated notes: a generated list holds pull request titles, which can carry
    internal identifiers.
 5. The maintainer replaces the placeholder with hand-written notes in English (template below), runs the checklist and publishes the draft.
@@ -54,14 +56,14 @@ No `#` headings, short.
 - Security: ... (advisory IDs, for example GO-2026-7052)
 
 **Backend:** proton-cli <version as in backend.lock.json> (<unchanged | changed: one line on what users notice>)
-**Platforms:** <supported platforms> (supported); <experimental platforms, if any> (experimental)
+**Platforms:** <supported platforms> (supported); <experimental platforms, if any, for example macOS> (experimental)
 **Update:** <"Replace the folder" or the manual steps>
 
 **Verify a download**
-- `sha256sum --ignore-missing -c SHA256SUMS` (Windows: compare `Get-FileHash -Algorithm SHA256 <file>` with its line)
+- `sha256sum --ignore-missing -c SHA256SUMS` (Windows: compare `Get-FileHash -Algorithm SHA256 <file>` with its line; macOS: compare `shasum -a 256 <file>`)
 - `gh attestation verify <archive> -R Ezopek/proton-pass-mcp`
 
-**Install:** [Linux](https://github.com/Ezopek/proton-pass-mcp/blob/vX.Y.Z/docs/linux.md) · [Windows](https://github.com/Ezopek/proton-pass-mcp/blob/vX.Y.Z/docs/windows.md)
+**Install:** [Linux](https://github.com/Ezopek/proton-pass-mcp/blob/vX.Y.Z/docs/linux.md) · [Windows](https://github.com/Ezopek/proton-pass-mcp/blob/vX.Y.Z/docs/windows.md) · [macOS](https://github.com/Ezopek/proton-pass-mcp/blob/vX.Y.Z/docs/macos.md) (experimental)
 
 This is a community project, not affiliated with or endorsed by Proton AG. Proton is a trademark of Proton AG.
 ```
@@ -77,5 +79,5 @@ This is a community project, not affiliated with or endorsed by Proton AG. Proto
 - The number matches the versioning rules above.
 - On a minor release, the Versioning section above still matches the maintainer's general standard.
 
-How to install from an archive: [linux.md](linux.md), [windows.md](windows.md). Building from source: [development.md](development.md). The
+How to install from an archive: [linux.md](linux.md), [windows.md](windows.md), [macos.md](macos.md). Building from source: [development.md](development.md). The
 pinned backend of an archive is described in [backend.md](backend.md).

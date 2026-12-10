@@ -1,6 +1,6 @@
 # Installing on Windows
 
-Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS and `arm64` are not supported.
+Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS is experimental ([macos.md](macos.md)); Windows on `arm64` is not supported.
 
 To build from source instead, see [development.md](development.md).
 
@@ -17,7 +17,7 @@ Download `proton-pass-mcp_<version>_windows_amd64.zip` and `SHA256SUMS` from the
 Get-FileHash -Algorithm SHA256 .\proton-pass-mcp_<version>_windows_amd64.zip
 ```
 
-must equal the line of that archive in `SHA256SUMS` (the file also lists the Linux archive, which you did not download; ignore its line). Then
+must equal the line of that archive in `SHA256SUMS` (the file also lists the other archives, which you did not download; ignore their lines). Then
 check the attestation, which shows that this repository's release workflow built the archive:
 
 ```powershell
