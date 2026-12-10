@@ -2,7 +2,7 @@
 
 Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS and `arm64` are not supported.
 
-No release is published yet. To build from source instead of unpacking an archive, run this in PowerShell in a clone of the repository (Go installed), then use the repository folder as the unpacked archive in the steps below:
+Install from the release archive (steps below). As the alternative, build from source: run this in PowerShell in a clone of the repository (Go installed), then use the repository folder as the unpacked archive in the steps below:
 
 ```powershell
 go build -o proton-pass-mcp.exe ./cmd/proton-pass-mcp

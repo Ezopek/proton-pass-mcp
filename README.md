@@ -49,10 +49,9 @@ The reasons and the details are in [docs/tools.md](docs/tools.md). Use a dedicat
 
 ## Install
 
-Platforms: `linux/amd64` and `windows/amd64`, nothing else; the pinned backend is locked for these two only. Linux is accepted against live
-accounts; see [docs/linux.md](docs/linux.md). Windows is built, and its checks run in CI, but its acceptance against a live account is still
-to come before `v0.1.0`; see [docs/windows.md](docs/windows.md). There is no published release yet, so for now you build it yourself. You
-need Go (the version in `go.mod`).
+Platforms: `linux/amd64` and `windows/amd64`, nothing else; the pinned backend is locked for these two only. Both are accepted against live
+accounts. The easiest way to install is a release archive, which holds the server and the pinned backend: [docs/linux.md](docs/linux.md) and
+[docs/windows.md](docs/windows.md) say how. The alternative is to build from source; you need Go (the version in `go.mod`).
 
 ```sh
 git clone https://github.com/Ezopek/proton-pass-mcp.git && cd proton-pass-mcp
@@ -62,8 +61,7 @@ go run ./tools/backendfetch --target .
 
 The second command downloads the one `proton-cli` release this version is pinned to, checks it against the hashes in `backend.lock.json`
 and installs it as `backend/proton` next to the server. The server refuses to start the backend if the file's SHA-256 is not the pinned one.
-When a release is published, its archives hold both files; [docs/linux.md](docs/linux.md) and [docs/windows.md](docs/windows.md) say how to
-install from one.
+The release archives hold both files; [docs/linux.md](docs/linux.md) and [docs/windows.md](docs/windows.md) say how to install from one.
 
 ## Sign in
 
