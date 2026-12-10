@@ -17,7 +17,7 @@ import (
 
 const ver = "0.1.0"
 
-var backends = map[string]string{"linux/amd64": "linux backend", "windows/amd64": "windows backend"}
+var backends = map[string]string{"linux/amd64": "linux backend", "windows/amd64": "windows backend", "darwin/arm64": "darwin arm64 backend", "darwin/amd64": "darwin amd64 backend"}
 
 func hexOf(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 
@@ -40,7 +40,7 @@ func archive(t *testing.T, dir string, tg target, mutate func(map[string]string)
 	files := map[string]string{
 		top + "LICENSE": "l", top + "README.md": "r", top + "THIRD_PARTY_NOTICES": notices,
 		top + "proton-pass-mcp" + tg.exe: "server", top + "backend/proton" + tg.exe: backends[tg.platform],
-		top + "docs/linux.md": "d", top + "docs/windows.md": "d",
+		top + "docs/linux.md": "d", top + "docs/windows.md": "d", top + "docs/macos.md": "d",
 	}
 	if mutate != nil {
 		mutate(files)
@@ -110,6 +110,10 @@ func TestARelease(t *testing.T) {
 	}{
 		{"without the backend", map[string]func(map[string]string){"linux/amd64": drop("backend/proton")}, "lacks"},
 		{"without the windows backend", map[string]func(map[string]string){"windows/amd64": drop("backend/proton.exe")}, "lacks"},
+		{"without the darwin arm64 backend", map[string]func(map[string]string){"darwin/arm64": drop("backend/proton")}, "lacks"},
+		{"with the darwin amd64 backend of another platform", map[string]func(map[string]string){"darwin/amd64": func(f map[string]string) {
+			f["proton-pass-mcp_0.1.0_darwin_amd64/backend/proton"] = backends["darwin/arm64"]
+		}}, "the lock pins"},
 		{"without the notices", map[string]func(map[string]string){"linux/amd64": drop("THIRD_PARTY_NOTICES")}, "lacks"},
 		{"with a stray file", map[string]func(map[string]string){"linux/amd64": func(f map[string]string) {
 			f[ver+"/stray"] = "x"

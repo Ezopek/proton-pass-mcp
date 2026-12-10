@@ -1,6 +1,6 @@
 name: release
 
-# Pushing a tag vX.Y.Z builds the Linux and Windows archives and creates a DRAFT
+# Pushing a tag vX.Y.Z builds the Linux, Windows and macOS archives and creates a DRAFT
 # release. The operator reviews the draft and publishes it. Runs only on
 # GitHub-hosted runners: this job has write access and must never run on one
 # that the operator hosts.
@@ -59,6 +59,25 @@ jobs:
           tar -xzf dist/*_linux_amd64.tar.gz -C "$check"
           scripts/smoke-archive.sh "$(echo "$check"/*)" "${GITHUB_REF_NAME#v}"
           (cd dist && sha256sum -c SHA256SUMS)
+
+      # The macOS archives cannot run on this runner. release.sh has checked their layout and hashes;
+      # here the server and the backend must be Mach-O files of the architecture in the archive name.
+      - name: Check the macOS archives
+        shell: bash
+        run: |
+          for arch in arm64 amd64; do
+            check=$(mktemp -d)
+            tar -xzf "dist/proton-pass-mcp_${GITHUB_REF_NAME#v}_darwin_${arch}.tar.gz" -C "$check"
+            want="arm64"
+            [ "$arch" = amd64 ] && want="x86_64"
+            for f in proton-pass-mcp backend/proton; do
+              kind=$(file -b "$check"/*/"$f")
+              case "$kind" in
+                "Mach-O 64-bit $want executable"*) ;;
+                *) echo "darwin_$arch $f is not a Mach-O $want executable: $kind" >&2; exit 1 ;;
+              esac
+            done
+          done
 
       - name: Attest the archives
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
