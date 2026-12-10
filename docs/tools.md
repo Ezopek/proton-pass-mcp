@@ -2,7 +2,7 @@
 
 The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message per line). Only `read_login` and `read_note` return a secret value; the seven management tools and the eight alias tools (below) change the vault and return receipts only (`create_alias`, `create_alias_contact` and the three alias listings also return addresses, which are personal data and not secrets). Every permission named here is set per vault in the configuration file, see [configuration.md](configuration.md).
 
-- `status`: which vaults it can use and which permissions are on for each, as the configuration sets them; it reads the configuration only and does not start or check the backend.
+- `status`: which vaults it can use and which permissions are on for each, as the configuration sets them; it re-reads the configuration and runs the backend runner's pre-start checks without starting the backend (the session directory's owner and permissions, on Windows its DACL and the backend directory in it, the backend file and its pinned hash). When one fails `status` answers `unavailable` with the code that names it (below) instead of `ok`, so `ok` shows that those checks pass, not that the backend is signed in or reachable.
 - `login(origin, item_id?, item_title?)`: fills and submits the sign-in page (a login form, or, with `fill_formless`, fields that sit in no form) of an already open browser tab with the saved credential. The model gets only
   a fixed result code (`ok`, `ambiguous`, `ambiguous_tab`, `browser_required`, `no_matching_login`, `no_fields`, `form_not_submittable`,
   `origin_changed`, `title_mismatch`, `title_not_unique`, `commit_unknown`, `cleanup_unverified`, `scope_denied`, ... as in `internal/fill` and `internal/core`).
@@ -112,6 +112,9 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   - **Result.** A receipt: `outcome`, `code`, `next_action` and, for a write, `change` (`made`, `none` or `unknown`), and for a create the new `item_id` and
     `vault` when the backend named it. Codes: `none` (done), `scope_denied`, `invalid_request` (bad arguments, an empty `fields` of an update),
     `permission_denied`, `session_unavailable`, `upstream_unavailable` (nothing was started or the backend could not run),
+    `session_directory_refused` (the session directory is not private: wrong owner, mode other than `0700`, on Windows a DACL that gives another principal access, a grant inherited from a parent folder included, or a loose backend directory in it; `next_action` is `fix_permissions`),
+    `executable_refused` (the backend file is missing, a link, writable by others or otherwise unusable; `fix_permissions`),
+    `executable_hash_mismatch` (the backend file is not the pinned build; `reinstall_backend`),
     `upstream_rejected` (outcome `failed`: the backend refused and nothing changed), `invalid_reason` (a `reason` that is not text), `unknown_operation`, `commit_unknown` (outcome `uncertain_write`: the write may or may not have
     happened; look with `search` before trying again, nothing is retried), `capability_disabled`, `resource_limit`, `audit_unavailable`.
     The audit line holds tool, vault, item id (for a create, the new id), outcome and code: never a value or a title.

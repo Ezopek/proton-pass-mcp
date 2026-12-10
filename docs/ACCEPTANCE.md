@@ -1041,8 +1041,9 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
    of L1 step 5 (`python3 -B -I acceptance config`, section 2.2, with `--executable` and `--session-dir` set to those two paths).
 2. Start the archive's server with `--config` of that file and `--audit-log` of a new file, as the client does, and call `status`.
    **Pass:** the result lists the vault with the permissions of the file; the call is one `ok` line in the audit log, and
-   `python3 -B -I acceptance scan` of the audit log and of the client's transcript finds no value. `status` reads the configuration only: it
-   does not start or check the backend, so it does not show that the backend is usable (the hash of the backend is L1 step 4).
+   `python3 -B -I acceptance scan` of the audit log and of the client's transcript finds no value. `status` runs the runner's pre-start checks (session
+   directory, backend file, pinned hash) without starting the backend, so `ok` shows that those pass, not that the backend is signed in or
+   reachable (the hash of the backend is also L1 step 4).
 
 ## 10. Windows (stage G11)
 
@@ -1075,8 +1076,10 @@ the server under test runs on Windows.
 
 **Run:** `status` with the server registered as in `docs/windows.md`.
 **Look at:** the `status` receipt.
-**Pass:** it reports the backend usable. The refusal of a loose session ACL, a loose backend file and a link is not a live step: `status`
-does not show it, and the tests of `internal/runner` on `windows-latest` (`TestASessionDirectoryWithALooseACLIsRefused` and its neighbours) are its evidence.
+**Pass:** it is `ok`: the session directory, the backend file and its pin passed the pre-start checks. A refusal shows as
+`session_directory_refused`, `executable_refused` or `executable_hash_mismatch` (see `docs/windows.md`, section 2). It is not a live step: the
+tests of `internal/runner` and `internal/core` on `windows-latest` (`TestASessionDirectoryWithALooseACLIsRefused` and
+`TestARefusedSessionDirectoryIsNamedByStatusAndByTheTools`) are the evidence.
 
 ### W3 - no command of `run_with_secret` outlives a call (operator)
 
