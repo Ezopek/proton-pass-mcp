@@ -9,8 +9,16 @@ import (
 
 // pinned holds the SHA-256 values of the fork release v5.6.0-ezop.1, typed in
 // full from its verification record (the executable values equal the raw
-// assets proton-cli_linux_amd64 and proton-cli_windows_amd64.exe).
+// assets proton-cli_{linux,darwin}_{amd64,arm64} and proton-cli_windows_amd64.exe).
 var pinned = map[string]struct{ archive, binary string }{
+	"darwin/amd64": {
+		archive: "4a110dd7a29e0267e52635a8ba4c38ca1c2a76801a62e7b813021b356bcf718d",
+		binary:  "a3ba7882d828bd64c852fe6faa55653206ce75fcd7631bbaaa8232b04d3b8a0d",
+	},
+	"darwin/arm64": {
+		archive: "1cec041c9b717f02848aec07efdfeb5914647eea369eb64c08760bbbb7bc3c73",
+		binary:  "a94513f8e3e501ac80be0702a6575cd543d8289aafbc4209f30b1946f439173c",
+	},
 	"linux/amd64": {
 		archive: "d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b",
 		binary:  "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29",
@@ -38,7 +46,7 @@ func TestEmbeddedLockPinsTheReleaseAndFetchEnforcesIt(t *testing.T) {
 				t.Fatalf("lock %+v, pinned %+v", p, want)
 			}
 			var archive, binary []byte
-			if platform == "linux/amd64" {
+			if platform != "windows/amd64" { // the tar.gz platforms share one layout
 				archive, binary = tarGz(t, linuxEntries()), linuxBinary
 			} else {
 				archive, binary = zipBytes(t, windowsEntries()), windowsBinary
