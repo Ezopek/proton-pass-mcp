@@ -2,20 +2,43 @@
 
 Native Windows (`windows/amd64`), with every tool of the server, `run_with_secret` included. macOS and `arm64` are not supported.
 
-Install from the release archive (steps below). As the alternative, build from source: run this in PowerShell in a clone of the repository (Go installed), then use the repository folder as the unpacked archive in the steps below:
+To build from source instead, see [development.md](development.md).
+
+## 1. Requirements
+
+`windows/amd64`, PowerShell and, for the attestation check, the GitHub CLI (`gh`). No Go toolchain is needed.
+
+## 2. Download and verify
+
+Download `proton-pass-mcp_<version>_windows_amd64.zip` and `SHA256SUMS` from the
+[release page](https://github.com/Ezopek/proton-pass-mcp/releases) into one directory. Check the checksum: the output of
 
 ```powershell
-go build -o proton-pass-mcp.exe ./cmd/proton-pass-mcp
-go run ./tools/backendfetch --target . --platform windows/amd64
+Get-FileHash -Algorithm SHA256 .\proton-pass-mcp_<version>_windows_amd64.zip
 ```
 
-## 1. Install
+must equal the line of that archive in `SHA256SUMS` (the file also lists the Linux archive, which you did not download; ignore its line). Then
+check the attestation, which shows that this repository's release workflow built the archive:
 
-1. Download the `proton-pass-mcp_<version>_windows_amd64.zip` archive and `SHA256SUMS` from the release. Check the archive:
-   `Get-FileHash -Algorithm SHA256 .\proton-pass-mcp_<version>_windows_amd64.zip` must equal its line in `SHA256SUMS`.
-2. Unpack it **under your user profile**, for example `C:\Users\<you>\proton-pass-mcp`. The archive holds `proton-pass-mcp.exe`
-   and `backend\proton.exe` (the pinned backend, a fork of `proton-cli`; the server runs it only when its SHA-256 equals the pin in the program).
-3. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`, and make it
+```powershell
+gh attestation verify .\proton-pass-mcp_<version>_windows_amd64.zip -R Ezopek/proton-pass-mcp
+```
+
+## 3. Unpack
+
+Unpack the archive into `%LOCALAPPDATA%\Programs`, so that you get `%LOCALAPPDATA%\Programs\proton-pass-mcp_<version>_windows_amd64`, **under
+your user profile**:
+
+```powershell
+Expand-Archive .\proton-pass-mcp_<version>_windows_amd64.zip -DestinationPath "$env:LOCALAPPDATA\Programs"
+```
+
+The directory holds `proton-pass-mcp.exe`, `backend\proton.exe` (the pinned backend, a fork of `proton-cli`; the server runs it only when its
+SHA-256 equals the pin in the program), `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES` and `docs\`. Below, `<dir>` stands for it.
+
+## 4. Sign in
+
+1. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`, and make it
    private from the start. Do not rely on what it inherits: a grant that a parent folder passes down (for example one a sandboxing tool adds to a
    folder of your profile such as `.local`) makes the server refuse it. In PowerShell, with SIDs so that it works on any Windows language
    (`S-1-5-18` is `SYSTEM`, `S-1-5-32-544` is `Administrators`):
@@ -26,17 +49,13 @@ go run ./tools/backendfetch --target . --platform windows/amd64
    icacls $dir /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
    ```
 
-   If `backend\proton.exe` lies in a folder that passes a grant down, do the same for the folder that holds it (step 2).
-4. Copy [`examples/config.example.json`](../examples/config.example.json) from the repository (the archive does not contain it), set `session.directory` to the session directory and `session.executable` to the full path of
-   `backend\proton.exe`, and give the vaults their permissions as in [configuration.md](configuration.md).
-5. Register the server with your MCP client as the command `C:\Users\<you>\proton-pass-mcp\proton-pass-mcp.exe` with the argument `--config`
-   and the path of the configuration file.
-6. Sign the backend in once, with the session directory as its application-data directory (the server does it for the backend on every
+   If `backend\proton.exe` lies in a folder that passes a grant down, do the same for the folder that holds it (step 3).
+2. Sign the backend in once, with the session directory as its application-data directory (the server does it for the backend on every
    call; for the one-time sign-in use the same setting by hand):
 
    ```powershell
    $env:APPDATA = "C:\Users\<you>\proton-pass-session"; $env:LOCALAPPDATA = $env:APPDATA
-   & "C:\Users\<you>\proton-pass-mcp\backend\proton.exe" account login
+   & "<dir>\backend\proton.exe" account login
    ```
 
    The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says
@@ -46,12 +65,32 @@ go run ./tools/backendfetch --target . --platform windows/amd64
    list the real pair and replace both in your copy:
 
    ```powershell
-   & "C:\Users\<you>\proton-pass-mcp\backend\proton.exe" pass vaults list --output=json
+   & "<dir>\backend\proton.exe" pass vaults list --output=json
    ```
 
    The session file appears under `proton-cli\sessions\` in that directory and not in your real `%APPDATA%`.
 
-## 2. What the server checks, and what it refuses
+## 5. Configure
+
+Copy the [example configuration](https://github.com/Ezopek/proton-pass-mcp/blob/main/examples/config.example.json) from the repository (the
+archive does not contain it), set `session.directory` to the session directory and `session.executable` to the full path of `<dir>\backend\proton.exe`,
+and give the vaults their permissions as in [configuration.md](configuration.md). Its `vault_id` and `share_id` are placeholders: replace them
+with the pair that the sign-in step lists.
+
+## 6. Connect a client
+
+Register the server with your MCP client as the command `<dir>\proton-pass-mcp.exe` with the argument `--config` and the path of the
+configuration file. Call the `status` tool to see the vaults and their permissions. For the `login` tool see [browser.md](browser.md) first.
+
+## 7. Update
+
+Read the release notes first. For a patch release the notes say "Replace the folder": unpack the new archive next to the old one, point the
+client command and `session.executable` at it, and start the server again. The session directory and the configuration stay. A minor release can
+have steps of its own; the notes list them.
+
+## 8. Limits
+
+### What the server checks, and what it refuses
 
 The server refuses to start the backend, with a fixed code and no path, when any of these is false. `status` runs the same checks without
 starting the backend and does not answer `ok` when one fails; a tool that needs the backend gets the same code, with the next action
@@ -81,7 +120,7 @@ tree is killed.
 A server started without `SystemRoot` in its environment passes these checks (`status` is `ok`) and gets `upstream_unavailable` from the backend: when you start it from a tool that builds
 the environment itself, pass `SystemRoot` on.
 
-## 3. Limits
+### Other limits
 
 - The audit log is a file in your profile; unlike on Linux its access is not checked (`--audit-log`: choose a path in your profile).
 - An 8.3 short name in a path (`RUNNER~1`) is refused as not real: write the long name.
