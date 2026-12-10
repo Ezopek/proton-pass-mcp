@@ -49,24 +49,15 @@ The reasons and the details are in [docs/tools.md](docs/tools.md). Use a dedicat
 
 ## Install
 
-Platforms: `linux/amd64` and `windows/amd64`, nothing else; the pinned backend is locked for these two only. Both are accepted against live
-accounts. The easiest way to install is a release archive, which holds the server and the pinned backend: [docs/linux.md](docs/linux.md) and
-[docs/windows.md](docs/windows.md) say how. The alternative is to build from source; you need Go (the version in `go.mod`).
-
-```sh
-git clone https://github.com/Ezopek/proton-pass-mcp.git && cd proton-pass-mcp
-go build -o proton-pass-mcp ./cmd/proton-pass-mcp
-go run ./tools/backendfetch --target .
-```
-
-The second command downloads the one `proton-cli` release this version is pinned to, checks it against the hashes in `backend.lock.json`
-and installs it as `backend/proton` next to the server. The server refuses to start the backend if the file's SHA-256 is not the pinned one.
-The release archives hold both files; [docs/linux.md](docs/linux.md) and [docs/windows.md](docs/windows.md) say how to install from one.
+Platforms: `linux/amd64` and `windows/amd64`, nothing else; the pinned backend is locked for these two only. Download the archive for your
+platform from [Releases](https://github.com/Ezopek/proton-pass-mcp/releases). Verify it with its checksum and its build attestation, as
+[docs/linux.md](docs/linux.md) and [docs/windows.md](docs/windows.md) describe. Then follow that page for the rest; to build from source
+instead, see [docs/development.md](docs/development.md).
 
 ## Sign in
 
 The backend keeps its saved sign-in in a directory of its own, the session directory; the server runs the backend with it. Make it private,
-then sign in once, in a terminal (Linux; for Windows see step 6 of [docs/windows.md](docs/windows.md), which also works with a backend built from source):
+then sign in once, in a terminal (Linux; for Windows see "Sign in" in [docs/windows.md](docs/windows.md), which also works with a backend built from source):
 
 ```sh
 export PPM_SESSION="$HOME/.local/share/proton-pass-mcp/session"
