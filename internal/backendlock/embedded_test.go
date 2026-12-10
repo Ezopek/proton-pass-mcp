@@ -12,6 +12,18 @@ import (
 type evidenceRow struct{ asset, archive, member, binary string }
 
 var evidence = map[string]evidenceRow{
+	"darwin/amd64": {
+		asset:   "proton-cli_5.6.0-ezop.1_darwin_amd64.tar.gz",
+		archive: "4a110dd7a29e0267e52635a8ba4c38ca1c2a76801a62e7b813021b356bcf718d",
+		member:  "proton",
+		binary:  "a3ba7882d828bd64c852fe6faa55653206ce75fcd7631bbaaa8232b04d3b8a0d",
+	},
+	"darwin/arm64": {
+		asset:   "proton-cli_5.6.0-ezop.1_darwin_arm64.tar.gz",
+		archive: "1cec041c9b717f02848aec07efdfeb5914647eea369eb64c08760bbbb7bc3c73",
+		member:  "proton",
+		binary:  "a94513f8e3e501ac80be0702a6575cd543d8289aafbc4209f30b1946f439173c",
+	},
 	"linux/amd64": {
 		asset:   "proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz",
 		archive: "d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b",
@@ -51,7 +63,7 @@ func TestEmbeddedLockMatchesTheEvidence(t *testing.T) {
 
 func TestEmbeddedLockNamesNoLauncherAndNoOtherPlatform(t *testing.T) {
 	raw := string(lockdata.Data)
-	for _, banned := range []string{"proton-cli.exe", "arm64", "darwin", "proton-cli_linux_amd64", "proton-cli_windows_amd64.exe"} {
+	for _, banned := range []string{"proton-cli.exe", "linux/arm64", "windows/arm64", "linux_arm64", "windows_arm64", "proton-cli_linux_amd64", "proton-cli_windows_amd64.exe"} {
 		if strings.Contains(raw, banned) {
 			t.Errorf("backend.lock.json must not mention %q", banned)
 		}

@@ -29,7 +29,7 @@ func TestThePinIsTheLinuxBinaryHashOfTheLock(t *testing.T) {
 	if l.Version != CommunityHost.Version || l.Platforms["windows/amd64"].BinarySHA256 == CommunityPin {
 		t.Error("the lock names another version, or both platforms share a hash")
 	}
-	if _, err := PinFor("darwin/arm64"); err == nil {
+	if _, err := PinFor("linux/arm64"); err == nil {
 		t.Error("a platform without a pin")
 	}
 }
