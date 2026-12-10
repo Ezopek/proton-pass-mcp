@@ -142,6 +142,8 @@ func (p *Port) Execute(req contract.PortRequest) contract.PortResult {
 type Binding struct {
 	NewRunner  RunnerFactory
 	NewAdapter AdapterFactory
+	// Preflight runs the runner's pre-start checks with the hash pin and returns "" or the code of the check that refused.
+	Preflight func(executable, sessionDirectory, pin string) string
 	// Warn receives WarningText when the setting is not applied; the default writes it to standard error.
 	Warn func(string)
 }
@@ -166,6 +168,9 @@ func BuildCore(s Settings, b Binding) *core.Core {
 			host := CommunityHost
 			opts.Host = &host
 			opts.Port = NewPort(pin, b.NewRunner, b.NewAdapter)
+			if b.Preflight != nil {
+				opts.Preflight = func(executable, directory string) string { return b.Preflight(executable, directory, pin) }
+			}
 			opts.Contracts = []*contract.Contract{CommunityContract()}
 		} else {
 			warn := b.Warn
