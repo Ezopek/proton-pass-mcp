@@ -1,3 +1,7 @@
+//go:build linux || windows
+
+// The refused-session fixture exists for the platforms that have a runner boundary; on macOS the boundary is not built yet.
+
 package core_test
 
 import (
