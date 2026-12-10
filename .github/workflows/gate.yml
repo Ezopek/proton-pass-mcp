@@ -11,8 +11,8 @@ concurrency:
   group: gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # The checks, on the two systems the server supports. The gate job below waits for
-  # both and fails when either does, so the required `gate` check covers them.
+  # The checks, on the systems the server builds for (macOS is experimental, arm64 only).
+  # The gate job below waits for all and fails when any does, so the required `gate` check covers them.
   go:
     name: go (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: [ubuntu-24.04, windows-latest, macos-latest]
     defaults:
       run:
         shell: bash
@@ -108,7 +108,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Go checks passed on both systems
+      - name: Go checks passed on every system
         if: ${{ !cancelled() }}
         env:
           GO_RESULT: ${{ needs.go.result }}
