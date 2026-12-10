@@ -72,5 +72,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+          # No generated notes: they list pull request titles, which carry
+          # internal identifiers. The notes are a placeholder that the
+          # maintainer replaces before publishing (docs/releasing.md).
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --notes "TODO: write the release notes before publishing. Delete this line." \
             dist/*.tar.gz dist/*.zip dist/SHA256SUMS
