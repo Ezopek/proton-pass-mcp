@@ -103,6 +103,11 @@ Once the server is connected and a vault allows it, ask your assistant in plain 
 The assistant calls `search` to find the item and `run_with_secret` to run the script. The password goes to the script and not to the
 assistant; the client asks you to approve the call.
 
+## Related projects
+
+- [proton-mail-mcp](https://github.com/Ezopek/proton-mail-mcp): an MCP server for Proton Mail.
+- [proton-calendar-mcp](https://github.com/Ezopek/proton-calendar-mcp): an MCP server for Proton Calendar.
+
 ## How this project is made
 
 Most commits are written and reviewed by AI coding agents, under the maintainer's direction and review rules. The maintainer decides what is
