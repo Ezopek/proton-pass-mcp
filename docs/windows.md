@@ -27,7 +27,7 @@ go run ./tools/backendfetch --target . --platform windows/amd64
    ```
 
    If `backend\proton.exe` lies in a folder that passes a grant down, do the same for the folder that holds it (step 2).
-4. Copy `examples\config.example.json`, set `session.directory` to the session directory and `session.executable` to the full path of
+4. Copy [`examples/config.example.json`](../examples/config.example.json) from the repository (the archive does not contain it), set `session.directory` to the session directory and `session.executable` to the full path of
    `backend\proton.exe`, and give the vaults their permissions as in [configuration.md](configuration.md).
 5. Register the server with your MCP client as the command `C:\Users\<you>\proton-pass-mcp\proton-pass-mcp.exe` with the argument `--config`
    and the path of the configuration file.
@@ -42,7 +42,7 @@ go run ./tools/backendfetch --target . --platform windows/amd64
    The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says
    verified.
 
-   The configuration's `vault_id` and `share_id` in `examples\config.example.json` are placeholders. With the same two variables set,
+   The configuration's `vault_id` and `share_id` in the [example configuration](../examples/config.example.json) are placeholders. With the same two variables set,
    list the real pair and replace both in your copy:
 
    ```powershell
