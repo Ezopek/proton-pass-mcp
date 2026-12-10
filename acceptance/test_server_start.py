@@ -18,6 +18,16 @@ class SplitCommand(unittest.TestCase):
         self.assertEqual(split_command(r'"C:\Program Files\ppm\ppm.exe" --flag', windows=True), [r"C:\Program Files\ppm\ppm.exe", "--flag"])
 
 
+class ShellStrippedQuotes(unittest.TestCase):
+    exe = r"C:\Users\Jane Doe\ppm\ppm.exe"
+
+    def test_path_with_spaces_without_quotes(self):
+        self.assertEqual(split_command(self.exe, windows=True, isfile=lambda p: p == self.exe), [self.exe])
+
+    def test_path_with_spaces_and_arguments(self):
+        self.assertEqual(split_command(self.exe + " --flag x", windows=True, isfile=lambda p: p == self.exe), [self.exe, "--flag", "x"])
+
+
 class ServerEnv(unittest.TestCase):
     def test_linux_is_unchanged(self):
         self.assertEqual(server_env("/h", {"SystemRoot": "x"}, windows=False), {"PATH": "/usr/bin", "HOME": "/h"})
