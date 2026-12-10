@@ -153,3 +153,98 @@ func TestDecideTable(t *testing.T) {
 		}
 	}
 }
+
+// commentFor runs the command against an open issue whose body is oldBody and
+// returns the comment it wrote ("" when none) and the action.
+func commentFor(t *testing.T, oldBody string, args ...string) (comment, action string) {
+	t.Helper()
+	dir := t.TempDir()
+	bodyFile := filepath.Join(dir, "issue-body.md")
+	commentFile := filepath.Join(dir, "comment.md")
+	if err := os.WriteFile(bodyFile, []byte(oldBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args = append(args, "--issue-open=true", "--issue-body-file", bodyFile, "--comment-file", commentFile, "--run-url", "https://example.invalid/run/2")
+	code, out, errOut, _ := cli(t, args...)
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	got, _ := os.ReadFile(commentFile)
+	return string(got), strings.TrimSpace(out)
+}
+
+func oldBodyFor(in Input) string { return Body(in) }
+
+func TestCommentOnlyWhenTheResultDiffers(t *testing.T) {
+	base := Input{PinnedTag: "v5.6.0-ezop.1", LatestTag: "v5.7.0-ezop.1", LatestURL: notes, PinnedRepo: "o/r"}
+	withVuln := base
+	withVuln.Findings = []string{"GO-2026-0042"}
+	newer := base
+	newer.LatestTag = "v5.8.0-ezop.1"
+
+	clean := "testdata/clean.json"
+	finding := "testdata/finding.json" // GO-2026-0042 and GO-2026-1234
+	common := []string{"--pinned-tag", "v5.6.0-ezop.1", "--latest-url", notes}
+
+	tests := []struct {
+		name string
+		old  string
+		tag  string
+		file string
+		want []string // substrings of the comment; nil means no comment
+	}{
+		{"unchanged release and no findings", oldBodyFor(base), "v5.7.0-ezop.1", clean, nil},
+		{"new latest release", oldBodyFor(base), "v5.8.0-ezop.1", clean, []string{"`v5.8.0-ezop.1`", "https://example.invalid/run/2"}},
+		{"vulnerabilities added", oldBodyFor(base), "v5.7.0-ezop.1", finding, []string{"added", "`GO-2026-0042`", "`GO-2026-1234`"}},
+		{"one vulnerability added to another", oldBodyFor(withVuln), "v5.7.0-ezop.1", finding, []string{"added", "`GO-2026-1234`"}},
+		{"vulnerabilities removed while the release still differs", oldBodyFor(withVuln), "v5.7.0-ezop.1", clean, []string{"removed", "`GO-2026-0042`"}},
+		{"unchanged with a vulnerability", oldBodyFor(Input{PinnedTag: "v5.6.0-ezop.1", LatestTag: "v5.7.0-ezop.1", LatestURL: notes, PinnedRepo: "o/r", Findings: []string{"GO-2026-0042", "GO-2026-1234"}}), "v5.7.0-ezop.1", finding, nil},
+		{"older release recorded", oldBodyFor(newer), "v5.7.0-ezop.1", clean, []string{"`v5.7.0-ezop.1`"}},
+		{"body without a readable result", "edited by hand", "v5.7.0-ezop.1", clean, []string{"did not record"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"--latest-tag", tc.tag, "--govulncheck", tc.file}, common...)
+			got, action := commentFor(t, tc.old, args...)
+			if action != "update" {
+				t.Fatalf("action %q, want update", action)
+			}
+			if tc.want == nil {
+				if got != "" {
+					t.Fatalf("unexpected comment:\n%s", got)
+				}
+				return
+			}
+			if got == "" {
+				t.Fatal("no comment")
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("comment lacks %q:\n%s", w, got)
+				}
+			}
+		})
+	}
+}
+
+func TestNoCommentForCreateOrClose(t *testing.T) {
+	dir := t.TempDir()
+	commentFile := filepath.Join(dir, "comment.md")
+	bodyFile := filepath.Join(dir, "issue-body.md")
+	if err := os.WriteFile(bodyFile, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l := lock(t)
+	for _, args := range [][]string{
+		{"--pinned-tag", "v5.6.0-ezop.1", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes, "--govulncheck", "testdata/clean.json"},
+		{"--latest-tag", l.Tag, "--latest-url", notes560, "--govulncheck", "testdata/clean.json", "--issue-open=true"},
+	} {
+		code, _, _, _ := cli(t, append(args, "--issue-body-file", bodyFile, "--comment-file", commentFile)...)
+		if code != 0 {
+			t.Fatalf("exit %d", code)
+		}
+		if _, err := os.Stat(commentFile); err == nil {
+			t.Fatalf("a comment was written for %v", args)
+		}
+	}
+}
