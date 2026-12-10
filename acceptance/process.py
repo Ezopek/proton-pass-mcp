@@ -14,6 +14,19 @@ from . import HOST
 REPLY_TIMEOUT_S = 90
 
 
+def server_env(home, environ=os.environ, windows=os.name == "nt"):
+    """The server's environment: nothing but PATH and a private HOME; on Windows also what the system needs (``SystemRoot``: without it the
+    backend answers ``upstream_unavailable``), taken from this process."""
+    if not windows:
+        return {"PATH": "/usr/bin", "HOME": home}
+    env = {"HOME": home}
+    for name in ("SystemRoot", "PATH", "PATHEXT"):
+        for key, value in environ.items():
+            if key.upper() == name.upper():
+                env[name] = value
+    return env
+
+
 class ServerSession:
     """``<command> --config C --audit-log A --cdp-endpoint E`` as a child process.
     Environment: nothing but PATH and a private HOME."""
@@ -21,7 +34,7 @@ class ServerSession:
     def __init__(self, config, audit_log, cdp_endpoint, home, command):
         argv = list(command) + ["--config", config, "--audit-log", audit_log, "--cdp-endpoint", cdp_endpoint]
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=home,
-                                     env={"PATH": "/usr/bin", "HOME": home})
+                                     env=server_env(home))
         self.next_id = 0
 
     def _send(self, message):

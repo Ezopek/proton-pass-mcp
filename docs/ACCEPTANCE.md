@@ -1082,7 +1082,7 @@ does not show it, and the tests of `internal/runner` on `windows-latest` (`TestA
 
 **Run:** ask the model to run a command that starts a background process and exits (for example `cmd /c start /b ping -n 600 127.0.0.1`).
 **Look at:** Task Manager, details tab, `PING.EXE`, a few seconds after the receipt.
-**Pass:** the receipt is `exited` and no `PING.EXE` of the call remains.
+**Pass:** the receipt is `ok` / `none` with an `exit_code` and no `PING.EXE` of the call remains.
 
 ### W4 - no backend process outlives a call (operator)
 

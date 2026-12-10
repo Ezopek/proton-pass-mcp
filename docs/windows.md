@@ -64,6 +64,9 @@ The backend runs with an environment built from scratch (`APPDATA` and `LOCALAPP
 `PROTON_*` constants), without a window, inside a Job Object: when the call ends, the deadline passes or an output limit is crossed, the whole process
 tree is killed.
 
+A server started without `SystemRoot` in its environment gets `upstream_unavailable` from the backend: when you start it from a tool that builds
+the environment itself, pass `SystemRoot` on.
+
 ## 3. Limits
 
 - The audit log is a file in your profile; unlike on Linux its access is not checked (`--audit-log`: choose a path in your profile).
@@ -72,3 +75,5 @@ tree is killed.
   the job. When the call ends or the deadline passes, the whole job is killed, a background process included.
   The command is searched on the `PATH` of the server (with the usual executable extensions), not through a shell, so a `.bat` or a
   shell built-in needs `cmd.exe` named in the command.
+  A script needs a native interpreter (for example PowerShell, Python, or Git Bash by its full path). `bash` on `PATH` is often the WSL launcher
+  (`C:\Windows\System32\bash.exe`), and a variable the server sets does not reach the WSL side.

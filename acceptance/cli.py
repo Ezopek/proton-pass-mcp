@@ -68,9 +68,15 @@ def site_state(attempts, fields, flags=()):
                       for key in sorted({(f["variant"], f["port"], f["name"], f["value"]) for f in flags})]}
 
 
+def split_command(text, windows=os.name == "nt"):
+    """The argv start from ``--server-command``: ``shlex`` rules, except on Windows, where a backslash is part of a path and only double quotes group."""
+    if not windows:
+        return shlex.split(text)
+    return [w[1:-1] if len(w) > 1 and w[0] == w[-1] == '"' else w for w in shlex.split(text, posix=False)]
+
+
 def _server_command(args):
-    """The argv start from ``--server-command`` (``shlex`` rules)."""
-    return shlex.split(args.server_command)
+    return split_command(args.server_command)
 
 
 def _factory(args, given):
