@@ -208,7 +208,7 @@ func TestLoginAndLogoutAreOnlySubcommandsAsTheFirstArgument(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "absent.json")
 	for _, args := range [][]string{{"--config", cfg, "login"}, {"login", "extra"}, {"logout", "--audit-log", "x"}, {"login", "--nope"}} {
 		out, errOut, code := runWith(t, args...)
-		if code != 2 || out != "" || errOut == "" {
+		if code != 2 || out != "" || !strings.Contains(errOut, "unexpected argument") {
 			t.Errorf("%v: %d %q %q", args, code, out, errOut)
 		}
 	}
