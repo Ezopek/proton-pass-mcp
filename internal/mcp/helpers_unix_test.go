@@ -17,6 +17,7 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
+	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // Helpers of the tool-level tests: the real server, the real core and the real community adapter over the fake CLI.
@@ -53,7 +54,7 @@ func (m *monoClock) set(fn func() time.Duration) { m.mu.Lock(); m.fn = fn; m.mu.
 // communityCore is a core bound to the community contract over the fake CLI.
 func communityCore(cli *fakecli.Fake, locator string, clock *monoClock) *core.Core {
 	host := live.CommunityHost
-	pin := [2]string{"linux", "x86_64"}
+	pin := qualification.PlatformPin()
 	return core.New(core.Options{Host: &host, ConfigLocator: locator, Port: community.New(cli),
 		Contracts: []*contract.Contract{live.CommunityContract()}, PlatformPin: &pin, Mono: clock.Mono, Sleep: func(time.Duration) {}})
 }

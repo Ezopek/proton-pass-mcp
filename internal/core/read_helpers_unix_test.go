@@ -305,7 +305,7 @@ func (x *rdRig) readOn(c *core.Core, operation string, args map[string]any) core
 // build makes another core of the rig's configuration; mutate may change what the rig would have set.
 func (x *rdRig) build(mutate func(*core.Options)) *core.Core {
 	host := live.CommunityHost
-	o := core.Options{Host: &host, ConfigLocator: x.cfgPath, PlatformPin: &linuxPin, Port: x.port,
+	o := core.Options{Host: &host, ConfigLocator: x.cfgPath, PlatformPin: &hostPin, Port: x.port,
 		Contracts: []*contract.Contract{live.CommunityContract()}, Mono: x.clock.Mono, Sleep: x.clock.Sleep}
 	if mutate != nil {
 		mutate(&o)

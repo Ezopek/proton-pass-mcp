@@ -74,7 +74,7 @@ func (r *rig) gbUseConfig(g gbCfg) { r.writeConfig(g.doc()) }
 // gbCore is a core built like the rig's, with the options changed by mutate (the Python suite's make_core(...)).
 func gbCore(r *rig, mutate func(*core.Options)) *core.Core {
 	host := live.CommunityHost
-	o := core.Options{Host: &host, ConfigLocator: r.cfgPath, PlatformPin: &linuxPin, Port: r.port,
+	o := core.Options{Host: &host, ConfigLocator: r.cfgPath, PlatformPin: &hostPin, Port: r.port,
 		Contracts: []*contract.Contract{live.CommunityContract()}, Mono: r.clock.Mono, Sleep: r.clock.Sleep}
 	if mutate != nil {
 		mutate(&o)
