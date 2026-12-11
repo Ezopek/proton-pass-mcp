@@ -6,7 +6,7 @@ in `acceptance/` runs nothing against an account by itself: it serves the synthe
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
 exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
-Stage 1 is T1-T5, T7-T15 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
+Stage 1 is T1-T5, T7-T16 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
 offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
@@ -363,6 +363,15 @@ character. Step 2 is `ok` / `none` with `matched_origin` `http://localhost:18732
 `http://www.localhost:18733`. Step 4 is `ok` / `none` with no `matched_origin`. Step 5 gives the results of T4 and T11 unchanged: T4 first call
 `browser_required` or `origin_changed`, T4 second call (`http://localhost:18731`) still `no_matching_login` and without `near_origin`
 (no login for that origin or for `www.localhost:18731`), T11 `origin_changed` with `sink_posts` 0.
+
+### T16 - a numeric request id above 2^53 is echoed exactly
+
+The SDK of v1.9.0 and later echoes an integer id above 9007199254740992 exactly; earlier versions rounded it to a float. Stage 1 here.
+
+1. **Run:** start the server of 2.3 and send it, on one line each, `{"jsonrpc":"2.0","id":9007199254740993,"method":"ping"}` and
+   `{"jsonrpc":"2.0","id":9007199254740993,"method":"tools/list"}`, for example with `printf '...\n' | proton-pass-mcp --config F --audit-log A`.
+2. **Look at:** the `id` of each reply.
+3. **Pass:** both replies carry `"id":9007199254740993`, digit for digit.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 

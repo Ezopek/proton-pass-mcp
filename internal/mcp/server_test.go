@@ -484,3 +484,22 @@ func skipOffLinux(t *testing.T) {
 		t.Skip("Linux-only until Windows support")
 	}
 }
+
+func TestLargeNumericIDIsEchoedExactly(t *testing.T) {
+	// the SDK decodes an integer id exactly since v1.9.0; a float would round this one to ...992
+	h := newHarness(t)
+	var out bytes.Buffer
+	srv, err := New(Options{Version: "test", AuditPath: h.auditPath, Core: h.core, Reader: h.reader, Spawn: h.spawn, OpenPage: h.open})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := strings.NewReader(`{"jsonrpc":"2.0","id":9007199254740993,"method":"ping"}` + "\n")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := Serve(ctx, srv, &StrictTransport{In: in, Out: &out, MaxLine: h.maxLine}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"id":9007199254740993,`) {
+		t.Fatalf("reply: %s", out.String())
+	}
+}
