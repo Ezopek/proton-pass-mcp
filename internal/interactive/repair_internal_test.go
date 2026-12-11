@@ -10,11 +10,12 @@ import (
 )
 
 func TestRepairTextPrintsTheChmodCommandOnDarwin(t *testing.T) {
-	want := "session_directory_refused; fix it with: chmod 700 '/tmp/s'"
-	if got := repairText("darwin", "session_directory_refused", "/tmp/exe", "/tmp/s"); got != want {
+	_, child := tree(t, 0o755, 0o755)
+	want := "session_directory_refused; fix it with: chmod 700 '" + child + "'"
+	if got := repairText("darwin", "session_directory_refused", "/tmp/exe", child); got != want {
 		t.Fatalf("%q", got)
 	}
-	if got := repairText("plan9", "session_directory_refused", "/tmp/exe", "/tmp/s"); got != "unsupported_platform" {
+	if got := repairText("plan9", "session_directory_refused", "/tmp/exe", child); got != "unsupported_platform" {
 		t.Fatalf("%q", got)
 	}
 }
@@ -45,7 +46,7 @@ func tree(t *testing.T, parentMode, childMode os.FileMode) (parent, child string
 func TestRepairTextNamesTheGroupWritableParentOfThePrivateSessionDirectory(t *testing.T) {
 	parent, child := tree(t, 0o775, 0o700)
 	got := repairText("linux", "session_directory_refused", "/nonexistent/exe", child)
-	if !strings.Contains(got, "chmod go-w '"+parent+"'") || strings.Contains(got, "700") || strings.Contains(got, "'"+child+"'") {
+	if !strings.Contains(got, "chmod go-w '"+parent+"'") || strings.Contains(got, "chmod 700") {
 		t.Fatalf("%q", got)
 	}
 }
@@ -70,6 +71,13 @@ func TestRepairTextNamesTheSessionDirectoryItselfWhenItIsTooOpen(t *testing.T) {
 func TestRepairTextHasNoCommandForABackendFileWithSafeAncestors(t *testing.T) {
 	_, child := tree(t, 0o755, 0o755)
 	if got := repairText("linux", "executable_refused", filepath.Join(child, "proton"), "/x"); got != "executable_refused" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestRepairTextHasNoCommandWhenTheSessionDirectoryItselfPasses(t *testing.T) {
+	_, child := tree(t, 0o755, 0o700)
+	if got := repairText("linux", "session_directory_refused", "/x", child); got != "session_directory_refused" {
 		t.Fatalf("%q", got)
 	}
 }
