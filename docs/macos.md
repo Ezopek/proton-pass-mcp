@@ -98,7 +98,7 @@ release can have steps of its own; the notes list them.
   the folder of step 3 and the session directory outside those, as the examples do.
 - **Browser attach.** For `login`, the default lookup reads `DevToolsActivePort` in
   `~/Library/Application Support/Google/Chrome`; this path is in the code and has not been checked on a Mac. `--cdp-endpoint` and
-  `--browser-user-data-dir` work as in [browser.md](browser.md). Since the backend does not start, `login` cannot fill a form yet.
+  `--browser-user-data-dir` work as in [browser.md](browser.md).
 - **Tests.** The gate runs the tests of `internal/runner`, `internal/boundary`, `internal/core` and `internal/mcp` on macOS, except the
   ones that read `/proc` or depend on Linux behaviour. The gate runs on arm64 only: the Intel archive (`darwin_amd64`) is cross-built and has
   not been run on Intel hardware.
