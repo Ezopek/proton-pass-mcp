@@ -111,7 +111,7 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
     item of a vault for a bare id with a vault filter). There is no tool to delete for good, to empty the trash or to create a vault.
   - **Result.** A receipt: `outcome`, `code`, `next_action` and, for a write, `change` (`made`, `none` or `unknown`), and for a create the new `item_id` and
     `vault` when the backend named it. Codes: `none` (done), `scope_denied`, `invalid_request` (bad arguments, an empty `fields` of an update),
-    `permission_denied`, `session_unavailable`, `upstream_unavailable` (nothing was started or the backend could not run),
+    `permission_denied`, `session_unavailable` (the backend is not signed in or its session ended: run `proton-pass-mcp login`), `upstream_unavailable` (nothing was started or the backend could not run),
     `session_directory_refused` (the session directory is not private: wrong owner, mode other than `0700`, on Windows a DACL that gives another principal access, a grant inherited from a parent folder included, or a loose backend directory in it; `next_action` is `fix_permissions`),
     `executable_refused` (the backend file is missing, a link, writable by others or otherwise unusable; `fix_permissions`),
     `executable_hash_mismatch` (the backend file is not the pinned build; `reinstall_backend`),

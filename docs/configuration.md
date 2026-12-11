@@ -17,6 +17,8 @@ The alias tools use `create`, `update` and `titles`; there is no key of their ow
 Paths are absolute (no `~`). The file is read again on every call, so a change applies to the next call without a restart; the server
 never writes it. A missing or invalid file fails closed: every call answers `unavailable` with the code `capability_disabled`.
 
+**Sign-in commands.** `proton-pass-mcp login` and `proton-pass-mcp logout` take one option, `--config FILE` (default as above), and read `session.directory` and `session.executable` from that same file. `login` creates a missing session directory as private (mode `0700`; on Windows a protected DACL) and refuses an existing one that is too open, with the command that repairs it; `logout` never creates it. Both run the server's pre-start checks of the directory and the pinned backend first.
+
 **Audit log.** Every `tools/call` appends one JSON line to `~/.local/state/proton-pass-mcp/audit.jsonl` (created 0600, its directory
 0700): `tool`, `vault`, `item_id`, `outcome`, `code` and `time` (UTC), and for `run_with_secret` and `read_login` also `field` (the selector's name, `null` when it is none of the known ones; `run_with_secret` adds `argv0`). Values never appear; `vault` and `item_id` are `null` for
 `status` and, for `login`, unless the call filled a form (then they name the login used). For `search` and the reads, `vault` is the vault key

@@ -38,44 +38,52 @@ SHA-256 equals the pin in the program), `LICENSE`, `README.md`, `THIRD_PARTY_NOT
 
 ## 4. Sign in
 
-1. Make a directory for the backend's saved session, also under your profile, for example `C:\Users\<you>\proton-pass-session`, and make it
-   private from the start. Do not rely on what it inherits: a grant that a parent folder passes down (for example one a sandboxing tool adds to a
-   folder of your profile such as `.local`) makes the server refuse it. In PowerShell, with SIDs so that it works on any Windows language
-   (`S-1-5-18` is `SYSTEM`, `S-1-5-32-544` is `Administrators`):
+`<dir>\proton-pass-mcp.exe login` reads `session.directory` and `session.executable` from the configuration file, so write the file of step 5
+first (the placeholder vault ids do for now). Then, in a terminal:
 
-   ```powershell
-   $dir = "C:\Users\<you>\proton-pass-session"
-   New-Item -ItemType Directory -Path $dir | Out-Null
-   icacls $dir /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
-   ```
+```powershell
+& "<dir>\proton-pass-mcp.exe" login [--config FILE]
+```
 
-   If `backend\proton.exe` lies in a folder that passes a grant down, do the same for the folder that holds it (step 3).
-2. Sign the backend in once, with the session directory as its application-data directory (the server does it for the backend on every
-   call; for the one-time sign-in use the same setting by hand):
+`--config` defaults to `~\.config\proton-pass-mcp\config.json`. `login` creates a missing session directory with a protected DACL (full access
+for you, `SYSTEM` and `Administrators`, nothing inherited from the parent), runs the same pre-start checks as the server, runs the backend's
+`account login` with your terminal (the password, the one-time code if two-factor authentication is on, and a Pass extra password if the
+account has one) and then lists your vaults, with the vault and share ids that step 5 needs. The backend runs with the session directory as
+its application-data directory, so the session file appears under `proton-cli\sessions\` in that directory and not in your real `%APPDATA%`.
 
-   ```powershell
-   $env:APPDATA = "C:\Users\<you>\proton-pass-session"; $env:LOCALAPPDATA = $env:APPDATA
-   & "<dir>\backend\proton.exe" account login
-   ```
+The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says verified.
 
-   The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says
-   verified.
+To end the session, run `& "<dir>\proton-pass-mcp.exe" logout [--config FILE]`. When the session directory does not exist it says there is
+nothing to sign out. If Proton cannot be reached, the backend keeps the session and the command fails: retry later, or end the session in the
+Proton account settings and delete the session directory. After `logout` `status` is still `ok` and a tool that needs the backend answers
+`session_unavailable`.
 
-   The configuration's `vault_id` and `share_id` in the [example configuration](../examples/config.example.json) are placeholders. With the same two variables set,
-   list the real pair and replace both in your copy:
+**Repairing a directory.** `login` and `logout` refuse an existing session directory (or backend folder) that another principal can reach,
+and print the command that repairs it; they never change an existing directory. Do not rely on what a folder inherits: a grant that a
+parent folder passes down (for example one a sandboxing tool adds to a folder of your profile such as `.local`) makes the server refuse
+it. In PowerShell, with SIDs so that it works on any Windows language (`S-1-5-18` is `SYSTEM`, `S-1-5-32-544` is `Administrators`):
 
-   ```powershell
-   & "<dir>\backend\proton.exe" pass vaults list --output=json
-   ```
+```powershell
+$dir = "C:\Users\<you>\proton-pass-session"
+icacls $dir /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+```
 
-   The session file appears under `proton-cli\sessions\` in that directory and not in your real `%APPDATA%`.
+If `backend\proton.exe` lies in a folder that passes a grant down, do the same for the folder that holds it (step 3).
+
+**Fallback.** Only when you cannot run the subcommands: make the session directory private as above (`New-Item -ItemType Directory`, then
+`icacls`), then run the backend by hand with the session directory as its application-data directory:
+
+```powershell
+$env:APPDATA = "C:\Users\<you>\proton-pass-session"; $env:LOCALAPPDATA = $env:APPDATA
+& "<dir>\backend\proton.exe" account login
+```
 
 ## 5. Configure
 
 Copy the [example configuration](https://github.com/Ezopek/proton-pass-mcp/blob/main/examples/config.example.json) from the repository (the
 archive does not contain it), set `session.directory` to the session directory and `session.executable` to the full path of `<dir>\backend\proton.exe`,
 and give the vaults their permissions as in [configuration.md](configuration.md). Its `vault_id` and `share_id` are placeholders: replace them
-with the pair that the sign-in step lists.
+with the pair that `login` lists.
 
 ## 6. Connect a client
 

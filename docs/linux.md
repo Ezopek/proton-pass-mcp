@@ -41,34 +41,43 @@ export PPM_DIR="$HOME/.local/opt/proton-pass-mcp_<version>_linux_amd64"
 
 ## 4. Sign in
 
-The backend keeps its saved sign-in in a directory of its own, the session directory. The server runs the backend with `HOME` and
-`XDG_CONFIG_HOME` set to that directory, so the session is separate from any `proton` sign-in you may already have. Create it private:
+The backend keeps its saved sign-in in a directory of its own, the session directory (`session.directory` of the configuration). The server
+runs the backend with `HOME` and `XDG_CONFIG_HOME` set to that directory, so the session is separate from any `proton` sign-in you may
+already have. `proton-pass-mcp login` reads `session.directory` and `session.executable` from the configuration file, so write the file of
+step 5 first (the placeholder vault ids do for now), then sign in yourself, in a terminal. The backend asks for what it needs there; nothing
+you type passes through the server.
 
 ```sh
-export PPM_SESSION="$HOME/.local/share/proton-pass-mcp/session"
-mkdir -p -m 700 "$PPM_SESSION"
+"$PPM_DIR/proton-pass-mcp" login [--config FILE]
 ```
+
+`--config` defaults to `~/.config/proton-pass-mcp/config.json`. `login` creates a missing session directory with mode `0700`, runs the same
+pre-start checks as the server, runs the backend's `account login` with your terminal (the password, the one-time code if two-factor
+authentication is on, and a Pass extra password if the account has one) and then lists your vaults, with the vault and share ids that step 5
+needs.
 
 The server refuses a session directory that is not owned by you with mode `0700`: `status` and every tool that needs the backend then answer
-`unavailable` / `session_directory_refused` with the next action `fix_permissions` (not `upstream_unavailable`). Fix it with `chmod 700 "$PPM_SESSION"`;
-the server never changes the mode itself. A backend file that others can write gives `executable_refused`, a file that is not the pinned build
-`executable_hash_mismatch`.
-
-Sign in yourself, in a terminal. The backend asks for what it needs there; nothing you type passes through the server.
-
-```sh
-HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" "$PPM_DIR/backend/proton" account login
-```
+`unavailable` / `session_directory_refused` with the next action `fix_permissions` (not `upstream_unavailable`). `login` and `logout` refuse
+it too and print the repair command, `chmod 700 '<session directory>'`; neither the commands nor the server change the mode of an existing
+directory. A backend file that others can write gives `executable_refused`, a file that is not the pinned build `executable_hash_mismatch`.
 
 A first sign-in of an account can stop at Proton's human verification (CAPTCHA), which only a person can complete: a verify link opens in the
 browser, and you press Enter in the terminal once the page says verified. Use a dedicated test account for acceptance, never your personal one.
-To end the session, run the same command with `account logout`.
+
+To end the session, run `"$PPM_DIR/proton-pass-mcp" logout [--config FILE]`. When the session directory does not exist it says there is
+nothing to sign out. If Proton cannot be reached, the backend keeps the session and the command fails: retry later, or end the session in the
+Proton account settings and delete the session directory. After `logout` `status` is still `ok` (it does not look at the sign-in) and a tool
+that needs the backend answers `session_unavailable`.
+
+Fallback, only when you cannot run the subcommands (for example the configuration does not exist yet): run the backend by hand with
+`HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" "$PPM_DIR/backend/proton" account login` (or `account logout`), where `PPM_SESSION` is a
+directory you made with `mkdir -p -m 700`.
 
 ## 5. Configure
 
 Create `~/.config/proton-pass-mcp/config.json`, mode `0600`. The
 [example configuration](https://github.com/Ezopek/proton-pass-mcp/blob/main/examples/config.example.json) in the repository has every key (the
-archive does not contain it). `session.executable` names the backend of the archive and `session.directory` the directory of step 4:
+archive does not contain it). `session.executable` names the backend of the archive and `session.directory` the session directory of step 4:
 
 ```json
 {
@@ -84,8 +93,7 @@ archive does not contain it). `session.executable` names the backend of the arch
 }
 ```
 
-The `vault_id` and `share_id` are placeholders: the signed-in backend lists the real pair with
-`HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" "$PPM_DIR/backend/proton" pass vaults list --output=json`. Every permission is off until the
+The `vault_id` and `share_id` are placeholders: `login` lists the real pair after it signs in. Every permission is off until the
 file turns it on. Use absolute paths. The file is read again on every call. The options are in [configuration.md](configuration.md).
 
 ## 6. Connect a client
