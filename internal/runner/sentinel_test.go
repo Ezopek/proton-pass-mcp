@@ -36,16 +36,15 @@ type childSpec struct {
 }
 
 type scenarioDoc struct {
-	Stdout        string      `json:"stdout"`
-	Stderr        string      `json:"stderr"`
-	VersionStdout *string     `json:"version_stdout"`
-	Exit          int         `json:"exit"`
-	Signal        int         `json:"signal"`
-	Sleep         float64     `json:"sleep"`
-	Record        string      `json:"record"`
-	StdinMode     string      `json:"stdin_mode"`
-	Children      []childSpec `json:"children"`
-	Flood         *struct {
+	Stdout    string      `json:"stdout"`
+	Stderr    string      `json:"stderr"`
+	Exit      int         `json:"exit"`
+	Signal    int         `json:"signal"`
+	Sleep     float64     `json:"sleep"`
+	Record    string      `json:"record"`
+	StdinMode string      `json:"stdin_mode"`
+	Children  []childSpec `json:"children"`
+	Flood     *struct {
 		Stream string `json:"stream"`
 		Bytes  int    `json:"bytes"`
 	} `json:"flood"`
@@ -104,9 +103,6 @@ func sentinelMain() int {
 		return 0
 	}
 	stdout, stderr := b64(sc.Stdout), b64(sc.Stderr)
-	if len(args) == 1 && args[0] == "--version" && sc.VersionStdout != nil {
-		stdout = b64(*sc.VersionStdout)
-	}
 	stdinInfo := map[string]any{}
 	switch sc.StdinMode {
 	case "all":

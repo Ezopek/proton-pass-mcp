@@ -8,7 +8,7 @@
 // output or paths in an error. Contained is always false: only the owned process group is killed, so
 // a descendant that calls setsid escapes (a documented residual).
 //
-// Finite time bound. Run and ProbeVersion run the whole sequence (directory check, executable
+// Finite time bound. Run runs the whole sequence (directory check, executable
 // verification, spawn, supervision, kill, reap) in one goroutine per call, while the caller waits for
 // at most timeout + CallerGrace for an outcome. The constructor and the public checks run in the
 // caller's goroutine and have no total deadline. A caller that gives up receives Timeout, never

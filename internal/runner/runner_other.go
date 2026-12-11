@@ -2,11 +2,7 @@
 
 package runner
 
-import (
-	"time"
-
-	"github.com/Ezopek/proton-pass-mcp/internal/contract"
-)
+import "github.com/Ezopek/proton-pass-mcp/internal/contract"
 
 // Runner is not available on this platform (the boundary exists for Linux, macOS and Windows): every operation
 // answers unsupported_platform or is refused.
@@ -21,9 +17,6 @@ func (*Runner) String() string { return "Runner()" }
 
 // Run refuses every call.
 func (*Runner) Run(contract.ProcessSpec) contract.ProcessOutcome { return refused() }
-
-// ProbeVersion refuses every call.
-func (*Runner) ProbeVersion(time.Duration) contract.ProcessOutcome { return refused() }
 
 // CheckPrivateDirectory always fails with unsupported_platform.
 func CheckPrivateDirectory(string) error { return fail("unsupported_platform") }

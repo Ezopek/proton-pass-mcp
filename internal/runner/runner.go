@@ -17,7 +17,6 @@ const (
 	CallerGrace       = ReapBound + 500*time.Millisecond
 	MaxActiveWorkers  = 16 // running plus abandoned workers, across every runner in this process
 	MaxStdinBytes     = 1024 * 1024
-	versionLimit      = 4096
 )
 
 // ConfigError is a configuration or refusal reason. It carries only a fixed code: no cause, no path, no output.

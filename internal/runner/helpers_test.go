@@ -183,7 +183,7 @@ func newWorkspace(t *testing.T) *workspace {
 func (ws *workspace) scenario(doc map[string]any) {
 	ws.t.Helper()
 	doc = copyMap(doc)
-	for _, k := range []string{"stdout", "stderr", "version_stdout"} {
+	for _, k := range []string{"stdout", "stderr"} {
 		if v, ok := doc[k]; ok {
 			doc[k] = base64.StdEncoding.EncodeToString(v.([]byte))
 		}
