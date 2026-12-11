@@ -379,9 +379,9 @@ func toMap(t *testing.T, env []string) map[string]string {
 	return m
 }
 
-// Until the runner supports another platform, the command ends at the pre-start check and says why.
+// On a platform the runner does not support, the command ends at the pre-start check and says why.
 func TestAnUnsupportedPlatformEndsAtThePreStartCheck(t *testing.T) {
-	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
+	if runtime.GOOS == "linux" || runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		t.Skip("supported platform")
 	}
 	root := t.TempDir()
