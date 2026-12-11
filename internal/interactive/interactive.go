@@ -118,7 +118,7 @@ func repairText(code, dir string) string {
 
 // runBackend runs the backend with the caller's streams, no timeout and no buffering, and returns its exit code.
 func runBackend(exe string, args, env []string, streams IO, d Deps) int {
-	cmd := exec.Command(exe, args...)
+	cmd := exec.Command(exe, args...) // #nosec G204 -- the executable is the configured, hash-pinned backend that Preflight just checked; the arguments are fixed
 	cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = env, streams.Stdin, streams.Stdout, streams.Stderr
 	sigs := d.Interrupts
 	if sigs == nil {

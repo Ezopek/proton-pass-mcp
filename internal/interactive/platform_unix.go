@@ -26,7 +26,7 @@ func createSessionDirectory(dir string) error {
 		if err := os.Mkdir(missing[i], 0o700); err != nil {
 			return err
 		}
-		if err := os.Chmod(missing[i], 0o700); err != nil {
+		if err := os.Chmod(missing[i], 0o700); err != nil { // #nosec G302 -- 0700 is the private mode of a directory, which needs the execute bit
 			return err
 		}
 	}

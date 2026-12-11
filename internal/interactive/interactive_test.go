@@ -72,7 +72,13 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("the runner supports Linux and Windows only")
+	}
 	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe) // the system's spelling, not an 8.3 name
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +86,10 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := &rig{t: t, exe: exe, pin: pin, dir: filepath.Join(root, "parent", "session"), config: filepath.Join(root, "config.json")}
 	r.writeConfig(r.dir)
 	return r
@@ -368,4 +377,24 @@ func toMap(t *testing.T, env []string) map[string]string {
 		t.Error("not sorted")
 	}
 	return m
+}
+
+// Until the runner supports another platform, the command ends at the pre-start check and says why.
+func TestAnUnsupportedPlatformEndsAtThePreStartCheck(t *testing.T) {
+	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
+		t.Skip("supported platform")
+	}
+	root := t.TempDir()
+	cfg := filepath.Join(root, "config.json")
+	doc := `{"schema":"protonpass-tools.config/v1","session":{"directory":"` + filepath.Join(root, "s") +
+		`","type":"user","executable":"` + filepath.Join(root, "x") + `"},"vaults":{"work":{"vault_id":"V-1","share_id":"S-1"}}}`
+	if err := os.WriteFile(cfg, []byte(doc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := interactive.Run("login", cfg, interactive.IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut},
+		interactive.Deps{Pin: strings.Repeat("0", 64), Preflight: runner.Preflight})
+	if code != 1 || !strings.Contains(errOut.String(), "unsupported_platform") || out.Len() != 0 {
+		t.Fatalf("%d %q %q", code, out.String(), errOut.String())
+	}
 }
