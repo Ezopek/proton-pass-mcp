@@ -20,6 +20,9 @@
 // On Windows the process starts in a Job Object (kill on close, no breakaway) in place of a process
 // group, and the access rule of the session directory, the backend file and their ancestors is a
 // DACL check (dacl_rule.go) in place of the file mode. The job is assigned right after the start,
-// so a descendant started before that escapes; the backend starts none, and a command chosen by a
-// model (run_with_secret) is not run on Windows yet.
+// so a descendant started before that escapes; the backend starts none. A command chosen by a
+// model (run_with_secret) runs in the same kind of job (internal/child).
+//
+// On macOS the boundary is the Linux one (a process group, the file mode checks, the kill before the reap). The leader's exit is awaited on a
+// kqueue instead of waitid, descriptors are listed through /dev/fd and file times come from the BSD stat fields.
 package runner
