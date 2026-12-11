@@ -50,7 +50,7 @@ The reasons and the details are in [docs/tools.md](docs/tools.md). Use a dedicat
 ## Install
 
 Download the archive for your platform from [Releases](https://github.com/Ezopek/proton-pass-mcp/releases): `linux/amd64` and `windows/amd64`
-are supported, `darwin/arm64` and `darwin/amd64` (macOS) are experimental, with no live acceptance and a backend that does not start yet. Verify it
+are supported, `darwin/arm64` and `darwin/amd64` (macOS) are experimental, with no live acceptance. Verify it
 with its checksum and its build attestation, then follow [docs/linux.md](docs/linux.md), [docs/windows.md](docs/windows.md) or
 [docs/macos.md](docs/macos.md); to build from source instead, see [docs/development.md](docs/development.md).
 

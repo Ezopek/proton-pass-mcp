@@ -1,9 +1,8 @@
 # Installing on macOS (experimental)
 
 macOS (`darwin/arm64` and `darwin/amd64`) is **experimental**. The release workflow builds the archives, and the gate builds and tests the Go
-code on a macOS runner (arm64). There is no live acceptance run on macOS, and the binaries are unsigned. **The server cannot start the backend
-on macOS yet** (see Limits): it installs, but a tool that needs the backend does not work. Bug reports are
-welcome.
+code on a macOS runner (arm64). There is no live acceptance run on macOS, and the binaries are unsigned. The server starts the backend with the same isolation
+boundary as on Linux (see Limits for what differs). Bug reports are welcome.
 
 To build from source instead, see [development.md](development.md).
 
@@ -61,7 +60,7 @@ HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" "$PPM_DIR/backend/proton" acc
 ```
 
 Sign in yourself, in a terminal; nothing you type passes through the server. A first sign-in can stop at Proton's human verification, which
-only a person can complete. Use a dedicated test account. Signing in with the backend by hand has not been tried on macOS.
+only a person can complete. Use a dedicated test account.
 
 ## 5. Configure
 
@@ -86,14 +85,20 @@ release can have steps of its own; the notes list them.
 
 ## 8. Limits
 
-- **The backend is never started.** `internal/runner` and `internal/child`, which start the backend and the commands of `run_with_secret`, have
-  an implementation for Linux and Windows only. On macOS the runner answers `unsupported_platform`: the pre-start checks of `status` always
-  fail (it reports the session directory as refused), a tool that needs the backend cannot run it, and `run_with_secret` cannot start a
-  command. The server itself is built for macOS and its tests that are not Linux-only pass there. Porting the runner is a separate piece of work.
+- **Same boundary as Linux, not tried with a real vault.** `internal/runner` and `internal/child` start the backend and the commands of
+  `run_with_secret` as on Linux: a fixed, hash-pinned executable, a scrubbed environment, a process group of its own that is killed before the
+  leader is reaped (the exit is awaited on a kqueue), and one deadline. There is no sandbox (no Seatbelt) and no code signing or entitlements.
+  Nobody has signed in to a real Proton account through this port on macOS yet.
+- **Permissions are plain modes.** The check of the session directory and of the backend file looks at owner and mode only (`0700` for the
+  directory; not group- or other-writable for the backend). An access control list (ACL) that grants another user access is not seen.
+- **The path must be the real path.** The session directory and `session.executable` are refused when a part of the path is a symbolic link.
+  On macOS `/tmp`, `/var` and `/etc` are links (to `/private/...`), so put both below your home folder, as in the steps above, or use the
+  `/private/...` form.
+- **Privacy prompts (TCC).** macOS can ask whether the terminal or client may access Documents, Desktop, Downloads or removable volumes. Keep
+  the folder of step 3 and the session directory outside those, as the examples do.
 - **Browser attach.** For `login`, the default lookup reads `DevToolsActivePort` in
   `~/Library/Application Support/Google/Chrome`; this path is in the code and has not been checked on a Mac. `--cdp-endpoint` and
   `--browser-user-data-dir` work as in [browser.md](browser.md). Since the backend does not start, `login` cannot fill a form yet.
-- **Session directory permissions.** The check of mode `0700` and ownership is part of the runner, so it does not run on macOS either; keep
-  the directory private yourself (step 4).
-- **Tests.** The gate tests on macOS skip the Linux-only tests (most of `internal/core`, `internal/mcp`, `internal/boundary` and
-  `internal/runner`), and the gate runs on arm64 only: the Intel archive (`darwin_amd64`) is cross-built and has not been run anywhere.
+- **Tests.** The gate runs the tests of `internal/runner`, `internal/boundary`, `internal/core` and `internal/mcp` on macOS, except the
+  ones that read `/proc` or depend on Linux behaviour. The gate runs on arm64 only: the Intel archive (`darwin_amd64`) is cross-built and has
+  not been run on Intel hardware.

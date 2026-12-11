@@ -34,7 +34,7 @@ acceptance on the current minor, and (c) no breaking change is planned. Versions
    holding one directory of the same name with the server, the locked backend (`tools/backendfetch`), `LICENSE`, `README.md`,
    `THIRD_PARTY_NOTICES` (`tools/notices`) and `docs/`. It writes `SHA256SUMS` beside the archives and ends with `tools/archivecheck`.
 4. The workflow runs `scripts/smoke-archive.sh` on the Linux archive: `-help`, then `initialize`, which must report a `serverInfo.version`
-   equal to the tag without `v`. The darwin archives cannot run on the Linux runner; the workflow checks that their server and backend are
+   equal to the tag without `v`. The darwin archives cannot run on the Linux runner (the gate runs the Go tests, the runner's included, on a macOS arm64 runner); the workflow checks that their server and backend are
    Mach-O files of the right architecture (`tools/archivecheck` has already checked layout and hashes). It then checks `SHA256SUMS`, attaches a
    build provenance attestation to every archive and creates a **draft**
    release. Its notes are a one-line placeholder with `TODO`, not generated notes: a generated list holds pull request titles, which can carry
