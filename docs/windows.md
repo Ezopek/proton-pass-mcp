@@ -104,7 +104,9 @@ The server refuses to start the backend, with a fixed code and no path, when any
 starting the backend and does not answer `ok` when one fails; a tool that needs the backend gets the same code, with the next action
 `fix_permissions` (`reinstall_backend` for the pin), and the audit line holds that code. The session directory, its parent directories, the backend directory in it and
 everything in them give `session_directory_refused`; the backend file and its parent directories give `executable_refused`;
-a wrong SHA-256 gives `executable_hash_mismatch`. The server never repairs a permission itself.
+a wrong SHA-256 gives `executable_hash_mismatch`.
+When `login` or `logout` refuse because of a parent directory, they name that directory and print no command, because which grant to remove depends
+on its DACL. The server never repairs a permission itself.
 
 - All paths are absolute drive paths (`C:\...`), written in their normal form, without UNC (`\\host\share`), `\\?\`, `/`, `..`, streams
   (`:name`), junctions or symbolic links; the backend file ends in `.exe`.

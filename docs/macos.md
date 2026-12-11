@@ -68,7 +68,8 @@ If Proton cannot be reached, the backend keeps the session and the command fails
 settings and delete the session directory.
 
 Both commands refuse an existing session directory that is not owned by you with mode `0700`: they report `session_directory_refused` and print
-the repair command, `chmod 700 '<session directory>'`. Neither the commands nor the server change the mode of an existing directory.
+the repair command for the directory that failed: `chmod 700 '<session directory>'`, or `chmod go-w '<parent directory>'` when a parent directory
+can be written by group or others (the message names it). Neither the commands nor the server change the mode of an existing directory.
 
 ## 5. Configure
 

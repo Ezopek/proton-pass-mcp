@@ -38,5 +38,10 @@ func repairCommand(dir string) string {
 	return "chmod 700 '" + strings.ReplaceAll(dir, "'", `'\''`) + "'"
 }
 
+// ancestorCommand is the command that removes the group and other write bits of a parent directory.
+func ancestorCommand(dir string) string {
+	return "chmod go-w '" + strings.ReplaceAll(dir, "'", `'\''`) + "'"
+}
+
 // saveConsoleMode does nothing here: only Windows needs the console input mode put back.
 func saveConsoleMode(io.Reader) func() { return func() {} }
