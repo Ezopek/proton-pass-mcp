@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 // These tests drive POSIX paths and the Linux platform pin; the Windows job runs the OS-independent tests until
 // Windows support (G11).

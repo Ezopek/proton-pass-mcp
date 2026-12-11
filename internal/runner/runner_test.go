@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package runner
 
@@ -148,7 +148,7 @@ func TestSwapBetweenLstatAndOpenIsRefusedByThePostHashRecheck(t *testing.T) {
 	for name, change := range map[string]func(*syscall.Stat_t){
 		"other inode":     func(s *syscall.Stat_t) { s.Ino++ },
 		"setuid appeared": func(s *syscall.Stat_t) { s.Mode |= syscall.S_ISUID },
-		"later ctime":     func(s *syscall.Stat_t) { s.Ctim.Nsec++ },
+		"later ctime":     func(s *syscall.Stat_t) { bumpCtime(s) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			fresh := ws.runner() // empty digest cache

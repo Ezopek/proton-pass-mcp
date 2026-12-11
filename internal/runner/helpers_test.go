@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package runner
 
@@ -319,40 +319,6 @@ func code(t *testing.T, err error) string {
 		t.Fatalf("code %q is not a fixed word", ce.Code)
 	}
 	return ce.Code
-}
-
-// -- process state ------------------------------------------------------------------------------------
-func pidState(pid int) string {
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return ""
-	}
-	s := string(data)
-	return strings.Fields(s[strings.LastIndex(s, ")")+1:])[0]
-}
-
-func isDead(pid int, within time.Duration) bool {
-	end := time.Now().Add(within)
-	for time.Now().Before(end) {
-		if s := pidState(pid); s == "" || s == "Z" {
-			return true
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	s := pidState(pid)
-	return s == "" || s == "Z"
-}
-
-func waitReaped(pid int, within time.Duration) bool {
-	end := time.Now().Add(within)
-	for time.Now().Before(end) {
-		if _, err := os.Stat("/proc/" + strconv.Itoa(pid)); err != nil {
-			return true
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	_, err := os.Stat("/proc/" + strconv.Itoa(pid))
-	return err != nil
 }
 
 // spawnSpy replaces the start of the process: it counts calls, optionally sleeps first, then really starts.

@@ -1,4 +1,4 @@
-//go:build linux || windows
+//go:build linux || darwin || windows
 
 // The refused-session fixture exists for the platforms that have a runner boundary; on macOS the boundary is not built yet.
 
