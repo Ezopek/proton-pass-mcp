@@ -47,6 +47,16 @@ func UnsafeAncestor(path string) string {
 	}
 }
 
+// SessionDirectoryTooOpen reports whether path is a directory of the effective user whose mode is not 0700,
+// which is what a chmod 700 repairs. Only the interactive commands use it, to decide whether to print that command.
+func SessionDirectoryTooOpen(path string) bool {
+	var st syscall.Stat_t
+	if syscall.Lstat(path, &st) != nil {
+		return false
+	}
+	return st.Mode&syscall.S_IFMT == syscall.S_IFDIR && int(st.Uid) == geteuid() && st.Mode&0o7777 != 0o700
+}
+
 func checkPathSyntax(path string) error {
 	if path == "" || strings.ContainsRune(path, 0) || !strings.HasPrefix(path, "/") {
 		return fail("path_unusable")

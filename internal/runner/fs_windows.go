@@ -145,6 +145,13 @@ func UnsafeAncestor(path string) string {
 	}
 }
 
+// SessionDirectoryTooOpen reports whether the DACL of the directory itself fails the session directory rule,
+// which re-protecting that directory repairs. Only the interactive commands use it.
+func SessionDirectoryTooOpen(path string) bool {
+	attr, err := attributes(path)
+	return err == nil && attr&windows.FILE_ATTRIBUTE_DIRECTORY != 0 && !aclAllows(roleSessionDirectory, path)
+}
+
 // checkAncestor applies the ancestor rule to one directory (the tests check C:\ and C:\Users with it).
 func checkAncestor(dir string) bool { return aclAllows(roleAncestor, dir) }
 

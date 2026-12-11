@@ -125,10 +125,10 @@ func repairText(goos, code, exe, dir string) string {
 		}
 		return code + ": the parent directory " + a + " can be written by others; remove that access"
 	}
-	if code == runner.CheckExecutable {
-		return code
+	if code == runner.CheckSessionDirectory && runner.SessionDirectoryTooOpen(dir) {
+		return code + "; fix it with: " + repairCommand(dir)
 	}
-	return code + "; fix it with: " + repairCommand(dir)
+	return code
 }
 
 // runBackend runs the backend with the caller's streams, no timeout and no buffering, and returns its exit code.
