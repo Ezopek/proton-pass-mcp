@@ -45,4 +45,4 @@ The release archives (`tar.gz` for Linux, `zip` for Windows) do bundle the pinne
 server and into the backend, and the licence of the Go standard library. The Windows backend links modules that the Linux one does not, among
 them `github.com/ProtonMail/winhello` (which the build uses in place of `github.com/go-ctap/winhello`) and `github.com/minio/selfupdate`
 with its NOTICE file; `tools/archivecheck` fails a release whose Windows notices do not list both. The official Proton `pass-cli` (GPL-3.0)
-is not bundled or redistributed, so its licence text is not reproduced here.
+is not used, bundled or redistributed, so its licence text is not reproduced here.

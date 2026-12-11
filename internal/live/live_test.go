@@ -17,7 +17,6 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/backendlock"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 func TestThePinIsTheLinuxBinaryHashOfTheLock(t *testing.T) {
@@ -39,7 +38,7 @@ func TestTheContractIsExactlyTheOneObserved(t *testing.T) {
 	if c.ID != "community-proton-cli-v5.6.0-ezop.1-v3" || !c.RestrictionsProved || len(c.ErrorClasses) != 0 {
 		t.Errorf("%+v", c)
 	}
-	if c.PlatformPin != qualification.PlatformPin() || !reflect.DeepEqual(c.SessionTypes, map[string]bool{"user": true}) {
+	if c.PlatformPin != contract.PlatformPin() || !reflect.DeepEqual(c.SessionTypes, map[string]bool{"user": true}) {
 		t.Errorf("%+v", c)
 	}
 	if c.HostPin != (contract.HostIdentity{Product: "proton-cli", Version: "5.6.0-ezop.1"}) {

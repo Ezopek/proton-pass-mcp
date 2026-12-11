@@ -15,7 +15,6 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // gdFakeHost and gdFakeContract are tests/support/fake_contract.py: a synthetic host identity and a contract of discover and
@@ -332,12 +331,12 @@ func TestHostIdentityAndPlatformPinAreImmutableValues(t *testing.T) {
 		t.Fatal("a HostIdentity is shared")
 	}
 	machine := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[runtime.GOARCH]
-	if pin := qualification.PlatformPin(); pin != [2]string{runtime.GOOS, machine} {
+	if pin := contract.PlatformPin(); pin != [2]string{runtime.GOOS, machine} {
 		t.Fatalf("platform pin %v", pin)
 	}
 	// a core built without a pin binds a contract of this platform
 	path := gdWriteTemp(t, gdOneVault([]string{"login.password"}, true, false))
-	k := gdFakeContract(func(k *contract.Contract) { k.PlatformPin = qualification.PlatformPin() })
+	k := gdFakeContract(func(k *contract.Contract) { k.PlatformPin = contract.PlatformPin() })
 	c := core.New(gdEligibleOptions(path, func(o *core.Options) { o.PlatformPin = nil; o.Contracts = []*contract.Contract{k} }))
 	if !gdOpEnabled(gdWorkScope(t, c.Call("status", map[string]any{})), "discover") {
 		t.Fatal("the default pin is not this platform's")

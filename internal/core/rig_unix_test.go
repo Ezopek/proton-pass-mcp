@@ -19,12 +19,11 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 const exe = "/syn/bin/pass-cli"
 
-var hostPin = qualification.PlatformPin() // the contract of live.CommunityContract is bound to this process's platform
+var hostPin = contract.PlatformPin() // the contract of live.CommunityContract is bound to this process's platform
 
 // Receipt triples, as the Python suite's tests/support spells them.
 var (

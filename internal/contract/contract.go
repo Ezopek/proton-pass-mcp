@@ -4,7 +4,10 @@
 // ProcessSpec and ProcessOutcome types of the Python server's pass_cli.py.
 package contract
 
-import "time"
+import (
+	"runtime"
+	"time"
+)
 
 // The termination words of a process outcome.
 const (
@@ -214,4 +217,19 @@ type FillFacts struct {
 	Email    string
 	Password string
 	HasTOTP  bool // a stored seed; the seed itself is never copied
+}
+
+// PlatformPin is the (system, machine) pair of this process: GOOS and the machine name as the backend
+// lock spells it (x86_64, aarch64, i686).
+func PlatformPin() [2]string {
+	machine := runtime.GOARCH
+	switch machine {
+	case "amd64":
+		machine = "x86_64"
+	case "arm64":
+		machine = "aarch64"
+	case "386":
+		machine = "i686"
+	}
+	return [2]string{runtime.GOOS, machine}
 }

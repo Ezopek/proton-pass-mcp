@@ -13,7 +13,6 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 	"github.com/Ezopek/proton-pass-mcp/internal/runner"
 )
 
@@ -39,7 +38,7 @@ func preflightCore(t *testing.T, exe, dir string) (*core.Core, *countingPort) {
 		t.Fatal(err)
 	}
 	host := contract.HostIdentity{Product: "p", Version: "1"}
-	k := &contract.Contract{ID: "c", SessionTypes: map[string]bool{"user": true}, HostPin: host, PlatformPin: qualification.PlatformPin(),
+	k := &contract.Contract{ID: "c", SessionTypes: map[string]bool{"user": true}, HostPin: host, PlatformPin: contract.PlatformPin(),
 		Operations: map[string]bool{"discover": true}}
 	port := &countingPort{}
 	c := core.New(core.Options{Host: &host, ConfigLocator: cfg, Port: port, Contracts: []*contract.Contract{k},
@@ -93,7 +92,7 @@ func TestAWrongHashAndAnUnusableBackendFileAreNamedToo(t *testing.T) {
 	host := contract.HostIdentity{Product: "p", Version: "1"}
 	for code, executable := range map[string]string{"executable_refused": filepath.Join(filepath.Dir(exe), "absent"), "executable_hash_mismatch": exe} {
 		c := core.New(core.Options{Host: &host, ConfigLocator: configOf(t, executable, dir), Port: port,
-			Contracts: []*contract.Contract{{ID: "c", SessionTypes: map[string]bool{"user": true}, HostPin: host, PlatformPin: qualification.PlatformPin(),
+			Contracts: []*contract.Contract{{ID: "c", SessionTypes: map[string]bool{"user": true}, HostPin: host, PlatformPin: contract.PlatformPin(),
 				Operations: map[string]bool{"discover": true}}},
 			Preflight: func(e, d string) string { return runner.Preflight(e, d, strings.Repeat("0", 64)) }})
 		if r := c.Call("status", map[string]any{}); r["code"] != code {

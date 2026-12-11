@@ -4,8 +4,7 @@ The adopted backend, behind the same Core, permissions and receipts. Three kinds
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
 checks of the released binary (2026-11-29, "Observed checks"), and the **live observations** against the dedicated Proton
 development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for this release v5.6.0-ezop.1). Statements marked "source" below were written before the live run and were not rewritten;
-the live section says which of them the run confirmed. The official pass-cli backend of the earlier Python server was removed with that server; mentions of it below are history.
-The MCP server (see the [README](../README.md)) uses this backend and no other; every permission stays off until the configuration file turns it on.
+the live section says which of them the run confirmed. The MCP server (see the [README](../README.md)) uses this backend and no other. The community fork is used because the official `pass-cli` (2.5.1 to 2.8.1) accepts new values for item updates only in argv, which would put secrets on the command line; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see [tools.md](tools.md)): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
@@ -28,7 +27,7 @@ executable in `session.executable`; a missing or invalid file fails closed (`cap
 turns it on. Every call checks the
 configured executable against `live.CommunityPin` and refuses to run one whose SHA-256 differs; the digest is recomputed whenever the file's
 metadata key (device, inode, size, mtime_ns, ctime_ns) changes and is otherwise reused from a cache, so an edit that preserves that metadata is not re-hashed. The configuration file, per-vault `search` / `titles` / `read` / `create` / `update` / `trash` flags and their
-defaults (`trash` is off by default and independent of the others; it enables `trash.item` and `trash.restore`, and with `titles` also `trash.list`) are exactly as for the official backend; the session directory is the CLI's private config directory (mode 0700), where the
+defaults (`trash` is off by default and independent of the others; it enables `trash.item` and `trash.restore`, and with `titles` also `trash.list`) are as described in the README; the session directory is the CLI's private config directory (mode 0700), where the
 operator has already logged in (the server never logs in; the CLI writes its own run log there, see limits).
 
 ## What it does
@@ -40,8 +39,8 @@ operator has already logged in (the server never logs in; the CLI writes its own
   The 100-result `limit` applies to MATCHES after filtering; a vault of any size (up to the 10 000-record scan ceiling) is searched and a
   true truncation is reported as `incomplete/resource_limit`.
   **Coverage (contract v3, SOURCE-read of the tagged release, never observed against an account):** the listing code returns active items
-  only (trashed items are dropped before printing), so `covered_states` is `{active}` and `restrictions_proved` is true for the community
-  contract only (the official contract is unchanged). `coverage.complete` is true, and `not_found` / unique `found` are real, only when the
+  only (trashed items are dropped before printing), so `covered_states` is `{active}` and `restrictions_proved` is true for this
+  contract. `coverage.complete` is true, and `not_found` / unique `found` are real, only when the
   answer is NOT marked partial: no `has_more`, no `limited`, no non-zero `skipped`, and a `total` equal to the rows. **An answer with no rows and
   none of those marks is a complete empty listing** (the earlier contract v2, for the unpinned scratch build, called every empty answer unknown; that is history). Reason
   it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, fork commit `2c148a9e`, in the tag): a vault whose share keys or
@@ -79,8 +78,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   implies and needs no read, search, create or update setting, and none of them implies it). Only the producer's own result object
   (action `trashed`, count 1, not a dry run, `ids` exactly the requested pair) proves the move; anything else after the trash process
   started is `uncertain_write`, never retried. A configured CLI confirmation policy that asks would make the unattended run exit non-zero,
-  which is reported as `uncertain_write` as well (a refusal is not distinguishable from a failure without error classes). The official
-  backend does not bind `trash.item` (answers `capability_disabled`).
+  which is reported as `uncertain_write` as well (a refusal is not distinguishable from a failure without error classes).
 - trash.list (the `trash` AND `titles` settings of the vault, nothing else): vault check, then `trash list --vault=SHARE --output=json`
   (`--vault` is listed in the released binary's `trash list` help, observed below; the fake CLI models the answer as the `items list`
   envelope and row shape with rows in state Trashed - the answer itself was never observed). Parsed with the item listing's strict rules, plus: a row in a state
@@ -95,7 +93,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   `trash restore --output=json -- SHARE/ITEM` for that ONE item (no `--all`, `--yes` or second ref can be expressed). Only the producer's own result
   object (action `restored`, count 1, not a dry run, `ids` exactly the requested pair) proves it; anything else after the restore process started
   is `uncertain_write`, never retried; any earlier failure (vault, wrong identity, item not in the trash) is `change: none`. Needs no read,
-  search or titles setting. The official backend binds neither operation (`capability_disabled`). `trash empty`, `items delete` and every other
+  search or titles setting. `trash empty`, `items delete` and every other
   trash verb have no argv shape in the adapter.
 - A write whose start was never reached (any earlier step failed, did not fit, or nothing was spawned) is `change: none`. A started
   write that does not end in a proved exit 0 within its limits, or whose exit 0 left part of the frames unwritten, is `uncertain_write`.
@@ -115,7 +113,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   the JSON encoder adds `skipped` only when non-zero); the adapter accepts exactly those keys and a code of 4 to 12 digits. `items totp`
   carries no revision, so the Core brackets it with a second `items get` that must match the listing. The URL rules in `urls` are printed
   with their rule word in front unless they are the default rule; the Core keeps only default-rule addresses with an explicit `http` or `https`
-  scheme (`core.url_origin`). The contract identity is unchanged (as for the trash operations); the official backend binds none of this.
+  scheme (`core.url_origin`). The contract identity is unchanged (as for the trash operations).
 
 - alias.create, alias.list, alias.mailboxes, alias.disable, alias.enable, alias.contact_create, alias.contact_list, alias.set_mailbox (the vault's `create`,
   `titles`, `titles`, `update`, `update`, `create`, `titles`, `update` flags; no flag of their own; source reading of the tag, not observed live). Each is a sequence of the steps below under one concurrency slot, and each step is preceded by the
@@ -183,7 +181,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
 - Discovery completeness is a source reading (see above), trashed items are invisible to it, and `vault_id` is verified by `vaults list` per
   call (an extra process). Not proved: that a built binary behaves as its source reads; a hidden-item rule outside the listing code;
   pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the Core's way back (`trash_list` and `trash_restore` are the server's tools for them) (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
-- `contained` is always False for the real runner (as for the official backend), so refusals other than a validated success surface as
+- `contained` is always False for the real runner, so refusals other than a validated success surface as
   `upstream_unavailable`.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
 
@@ -273,7 +271,7 @@ confirmed for the zero-skipped case, and the trashed item was absent from the de
 - A non-zero `skipped`, `has_more`, `limited` or `total` mismatch, a vault above the 100-match or 10 000-record limits, non-ASCII ids or
   titles, session renewal or expiry, update of a trashed item (deliberately not probed), a paid-plan
   account, and `PROTON_NO_LOG` being honoured by the built binary (the run did not inspect the CLI's diagnostic files).
-- One account, one session, one day. This is qualification of the adopted journey on synthetic data, not production readiness or
+- One account, one session, one day. This is a check of the adopted journey on synthetic data, not production readiness or
   activation.
 
 ## Live observations of v5.6.0-ezop.1 (dedicated development account)
