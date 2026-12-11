@@ -67,8 +67,8 @@ To end the session, run `"$PPM_DIR/proton-pass-mcp" logout`. When the session di
 If Proton cannot be reached, the backend keeps the session and the command fails: retry later, or end the session in the Proton account
 settings and delete the session directory.
 
-Both commands refuse an existing session directory that is not owned by you with mode `0700`. On macOS they report it as
-`unsupported_platform` and do not print the repair command (a known gap); run `chmod 700 '<session directory>'` yourself.
+Both commands refuse an existing session directory that is not owned by you with mode `0700`: they report `session_directory_refused` and print
+the repair command, `chmod 700 '<session directory>'`. Neither the commands nor the server change the mode of an existing directory.
 
 ## 5. Configure
 

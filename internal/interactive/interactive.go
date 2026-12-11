@@ -65,7 +65,7 @@ func Run(verb, configPath string, streams IO, d Deps) int {
 		}
 	}
 	if code := d.Preflight(exe, dir, d.Pin); code != "" {
-		say("refused: %s", repairText(code, dir))
+		say("refused: %s", repairText(runtime.GOOS, code, dir))
 		return 1
 	}
 	env := Environment(dir, os.Getenv)
@@ -106,11 +106,11 @@ func Environment(sessionDirectory string, getenv func(string) string) []string {
 }
 
 // repairText is the refusal code with the command that fixes it, which the program never runs.
-func repairText(code, dir string) string {
+func repairText(goos, code, dir string) string {
 	switch {
 	case code != "session_directory_refused":
 		return code
-	case runtime.GOOS != "linux" && runtime.GOOS != "windows":
+	case goos != "linux" && goos != "windows" && goos != "darwin":
 		return "unsupported_platform"
 	}
 	return code + "; fix it with: " + repairCommand(dir)
