@@ -20,6 +20,7 @@ func runInteractive(verb string, args []string, stdin io.Reader, stdout, stderr 
 		if err == flag.ErrHelp {
 			return 0
 		}
+		fmt.Fprintln(stderr, "unexpected argument")
 		return 2
 	}
 	if fs.NArg() > 0 {
