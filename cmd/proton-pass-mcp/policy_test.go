@@ -70,7 +70,8 @@ func productFiles(t *testing.T, visit func(path string, file *ast.File)) {
 	}
 }
 
-// Only internal/audit writes files, and only the audit log and the configuration are opened by path.
+// Only internal/audit writes files (and internal/interactive, the login subcommand, creates the session
+// directory), and only the audit log and the configuration are opened by path.
 func TestOnlyTheAuditLogIsWrittenAndOnlyTheConfigurationAndTheAuditLogAreOpened(t *testing.T) {
 	writers := map[string]bool{"Create": true, "WriteFile": true, "Mkdir": true, "MkdirAll": true, "Rename": true, "Remove": true,
 		"RemoveAll": true, "Symlink": true, "Link": true, "Chmod": true, "Truncate": true, "CreateTemp": true, "MkdirTemp": true}
@@ -90,7 +91,7 @@ func TestOnlyTheAuditLogIsWrittenAndOnlyTheConfigurationAndTheAuditLogAreOpened(
 				return true
 			}
 			switch {
-			case writers[sel.Sel.Name] && !strings.HasPrefix(path, "internal/audit/"):
+			case writers[sel.Sel.Name] && !strings.HasPrefix(path, "internal/audit/") && !isSessionDirectoryCreation(path, sel.Sel.Name):
 				t.Errorf("%s calls os.%s: only internal/audit may write", path, sel.Sel.Name)
 			case sel.Sel.Name == "OpenFile":
 				if !strings.HasPrefix(path, "internal/audit/") && !strings.HasPrefix(path, "internal/config/") {
@@ -106,7 +107,12 @@ func TestOnlyTheAuditLogIsWrittenAndOnlyTheConfigurationAndTheAuditLogAreOpened(
 	}
 }
 
-// A process is started only by the Windows child, the network is touched only by the browser client.
+// isSessionDirectoryCreation: the only writes outside the audit log are the directory creations of the login subcommand.
+func isSessionDirectoryCreation(path, name string) bool {
+	return strings.HasPrefix(path, "internal/interactive/platform_") && (name == "Mkdir" || name == "MkdirAll" || name == "Chmod")
+}
+
+// A process is started only by the Windows child (and by the login subcommand, which runs the backend on the terminal), the network is touched only by the browser client.
 func TestOnlyTheChildStartsProcessesAndOnlyTheBrowserClientUsesTheNetwork(t *testing.T) {
 	seen := map[string]bool{}
 	productFiles(t, func(path string, f *ast.File) {
@@ -115,7 +121,7 @@ func TestOnlyTheChildStartsProcessesAndOnlyTheBrowserClientUsesTheNetwork(t *tes
 			switch name {
 			case "os/exec":
 				seen[name] = true
-				if path != "internal/child/child_windows.go" {
+				if path != "internal/child/child_windows.go" && path != "internal/interactive/interactive.go" {
 					t.Errorf("%s imports os/exec", path)
 				}
 			case "net", "net/http":
@@ -128,5 +134,40 @@ func TestOnlyTheChildStartsProcessesAndOnlyTheBrowserClientUsesTheNetwork(t *tes
 	})
 	if !seen["os/exec"] || !seen["net"] {
 		t.Fatalf("the scan found no os/exec or net import (%v): the check is not looking where they are", seen)
+	}
+}
+
+// Nothing the MCP server or its tools are built from reaches the login path, and the only importer of
+// the login package is the command itself: no tool call can sign the backend in or out.
+func TestNoServerOrToolPackageReachesTheLoginPath(t *testing.T) {
+	const login = "github.com/Ezopek/proton-pass-mcp/internal/interactive"
+	for _, goos := range []string{"linux", "windows"} {
+		for _, pkg := range []string{"internal/mcp", "internal/core", "internal/live", "internal/fill", "internal/cdp", "internal/audit", "internal/contract"} {
+			cmd := exec.Command("go", "list", "-deps", "./../../"+pkg)
+			cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH=amd64", "CGO_ENABLED=0")
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("%s %s: %v", goos, pkg, err)
+			}
+			for _, dep := range strings.Fields(string(out)) {
+				if dep == login {
+					t.Errorf("%s: %s depends on the login package", goos, pkg)
+				}
+			}
+		}
+	}
+	importers := 0
+	productFiles(t, func(path string, f *ast.File) {
+		for _, imp := range f.Imports {
+			if name, _ := strconv.Unquote(imp.Path.Value); name == login {
+				importers++
+				if !strings.HasPrefix(path, "cmd/proton-pass-mcp/") {
+					t.Errorf("%s imports the login package", path)
+				}
+			}
+		}
+	})
+	if importers == 0 {
+		t.Fatal("the scan found no importer of the login package: the check is not looking where it is")
 	}
 }

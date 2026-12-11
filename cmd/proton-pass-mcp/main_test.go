@@ -202,3 +202,31 @@ func TestABadMinimumOTPValidityStopsTheStartWithAMessage(t *testing.T) {
 		}
 	}
 }
+
+// login and logout are subcommands only as the first argument, with the one option --config.
+func TestLoginAndLogoutAreOnlySubcommandsAsTheFirstArgument(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "absent.json")
+	for _, args := range [][]string{{"--config", cfg, "login"}, {"login", "extra"}, {"logout", "--audit-log", "x"}, {"login", "--nope"}} {
+		out, errOut, code := runWith(t, args...)
+		if code != 2 || out != "" || errOut == "" {
+			t.Errorf("%v: %d %q %q", args, code, out, errOut)
+		}
+	}
+	if _, errOut, _ := runWith(t, "--config", cfg, "login"); !strings.Contains(errOut, "unexpected argument") {
+		t.Errorf("%q", errOut)
+	}
+	if out, errOut, code := runWith(t, "login", "--help"); code != 0 || out != "" || !strings.Contains(errOut, "-config") {
+		t.Errorf("%d %q %q", code, out, errOut)
+	}
+}
+
+// With a configuration that cannot be read the subcommand stops with the configuration's own text and creates nothing.
+func TestLoginStopsOnAnUnusableConfiguration(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "absent.json")
+	for _, verb := range []string{"login", "logout"} {
+		out, errOut, code := runWith(t, verb, "--config", cfg)
+		if code != 1 || out != "" || !strings.Contains(errOut, "configuration unusable") {
+			t.Errorf("%s: %d %q %q", verb, code, out, errOut)
+		}
+	}
+}
