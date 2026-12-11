@@ -1,4 +1,4 @@
-//go:build !linux && !windows
+//go:build !linux && !darwin && !windows
 
 package runner
 
@@ -8,7 +8,7 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 )
 
-// Runner is not available on this platform (the boundary exists for Linux and Windows): every operation
+// Runner is not available on this platform (the boundary exists for Linux, macOS and Windows): every operation
 // answers unsupported_platform or is refused.
 type Runner struct{}
 

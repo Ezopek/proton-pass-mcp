@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package runner
 
@@ -53,7 +53,7 @@ func checkPathSyntax(path string) error {
 		if st.Mode&syscall.S_IFMT != syscall.S_IFDIR {
 			return fail("path_unusable")
 		}
-		if writableByOthers(st.Mode) && st.Mode&syscall.S_ISVTX == 0 {
+		if writableByOthers(uint32(st.Mode)) && st.Mode&syscall.S_ISVTX == 0 {
 			return fail("ancestor_writable")
 		}
 		if parent == "/" {
@@ -106,7 +106,7 @@ func checkExecutableStat(st *syscall.Stat_t) error {
 	if st.Mode&syscall.S_IFMT != syscall.S_IFREG || (int(st.Uid) != geteuid() && st.Uid != 0) {
 		return fail("executable_unusable")
 	}
-	if writableByOthers(st.Mode) || st.Mode&(syscall.S_ISUID|syscall.S_ISGID) != 0 || st.Mode&syscall.S_IXUSR == 0 {
+	if writableByOthers(uint32(st.Mode)) || st.Mode&(syscall.S_ISUID|syscall.S_ISGID) != 0 || st.Mode&syscall.S_IXUSR == 0 {
 		return fail("executable_mode") // group- or other-writable and setuid or setgid binaries are never run
 	}
 	return nil
