@@ -107,19 +107,6 @@ func (r *Runner) Run(spec contract.ProcessSpec) (out contract.ProcessOutcome) {
 	return r.bounded(spec.Argv, spec.StdoutLimit, spec.StderrLimit, spec.Timeout, spec.Stdin)
 }
 
-// ProbeVersion runs (executable, "--version") with 4 KiB output limits. It is never reachable through Run.
-func (r *Runner) ProbeVersion(timeout time.Duration) (out contract.ProcessOutcome) {
-	defer func() {
-		if recover() != nil {
-			out = refused()
-		}
-	}()
-	if !isTimeout(timeout, r.maxTimeout) {
-		return refused()
-	}
-	return r.bounded([]string{r.executable, "--version"}, versionLimit, versionLimit, timeout, nil)
-}
-
 // call is the per-call state shared by the caller and its single worker.
 type call struct {
 	mu        sync.Mutex

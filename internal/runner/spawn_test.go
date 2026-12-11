@@ -473,25 +473,6 @@ func TestWrongTimeoutBudgetIsEnforcedPerRunnerMaximum(t *testing.T) {
 	}
 }
 
-func TestProbeVersionRunsOnlyTheVersionArgvWithSmallLimits(t *testing.T) {
-	ws := newWorkspace(t)
-	r := ws.runner()
-	line := "Proton Pass CLI 1.2.3 (abcdef0)\n"
-	ws.scenario(map[string]any{"version_stdout": []byte(line), "record": "rec.json"})
-	assertParts(t, r.ProbeVersion(10*time.Second), exited(0, line, ""))
-	argv := ws.readJSON("rec.json")["argv"].([]any)
-	if len(argv) != 2 || argv[0] != ws.exe || argv[1] != "--version" {
-		t.Fatalf("%v", argv)
-	}
-	ws.scenario(map[string]any{"version_stdout": bytes.Repeat([]byte("v"), 4097)})
-	if out := r.ProbeVersion(10 * time.Second); out.Termination != "limit" {
-		t.Fatal(out.Termination)
-	}
-	for _, bad := range []time.Duration{0, -time.Second, 301 * time.Second} {
-		assertRefused(t, r.ProbeVersion(bad))
-	}
-}
-
 func TestNoSentinelInStringErrorTextOrOutcomeFields(t *testing.T) {
 	ws := newWorkspace(t)
 	r := ws.runner()

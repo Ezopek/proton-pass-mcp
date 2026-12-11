@@ -260,37 +260,6 @@ func TestSlowSpawnReturnsTimeoutInBoundAndTheLateProcessIsKilledAndReaped(t *tes
 	}
 }
 
-func TestProbeVersionHasTheSameBoundAndCleansUpALateProcess(t *testing.T) {
-	ws := newWorkspace(t)
-	r := ws.runner()
-	ws.scenario(map[string]any{"sleep": 30})
-	timeout := 500 * time.Millisecond
-	spy := installSpy(t, timeout+CallerGrace+3*time.Second)
-	started := time.Now()
-	out := r.ProbeVersion(timeout)
-	assertParts(t, out, timeoutParts)
-	if time.Since(started) > bound(timeout) {
-		t.Fatal("not bounded")
-	}
-	pid := spy.waitPid(8 * time.Second)
-	if pid == 0 || !waitReaped(pid, 6*time.Second) {
-		t.Fatalf("late pid %d", pid)
-	}
-}
-
-func TestProbeVersionWithSlowHashingNeverSpawns(t *testing.T) {
-	ws := newWorkspace(t)
-	r := ws.runner()
-	spy := installSpy(t, 0)
-	slowSha(t, 1<<16, 50*time.Millisecond)
-	started := time.Now()
-	out := r.ProbeVersion(time.Second)
-	assertParts(t, out, timeoutParts)
-	if time.Since(started) > bound(time.Second) || spy.count() != 0 {
-		t.Fatal("not bounded or spawned")
-	}
-}
-
 func TestPositiveControlSlowButInBudgetHashingStillSucceeds(t *testing.T) {
 	ws := newWorkspace(t)
 	r := ws.runner()
@@ -665,14 +634,6 @@ func TestFailuresRightAfterTheStartAreTimeoutsAndTheProcessIsKilledAndReaped(t *
 			pids := spy.pidList()
 			if len(pids) != 1 || !waitReaped(pids[0], 3*time.Second) {
 				t.Fatal(pids)
-			}
-			ws.noScenario()
-			// the version probe takes the same path
-			ws.scenario(map[string]any{"sleep": 30})
-			spy2 := installSpy(t, 0)
-			assertParts(t, r.ProbeVersion(10*time.Second), timeoutParts)
-			if p := spy2.pidList(); len(p) != 1 || !waitReaped(p[0], 3*time.Second) {
-				t.Fatal(p)
 			}
 		})
 	}
