@@ -48,10 +48,10 @@ step 5 first (the placeholder vault ids do for now), then sign in yourself, in a
 you type passes through the server.
 
 ```sh
-"$PPM_DIR/proton-pass-mcp" login [--config FILE]
+"$PPM_DIR/proton-pass-mcp" login
 ```
 
-`--config` defaults to `~/.config/proton-pass-mcp/config.json`. `login` creates a missing session directory with mode `0700`, runs the same
+To use another file, add `--config FILE` (the default is `~/.config/proton-pass-mcp/config.json`); the same goes for `logout`. `login` creates a missing session directory with mode `0700`, runs the same
 pre-start checks as the server, runs the backend's `account login` with your terminal (the password, the one-time code if two-factor
 authentication is on, and a Pass extra password if the account has one) and then lists your vaults, with the vault and share ids that step 5
 needs.
@@ -64,7 +64,7 @@ directory. A backend file that others can write gives `executable_refused`, a fi
 A first sign-in of an account can stop at Proton's human verification (CAPTCHA), which only a person can complete: a verify link opens in the
 browser, and you press Enter in the terminal once the page says verified. Use a dedicated test account for acceptance, never your personal one.
 
-To end the session, run `"$PPM_DIR/proton-pass-mcp" logout [--config FILE]`. When the session directory does not exist it says there is
+To end the session, run `"$PPM_DIR/proton-pass-mcp" logout`. When the session directory does not exist it says there is
 nothing to sign out. If Proton cannot be reached, the backend keeps the session and the command fails: retry later, or end the session in the
 Proton account settings and delete the session directory. After `logout` `status` is still `ok` (it does not look at the sign-in) and a tool
 that needs the backend answers `session_unavailable`.
