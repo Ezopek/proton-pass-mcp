@@ -42,10 +42,10 @@ SHA-256 equals the pin in the program), `LICENSE`, `README.md`, `THIRD_PARTY_NOT
 first (the placeholder vault ids do for now). Then, in a terminal:
 
 ```powershell
-& "<dir>\proton-pass-mcp.exe" login [--config FILE]
+& "<dir>\proton-pass-mcp.exe" login
 ```
 
-`--config` defaults to `~\.config\proton-pass-mcp\config.json`. `login` creates a missing session directory with a protected DACL (full access
+To use another file, add `--config FILE` (the default is `~\.config\proton-pass-mcp\config.json`); the same goes for `logout`. `login` creates a missing session directory with a protected DACL (full access
 for you, `SYSTEM` and `Administrators`, nothing inherited from the parent), runs the same pre-start checks as the server, runs the backend's
 `account login` with your terminal (the password, the one-time code if two-factor authentication is on, and a Pass extra password if the
 account has one) and then lists your vaults, with the vault and share ids that step 5 needs. The backend runs with the session directory as
@@ -53,7 +53,7 @@ its application-data directory, so the session file appears under `proton-cli\se
 
 The first sign-in may stop at a Proton CAPTCHA: a verify link opens in the browser, and you press Enter in the terminal once it says verified.
 
-To end the session, run `& "<dir>\proton-pass-mcp.exe" logout [--config FILE]`. When the session directory does not exist it says there is
+To end the session, run `& "<dir>\proton-pass-mcp.exe" logout`. When the session directory does not exist it says there is
 nothing to sign out. If Proton cannot be reached, the backend keeps the session and the command fails: retry later, or end the session in the
 Proton account settings and delete the session directory. After `logout` `status` is still `ok` and a tool that needs the backend answers
 `session_unavailable`.

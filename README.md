@@ -61,17 +61,17 @@ file. `login` reads that file (`session.directory` and `session.executable`; see
 the example's placeholder vault ids for now. Then sign in once, in a terminal:
 
 ```sh
-proton-pass-mcp login [--config FILE]
+proton-pass-mcp login
 ```
 
-`--config` defaults to `~/.config/proton-pass-mcp/config.json`. `login` creates a missing session directory as private, refuses one that is
+To use another file, add `--config FILE` (the default is `~/.config/proton-pass-mcp/config.json`); the same goes for `logout`. `login` creates a missing session directory as private, refuses one that is
 too open and prints the command that repairs it, runs the pinned backend's `account login`, and then lists your vaults (vault and share ids)
 so you can copy the real pair into the file. The backend asks for what the account needs: the password, the one-time code if two-factor
 authentication is on, and a Pass extra password if the account has one. You type them yourself, in the terminal; they never pass through
 the server. A first sign-in can stop at Proton's human verification, which only a person can complete. Use a dedicated test account, not
 your everyday one.
 
-To sign out, run `proton-pass-mcp logout [--config FILE]`. If Proton cannot be reached, the backend keeps the session and the command
+To sign out, run `proton-pass-mcp logout`. If Proton cannot be reached, the backend keeps the session and the command
 fails: retry later, or end the session in the Proton account settings and delete the session directory.
 
 For macOS (experimental) see [docs/macos.md](docs/macos.md), for Windows see "Sign in" in
