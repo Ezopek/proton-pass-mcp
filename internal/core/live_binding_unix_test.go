@@ -11,6 +11,7 @@ package core_test
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -394,7 +395,10 @@ func TestChangingTheSessionDirectoryOnTheSamePortBuildsADistinctRunner(t *testin
 	c := l.build(live.CommunityBackend)
 	c.Call("discover", gdDiscoverArgs(nil))
 	c.Call("discover", gdDiscoverArgs(nil))
-	pin := live.CommunityPin
+	pin, err := live.PinFor(runtime.GOOS + "/" + runtime.GOARCH) // the lock's hash for this platform (CommunityPin on linux/amd64)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(l.runnerBuilds) != 1 || l.runnerBuilds[0] != [3]string{exe, "/syn/d1", pin} { // same key: one runner
 		t.Fatalf("builds %v", l.runnerBuilds)
 	}
