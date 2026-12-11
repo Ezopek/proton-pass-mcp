@@ -50,6 +50,8 @@ You can instead allow each blocked file once in System Settings, Privacy & Secur
 
 ## 4. Sign in
 
+Recommended: sign in with a separate Proton account that holds only the vaults meant for the server (see "Sign in" in the [README](../README.md)).
+
 `proton-pass-mcp login` reads `session.directory` and `session.executable` from the configuration file, so write the file of step 5 first
 (the placeholder vault ids do for now). Then sign in yourself, in a terminal; nothing you type passes through the server:
 

@@ -38,6 +38,8 @@ SHA-256 equals the pin in the program), `LICENSE`, `README.md`, `THIRD_PARTY_NOT
 
 ## 4. Sign in
 
+Recommended: sign in with a separate Proton account that holds only the vaults meant for the server (see "Sign in" in the [README](../README.md)).
+
 `<dir>\proton-pass-mcp.exe login` reads `session.directory` and `session.executable` from the configuration file, so write the file of step 5
 first (the placeholder vault ids do for now). Then, in a terminal:
 
