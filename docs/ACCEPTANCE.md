@@ -1039,7 +1039,8 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
 1. Download the Linux archive and `SHA256SUMS` of the draft into a new, empty directory. **Pass:** `sha256sum --check --ignore-missing SHA256SUMS`
    prints `OK` for the archive.
 2. Unpack it into a new directory: `tar -xzf proton-pass-mcp_<version>_linux_amd64.tar.gz -C DIR`. **Pass:** the top directory holds exactly
-   `proton-pass-mcp`, `backend/proton`, `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES`.
+   `proton-pass-mcp`, `backend/proton`, `docs/`, `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES` (the `.zip` archive of Windows holds the
+   same, with `proton-pass-mcp.exe` and `backend/proton.exe`).
 3. `DIR/proton-pass-mcp_<version>_linux_amd64/proton-pass-mcp -help` exits 0 and lists the options.
 4. `sha256sum DIR/*/backend/proton` equals `binary_sha256` of `linux/amd64` in `backend.lock.json`.
 5. Write the test configuration of L2 step 1 first, then sign the backend in with `DIR/*/proton-pass-mcp login --config FILE`, as in
