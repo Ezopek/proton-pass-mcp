@@ -29,6 +29,24 @@ func writableByOthers(mode uint32) bool {
 	return mode&0o022 != 0
 }
 
+// UnsafeAncestor returns the nearest ancestor directory of path that the ancestor rule refuses (writable by
+// group or others, and not sticky), or "" when none does. Only the interactive commands use it, to tell the
+// user which directory to repair; the checks themselves never return a path.
+func UnsafeAncestor(path string) string {
+	for parent := filepath.Dir(path); ; parent = filepath.Dir(parent) {
+		var st syscall.Stat_t
+		if syscall.Lstat(parent, &st) != nil {
+			return ""
+		}
+		if st.Mode&syscall.S_IFMT == syscall.S_IFDIR && writableByOthers(uint32(st.Mode)) && st.Mode&syscall.S_ISVTX == 0 {
+			return parent
+		}
+		if parent == filepath.Dir(parent) {
+			return ""
+		}
+	}
+}
+
 func checkPathSyntax(path string) error {
 	if path == "" || strings.ContainsRune(path, 0) || !strings.HasPrefix(path, "/") {
 		return fail("path_unusable")

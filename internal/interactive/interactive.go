@@ -17,6 +17,7 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/backend/community"
 	"github.com/Ezopek/proton-pass-mcp/internal/config"
+	"github.com/Ezopek/proton-pass-mcp/internal/runner"
 )
 
 // Verbs of the subcommands.
@@ -65,7 +66,7 @@ func Run(verb, configPath string, streams IO, d Deps) int {
 		}
 	}
 	if code := d.Preflight(exe, dir, d.Pin); code != "" {
-		say("refused: %s", repairText(runtime.GOOS, code, dir))
+		say("refused: %s", repairText(runtime.GOOS, code, exe, dir))
 		return 1
 	}
 	env := Environment(dir, os.Getenv)
@@ -105,13 +106,27 @@ func Environment(sessionDirectory string, getenv func(string) string) []string {
 	return out
 }
 
-// repairText is the refusal code with the command that fixes it, which the program never runs.
-func repairText(goos, code, dir string) string {
+// repairText is the refusal code with what fixes it, which the program never runs. The text names the
+// directory that failed the check: a refused ancestor, else the session directory itself.
+func repairText(goos, code, exe, dir string) string {
 	switch {
-	case code != "session_directory_refused":
+	case code != runner.CheckSessionDirectory && code != runner.CheckExecutable:
 		return code
 	case goos != "linux" && goos != "windows" && goos != "darwin":
 		return "unsupported_platform"
+	}
+	path := dir
+	if code == runner.CheckExecutable {
+		path = exe
+	}
+	if a := runner.UnsafeAncestor(path); a != "" {
+		if cmd := ancestorCommand(a); cmd != "" {
+			return code + ": the parent directory " + a + " can be written by others; fix it with: " + cmd
+		}
+		return code + ": the parent directory " + a + " can be written by others; remove that access"
+	}
+	if code == runner.CheckExecutable {
+		return code
 	}
 	return code + "; fix it with: " + repairCommand(dir)
 }

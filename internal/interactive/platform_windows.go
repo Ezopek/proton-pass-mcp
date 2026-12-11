@@ -64,6 +64,9 @@ func repairCommand(dir string) string {
 	return `icacls "` + dir + `" /inheritance:r /grant:r "*` + user + `:(OI)(CI)F" "*` + sidSystem + `:(OI)(CI)F" "*` + sidAdministrators + `:(OI)(CI)F"`
 }
 
+// ancestorCommand is empty on Windows: which grant of a parent directory to remove depends on its DACL.
+func ancestorCommand(string) string { return "" }
+
 // saveConsoleMode saves the console input mode and returns the function that puts it back: the
 // backend changes it for its prompts and may leave it changed when it is interrupted.
 func saveConsoleMode(in io.Reader) func() {

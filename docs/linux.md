@@ -58,8 +58,10 @@ needs.
 
 The server refuses a session directory that is not owned by you with mode `0700`: `status` and every tool that needs the backend then answer
 `unavailable` / `session_directory_refused` with the next action `fix_permissions` (not `upstream_unavailable`). `login` and `logout` refuse
-it too and print the repair command, `chmod 700 '<session directory>'`; neither the commands nor the server change the mode of an existing
-directory. A backend file that others can write gives `executable_refused`, a file that is not the pinned build `executable_hash_mismatch`.
+it too and print the repair command for the directory that failed the check: `chmod 700 '<session directory>'` when the session directory itself
+is too open, `chmod go-w '<parent directory>'` when a parent directory can be written by group or others (the message names that parent);
+neither the commands nor the server change the mode of an existing directory. When a parent directory of the backend file is the problem,
+`login` and `logout` name it the same way. A backend file that others can write gives `executable_refused`, a file that is not the pinned build `executable_hash_mismatch`.
 
 A first sign-in of an account can stop at Proton's human verification (CAPTCHA), which only a person can complete: a verify link opens in the
 browser, and you press Enter in the terminal once the page says verified. Use a dedicated test account for acceptance, never your personal one.

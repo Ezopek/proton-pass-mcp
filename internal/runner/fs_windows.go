@@ -130,6 +130,21 @@ func checkPathSyntax(path string) error {
 	}
 }
 
+// UnsafeAncestor returns the nearest ancestor directory of path whose DACL the ancestor rule refuses, or ""
+// when none does. Only the interactive commands use it, to tell the user which directory is the problem.
+func UnsafeAncestor(path string) string {
+	for p := path; ; {
+		parent := filepath.Dir(p)
+		if parent == p {
+			return ""
+		}
+		p = parent
+		if !aclAllows(roleAncestor, p) {
+			return p
+		}
+	}
+}
+
 // checkAncestor applies the ancestor rule to one directory (the tests check C:\ and C:\Users with it).
 func checkAncestor(dir string) bool { return aclAllows(roleAncestor, dir) }
 
