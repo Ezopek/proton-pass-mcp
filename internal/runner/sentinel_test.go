@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package runner
 
@@ -167,19 +167,7 @@ func writeRecord(name string, extra map[string]any) {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
-	var fds []int
-	var fdLinks []string
-	for fd := 3; fd < 64; fd++ {
-		var st syscall.Stat_t
-		if syscall.Fstat(fd, &st) != nil {
-			continue
-		}
-		// the Go runtime's own epoll and event descriptors, and the cgroup file it reads for GOMAXPROCS, are not inherited ones
-		if link, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err == nil && !strings.HasPrefix(link, "anon_inode:") && !strings.HasPrefix(link, "/sys/fs/cgroup/") {
-			fds = append(fds, fd)
-			fdLinks = append(fdLinks, link)
-		}
-	}
+	fds, fdLinks := inheritedFDs()
 	cwd, _ := os.Getwd()
 	pgid, _ := syscall.Getpgid(0)
 	sid, _ := unix.Getsid(0)
