@@ -50,17 +50,25 @@ You can instead allow each blocked file once in System Settings, Privacy & Secur
 
 ## 4. Sign in
 
-The backend keeps its saved sign-in in a directory of its own, the session directory. The server sets `HOME` and `XDG_CONFIG_HOME` to it
-when it runs the backend (the same setting as on Linux). Create it private:
+`proton-pass-mcp login` reads `session.directory` and `session.executable` from the configuration file, so write the file of step 5 first
+(the placeholder vault ids do for now). Then sign in yourself, in a terminal; nothing you type passes through the server:
 
 ```sh
-export PPM_SESSION="$HOME/.local/share/proton-pass-mcp/session"
-mkdir -p -m 700 "$PPM_SESSION"
-HOME="$PPM_SESSION" XDG_CONFIG_HOME="$PPM_SESSION" "$PPM_DIR/backend/proton" account login
+"$PPM_DIR/proton-pass-mcp" login
 ```
 
-Sign in yourself, in a terminal; nothing you type passes through the server. A first sign-in can stop at Proton's human verification, which
-only a person can complete. Use a dedicated test account.
+To use another file, add `--config FILE` (the default is `~/.config/proton-pass-mcp/config.json`); the same goes for `logout`. `login` creates a
+missing session directory with mode `0700`, runs the same pre-start checks as the server, runs the backend's `account login` with your terminal
+(the password, the one-time code if two-factor authentication is on, and a Pass extra password if the account has one) and then lists your
+vaults, with the vault and share ids that step 5 needs. A first sign-in can stop at Proton's human verification, which only a person can
+complete. Use a dedicated test account. Nobody has tried `login` on macOS with a real account yet.
+
+To end the session, run `"$PPM_DIR/proton-pass-mcp" logout`. When the session directory does not exist it says there is nothing to sign out.
+If Proton cannot be reached, the backend keeps the session and the command fails: retry later, or end the session in the Proton account
+settings and delete the session directory.
+
+Both commands refuse an existing session directory that is not owned by you with mode `0700`. On macOS they report it as
+`unsupported_platform` and do not print the repair command (a known gap); run `chmod 700 '<session directory>'` yourself.
 
 ## 5. Configure
 

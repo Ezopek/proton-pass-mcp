@@ -15,6 +15,7 @@ its source, so that a fix made in one place can be carried to the others.
 | Draft-only release workflow with the build provenance attestation | `.github/workflows/release.yml` | `proton-calendar-mcp`, `.github/workflows/release.yml` (revision `4c7b4c5`) | names; the smoke test runs `-help` of the server (it has no `doctor` command) |
 | The notices tool: modules of a binary, licence and notice files, the rendered `THIRD_PARTY_NOTICES` | `tools/notices/` | `proton-calendar-mcp`, `tools/notices/` (revision `4c7b4c5`) | the server's name in the section title |
 | The backend's environment on Windows: `APPDATA` and `LOCALAPPDATA` set to the private session directory (pattern, not code) | `internal/backend/community/env_windows.go` | idea of `proton-calendar-mcp`, `internal/runner/env.go` | written anew for the community profile, with `SystemRoot` and the fixed `PROTON_*` constants |
+| The `login` and `logout` subcommands that run the backend's sign-in with the caller's terminal (idea, not code) | `cmd/proton-pass-mcp/interactive.go`, `internal/interactive/` | idea of `proton-calendar-mcp`, `login.go` | written anew: the server's own pre-start checks and environment, a private session directory created at login, a vault list after the sign-in |
 
 ## The removed Python server
 

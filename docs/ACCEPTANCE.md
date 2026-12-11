@@ -109,8 +109,9 @@ MCP configuration (`mcp.json`).
 repository. T3 and T7 check it; the other steps that call `login` through the client need the operator at the prompt.
 
 **Backend sign-in (Linux and Windows).** The first `account login` of the test account may stop at a Proton CAPTCHA: a verify link opens in
-the browser, and you press Enter in the terminal once it says verified. On Windows run it with `APPDATA` and `LOCALAPPDATA` set to the
-session directory (`docs/windows.md`, step 6).
+the browser, and you press Enter in the terminal once it says verified. Sign in with `proton-pass-mcp login --config /path/to/test-state/test-config.json`
+(the test configuration of 2.2 names the session directory and the backend; `login` creates a missing session directory as private and lists the vaults).
+`proton-pass-mcp logout --config ...` ends the session (L3, W5).
 
 ### 2.4 Synthetic items
 
@@ -1031,7 +1032,7 @@ Stop the site, close the test browser, remove the second login for origin A if i
 
 These steps use the Linux archive of a release build (a draft release's, or one from `scripts/release.sh <version> DIR`), not a source
 tree. They need no Go toolchain on the test host. The test account is the dedicated one of 2.1; its backend session is the one of
-[docs/linux.md](linux.md) (steps 2 and 3).
+[docs/linux.md](linux.md) (step 4).
 
 ### L1 - install from archive
 
@@ -1041,8 +1042,10 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
    `proton-pass-mcp`, `backend/proton`, `LICENSE`, `README.md` and `THIRD_PARTY_NOTICES`.
 3. `DIR/proton-pass-mcp_<version>_linux_amd64/proton-pass-mcp -help` exits 0 and lists the options.
 4. `sha256sum DIR/*/backend/proton` equals `binary_sha256` of `linux/amd64` in `backend.lock.json`.
-5. Create the session directory with mode 0700 and sign the backend in, as in [docs/linux.md](linux.md) steps 2 and 3 (**operator**: the
-   password and any human verification are entered by the operator).
+5. Write the test configuration of L2 step 1 first, then sign the backend in with `DIR/*/proton-pass-mcp login --config FILE`, as in
+   [docs/linux.md](linux.md) step 4 (**operator**: the password, the Pass extra password if the account has one, and any human verification
+   are entered by the operator). **Pass:** the command creates the session directory with mode 0700, exits 0 and lists the vaults of the
+   account, and a session file appears under the session directory.
 
 ### L2 - status from archive
 
@@ -1053,6 +1056,17 @@ tree. They need no Go toolchain on the test host. The test account is the dedica
    `python3 -B -I acceptance scan` of the audit log and of the client's transcript finds no value. `status` runs the runner's pre-start checks (session
    directory, backend file, pinned hash) without starting the backend, so `ok` shows that those pass, not that the backend is signed in or
    reachable (the hash of the backend is also L1 step 4).
+
+### L3 - sign out (operator)
+
+1. Run `DIR/*/proton-pass-mcp logout --config FILE` (the file of L2). **Pass:** exit 0.
+2. Call `status`. **Pass:** `ok` (it does not look at the sign-in).
+3. Call `search` on the vault of the file. **Pass:** `session_unavailable`.
+4. **Pass:** the session file under the session directory is gone (`proton-cli/sessions/` holds no `<profile>.json`).
+5. **Operator (the maintainer):** open the account's session list in the Proton settings. **Pass:** the session of this test is no longer
+   listed.
+
+Sign in again with L1 step 5 before the steps that need the backend.
 
 ## 10. Windows (stage G11)
 
@@ -1076,7 +1090,7 @@ the server under test runs on Windows.
 
 ### W1 - install from the archive (operator)
 
-**Run:** unpack the release archive of the draft as `docs/windows.md` says, with the backend sign-in of its step 6 on the test account.
+**Run:** unpack the release archive of the draft as `docs/windows.md` says, with the sign-in of its step 4 (`proton-pass-mcp.exe login --config FILE`) on the test account.
 **Look at:** the file hashes: `Get-FileHash` of `backend\proton.exe` equals the pin of the release (the lock's `binary_sha256` for
 `windows/amd64`); the real `%APPDATA%` has no `proton-cli` directory made by the sign-in.
 **Pass:** both hold; `proton-cli\sessions\<profile>.json` is in the session directory.
@@ -1102,3 +1116,9 @@ tests of `internal/runner` and `internal/core` on `windows-latest` (`TestASessio
 **Look at:** Task Manager, details tab, `proton.exe`, a few seconds later.
 **Pass:** no `proton.exe` of the call remains.
 
+### W5 - sign out (operator)
+
+**Run:** `proton-pass-mcp.exe logout --config FILE`, then `status`, then `search` on the vault of the file.
+**Look at:** the exit status, the two receipts, the session directory, and the account's session list in the Proton settings (the maintainer).
+**Pass:** `logout` exits 0; `status` is `ok`; `search` is `session_unavailable`; `proton-cli\sessions\<profile>.json` is gone from the session
+directory; the session no longer appears in the Proton settings. Sign in again with `login` before the steps that need the backend.
