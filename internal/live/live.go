@@ -19,7 +19,6 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/backendlock"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // CommunityBackend is the one setting value that binds the community contract and port.
@@ -77,7 +76,7 @@ func CommunityContract() *contract.Contract {
 		ID:           "community-proton-cli-v5.6.0-ezop.1-v3",
 		SessionTypes: set("user"),
 		HostPin:      CommunityHost,
-		PlatformPin:  qualification.PlatformPin(),
+		PlatformPin:  contract.PlatformPin(),
 		Operations: set("discover", "read.login", "read.note", "create.login", "create.note", "update.login", "update.note",
 			"trash.item", "trash.list", "trash.restore", "fill", "fill.otp", "alias.create", "alias.list", "alias.mailboxes",
 			"alias.disable", "alias.enable", "alias.contact_create", "alias.contact_list", "alias.set_mailbox"),

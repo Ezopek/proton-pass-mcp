@@ -13,7 +13,7 @@ and answers MCP over stdio.
   the pin ([backend.md](backend.md)).
 - `internal/fill/` and `internal/cdp/` - the browser login: the fill, and the DevTools client behind it ([browser.md](browser.md)).
 - `internal/secretrun/` and `internal/child/` - `run_with_secret`: the decision code and the process boundary.
-- `internal/contract/`, `internal/strictjson/`, `internal/qualification/` - shared vocabulary, strict JSON parsing and backend version facts.
+- `internal/contract/`, `internal/strictjson/` - shared vocabulary and strict JSON parsing.
 - `internal/boundary/` - process tests that cross packages; it has no production code.
 - `tools/` - `backendfetch` (installs the pinned backend), `backendwatch` (the weekly backend check), `notices` (the third-party notices)
   and `archivecheck` (checks a release archive).

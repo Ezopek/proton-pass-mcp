@@ -12,7 +12,6 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // Helpers of the alias tests (tests/test_alias.py, tests/test_alias_contacts.py): the Python AliasCase over the toolsRig.
@@ -103,7 +102,7 @@ func (r *toolsRig) aliasSteps() []string { return r.verbsCalled() }
 func (r *toolsRig) serveWith(port core.Port) {
 	r.t.Helper()
 	host := live.CommunityHost
-	pin := qualification.PlatformPin()
+	pin := contract.PlatformPin()
 	r.core = core.New(core.Options{Host: &host, ConfigLocator: r.cfgPath, Port: port,
 		Contracts: []*contract.Contract{live.CommunityContract()}, PlatformPin: &pin, Mono: r.clock.Mono})
 }

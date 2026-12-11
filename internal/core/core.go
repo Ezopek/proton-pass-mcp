@@ -14,7 +14,6 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/audit"
 	"github.com/Ezopek/proton-pass-mcp/internal/config"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
-	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // A Triple is the outcome, the code and the next action of a receipt.
@@ -120,7 +119,7 @@ func New(o Options) *Core {
 		o.Now = time.Now
 	}
 	if o.PlatformPin == nil {
-		pin := qualification.PlatformPin()
+		pin := contract.PlatformPin()
 		o.PlatformPin = &pin
 	}
 	o.Contracts = append([]*contract.Contract(nil), o.Contracts...) // the caller's slice is not ours
