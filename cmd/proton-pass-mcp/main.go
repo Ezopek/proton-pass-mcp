@@ -19,6 +19,7 @@ import (
 
 	"github.com/Ezopek/proton-pass-mcp/internal/cdp"
 	"github.com/Ezopek/proton-pass-mcp/internal/fill"
+	"github.com/Ezopek/proton-pass-mcp/internal/interactive"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
 	"github.com/Ezopek/proton-pass-mcp/internal/mcp"
 )
@@ -35,8 +36,7 @@ const (
 )
 
 // options are the command line. The browser options and the minimum TOTP validity belong to
-// the login tool, which a later stage ports; they are validated here so that a command line
-// that works today keeps working.
+// the MCP login tool; they are accepted and validated by the server's command line.
 type options struct {
 	config, auditLog         string
 	cdpEndpoint, browserData string
@@ -127,6 +127,9 @@ func expand(p string) (string, error) {
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == interactive.Login || args[0] == interactive.Logout) {
+		return runInteractive(args[0], args[1:], stdin, stdout, stderr)
+	}
 	o, code := parseArgs(args, stderr)
 	switch code {
 	case -1:

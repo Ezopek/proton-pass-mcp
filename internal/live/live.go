@@ -33,9 +33,9 @@ const WarningText = "live_backend not applied"
 // platform (a test checks it); it is not the digest of the archive.
 const CommunityPin = "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29"
 
-// platformPin is the binary hash for this process's platform: the constant for Linux, the lock's value
+// PlatformPin is the binary hash for this process's platform: the constant for Linux, the lock's value
 // for another one. A platform with no pin gets an empty one, which no runner accepts.
-func platformPin() string {
+func PlatformPin() string {
 	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
 		return CommunityPin
 	}
@@ -163,7 +163,7 @@ type Settings struct {
 func BuildCore(s Settings, b Binding) *core.Core {
 	opts := core.Options{ConfigLocator: s.ConfigPath, MinOTPValiditySeconds: s.MinOTPValiditySeconds}
 	if s.LiveBackend != "" {
-		pin := platformPin()
+		pin := PlatformPin()
 		if s.LiveBackend == CommunityBackend && b.NewRunner != nil && b.NewAdapter != nil && pin != "" { // no pin: an unsupported platform
 			host := CommunityHost
 			opts.Host = &host

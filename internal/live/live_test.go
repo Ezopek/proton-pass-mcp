@@ -239,7 +239,7 @@ func TestThePortPinIsTheLockedHashOfThisPlatform(t *testing.T) {
 	if err != nil {
 		t.Skip("no pin for this platform")
 	}
-	if got := platformPin(); got != want {
+	if got := PlatformPin(); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
