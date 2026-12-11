@@ -19,11 +19,12 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
+	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 const exe = "/syn/bin/pass-cli"
 
-var linuxPin = [2]string{"linux", "x86_64"}
+var hostPin = qualification.PlatformPin() // the contract of live.CommunityContract is bound to this process's platform
 
 // Receipt triples, as the Python suite's tests/support spells them.
 var (
@@ -221,7 +222,7 @@ func (r *rig) writeConfig(doc any) { writeConfigFile(r.t, r.cfgPath, doc) }
 func (r *rig) rebuild() *core.Core {
 	host := live.CommunityHost
 	o := r.opts
-	o.Host, o.ConfigLocator, o.PlatformPin = &host, r.cfgPath, &linuxPin
+	o.Host, o.ConfigLocator, o.PlatformPin = &host, r.cfgPath, &hostPin
 	if o.Port == nil {
 		o.Port = r.port
 	}

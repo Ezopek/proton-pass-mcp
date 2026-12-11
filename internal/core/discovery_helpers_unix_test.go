@@ -64,7 +64,7 @@ func (r *rig) dscDiscover(over map[string]any) core.Receipt {
 // overrides applied last.
 func (r *rig) dscNewCore(fn func(*core.Options)) *core.Core {
 	host := live.CommunityHost
-	o := core.Options{Host: &host, ConfigLocator: r.cfgPath, PlatformPin: &linuxPin, Port: r.port,
+	o := core.Options{Host: &host, ConfigLocator: r.cfgPath, PlatformPin: &hostPin, Port: r.port,
 		Contracts: []*contract.Contract{dscFullContract()}, Mono: r.clock.Mono, Sleep: r.clock.Sleep}
 	if fn != nil {
 		fn(&o)

@@ -18,6 +18,7 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 	"github.com/Ezopek/proton-pass-mcp/internal/fill"
 	"github.com/Ezopek/proton-pass-mcp/internal/live"
+	"github.com/Ezopek/proton-pass-mcp/internal/qualification"
 )
 
 // Helpers of the tests of the login tool (tests/test_login.py and the tests that import it): the real server, the real core, the real
@@ -76,7 +77,7 @@ func formlessFlags() map[string]any {
 // newFillCore is a core over the community adapter on the fake CLI, with the clock, the sleep and the TOTP minimum of the caller.
 func newFillCore(cli *fakecli.Fake, locator string, mono func() time.Duration, sleep func(time.Duration), minOTP int) *core.Core {
 	host := live.CommunityHost
-	pin := [2]string{"linux", "x86_64"}
+	pin := qualification.PlatformPin()
 	return core.New(core.Options{Host: &host, ConfigLocator: locator, Port: community.New(cli),
 		Contracts: []*contract.Contract{live.CommunityContract()}, PlatformPin: &pin, Mono: mono, Sleep: sleep, MinOTPValiditySeconds: minOTP})
 }

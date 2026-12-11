@@ -27,7 +27,7 @@ func gdFakeContract(modify ...func(*contract.Contract)) *contract.Contract {
 		ID:                 "fake-pass-cli-offline-v0",
 		SessionTypes:       gdSet("user", "pat", "agent"),
 		HostPin:            gdFakeHost,
-		PlatformPin:        linuxPin,
+		PlatformPin:        hostPin,
 		Operations:         gdSet("discover", "read.login"),
 		SelectorMap:        map[string]string{"login.username": "username", "login.email": "email", "login.password": "password"},
 		StateMap:           map[string]string{"Active": "active", "Trashed": "trashed"},
@@ -47,7 +47,7 @@ func (gdNopPort) Execute(contract.PortRequest) contract.PortResult { return cont
 // gdEligibleOptions are the options of the Python harness core: eligible by default; modify changes them.
 func gdEligibleOptions(path string, modify ...func(*core.Options)) core.Options {
 	host := gdFakeHost
-	pin := linuxPin
+	pin := hostPin
 	o := core.Options{Host: &host, ConfigLocator: path, Port: gdNopPort{}, Contracts: []*contract.Contract{gdFakeContract()}, PlatformPin: &pin}
 	for _, m := range modify {
 		m(&o)

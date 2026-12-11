@@ -146,7 +146,7 @@ func (c *flCase) configure(work, home map[string]any) {
 // newCore makes the core again (the Python new_core); change adjusts the options before.
 func (c *flCase) newCore(change func(*core.Options)) *core.Core {
 	host := live.CommunityHost
-	o := core.Options{Host: &host, ConfigLocator: c.cfgPath, PlatformPin: &linuxPin, Port: community.New(c.cli),
+	o := core.Options{Host: &host, ConfigLocator: c.cfgPath, PlatformPin: &hostPin, Port: community.New(c.cli),
 		Contracts: []*contract.Contract{live.CommunityContract()}, Mono: c.clock.Mono, Sleep: c.clock.Sleep}
 	if change != nil {
 		change(&o)
