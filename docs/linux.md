@@ -41,6 +41,8 @@ export PPM_DIR="$HOME/.local/opt/proton-pass-mcp_<version>_linux_amd64"
 
 ## 4. Sign in
 
+Recommended: sign in with a separate Proton account that holds only the vaults meant for the server (see "Sign in" in the [README](../README.md)).
+
 The backend keeps its saved sign-in in a directory of its own, the session directory (`session.directory` of the configuration). The server
 runs the backend with `HOME` and `XDG_CONFIG_HOME` set to that directory, so the session is separate from any `proton` sign-in you may
 already have. `proton-pass-mcp login` reads `session.directory` and `session.executable` from the configuration file, so write the file of

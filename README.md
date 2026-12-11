@@ -56,6 +56,11 @@ with its checksum and its build attestation, then follow [docs/linux.md](docs/li
 
 ## Sign in
 
+Recommended: sign the backend in to a separate Proton account that holds only the vaults you want the server to reach, for example by
+sharing those vaults into it from your main account. Then the server, and with it a model-driven client, cannot reach your other vaults,
+even through a bug in the server. Sharing a vault into a second account is one way to set this up; this project has not tested that
+procedure end to end. It is a recommendation, not a requirement.
+
 The backend keeps its saved sign-in in a directory of its own, the session directory, named by `session.directory` of the configuration
 file. `login` reads that file (`session.directory` and `session.executable`; see "Connect a client" for the file), so create it first, with
 the example's placeholder vault ids for now. Then sign in once, in a terminal:
