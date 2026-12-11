@@ -4,6 +4,9 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Weekly on the default branch, so a new advisory is noticed in a quiet repository.
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch:
 permissions:
   contents: read
@@ -117,12 +120,12 @@ jobs:
 
   alarm:
     needs: gate
-    if: failure() && github.event_name == 'push'
+    if: failure() && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       issues: write
     steps:
-      - name: Open an issue when main fails
+      - name: Open an issue when the gate fails on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
