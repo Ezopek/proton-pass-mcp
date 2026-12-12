@@ -16,6 +16,20 @@ This is a community project. It is not affiliated with or endorsed by Proton AG.
 talking to Proton. The server runs one pinned fork release of it (`v5.6.0-ezop.1`); see [docs/COMMUNITY-BACKEND.md](docs/COMMUNITY-BACKEND.md)
 and [docs/backend.md](docs/backend.md).
 
+## Security properties
+
+- **Secrets do not reach the model through `login` or `run_with_secret`.** `login` fills and submits a sign-in page in a tab of your own
+  browser, including the current one-time code ([docs/browser.md](docs/browser.md), which records a check with a tab a browser agent drives).
+  `run_with_secret` hands a secret to a program on its standard input or in one environment variable and masks its exact occurrences in the
+  output (see "What it deliberately does not do" for the limits).
+- **Everything is off until a per-vault configuration turns it on,** and the file is read again on every call
+  ([docs/configuration.md](docs/configuration.md)).
+- **No tool deletes anything for good;** the trash is recoverable ([docs/tools.md](docs/tools.md)).
+- **The backend is pinned and bundled.** Its hash is checked at every start ([docs/backend.md](docs/backend.md)), and it takes secret values
+  on standard input, not on its command line ([docs/COMMUNITY-BACKEND.md](docs/COMMUNITY-BACKEND.md)).
+- **Releases carry `SHA256SUMS` and build provenance attestations** that you can check before installing ([docs/linux.md](docs/linux.md)).
+  The archives are not code-signed.
+
 ## What it does
 
 - Finds items by metadata (id, type and, where you allow it, title) without returning any value.
