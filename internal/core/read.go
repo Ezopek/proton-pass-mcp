@@ -226,7 +226,7 @@ func readTriple(res *contract.PortResult, pr *contract.PortRequest, k *contract.
 	// literal, so at least its UTF-8 bytes plus the two quotes were consumed (escapes only lengthen a literal)
 	accounted := valueCap < 0 || (framed >= 0 && res.ConsumedStdout >= framed+2)
 	success := termination == contract.Exited && res.Completion == contract.QualifiedSuccess && accounted
-	if !res.Contained && !success {
+	if !res.Contained && !success && !(termination == contract.Exited && sessionError(res, k)) {
 		return UpstreamUnavailable // a lost process stands only for a fully validated read
 	}
 	if termination == contract.Limit || termination == contract.Timeout {
