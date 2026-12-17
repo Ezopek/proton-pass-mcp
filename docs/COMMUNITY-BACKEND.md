@@ -182,7 +182,8 @@ operator has already logged in (the server never logs in; the CLI writes its own
   call (an extra process). Not proved: that a built binary behaves as its source reads; a hidden-item rule outside the listing code;
   pagination drift while a vault is being paged. After a trash the item is simply absent from search; `trash.list` and `trash.restore` are the Core's way back (`trash_list` and `trash_restore` are the server's tools for them) (their `trash list --vault` and `trash restore` shapes are modelled from Ezopek/proton-cli#25 and the `items trash` shape, not observed).
 - `contained` is always False for the real runner, so refusals other than a validated success surface as
-  `upstream_unavailable`.
+  `upstream_unavailable`, with one exception: the backend's "not signed in" answer (exit 2, `Error: You are not signed in.`) is
+  `session_unavailable` on every tool.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
 
 ## Observed checks of the released binary (2026-12-17, no account)
@@ -343,7 +344,7 @@ to the backend by a secret-handling tool; the maintainer only solved the two CAP
 Value scans over the session transcripts, the audit log and the result files: 0 hits from this round (the only hit anywhere is the synthetic seed in one older transcript line of 2026-12-02).
 
 **Deviations from the run sheet.**
-- The test session was used in place, not copied, as in every earlier round; the rollback ran on that same directory.
+- The test session was used in place, not copied (the `v5.6.0-ezop.1` round worked on a copy); the rollback ran on that same directory.
 - O3 used flags, so it showed no prompts; the prompt check was done in the server's `login` (O4: `Email`, `Password`, then the human-verification page), not in the backend's `account login`.
 - The account's session list was read with the backend's `account sessions list`, not in the web settings.
 - O1 and O2 (backend run directly) were run by the same side as the rest; the wording of `ACCEPTANCE.md` that the assistant does not run the backend's program on the hosts is outdated and is left for a later docs change.
