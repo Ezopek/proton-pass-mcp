@@ -726,3 +726,35 @@ func TestTheLimitsAndTheTerminationOfTheProcessAreReported(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+func TestTheNoSessionAnswerIsAQualifiedSessionErrorOnEveryStep(t *testing.T) {
+	g := newRig(t)
+	g.c.ErrorClasses = []contract.ErrorClass{{ClassID: "not_signed_in", Category: "session", ExitCode: 2, ProvesNoChange: true,
+		StderrExact: []byte("Error: You are not signed in.\nTry:   proton account login\n")}}
+	for _, verb := range []string{"vaults", "list", "get", "create"} {
+		g.cli.Faults[verb] = fakecli.NotSignedIn()
+		var res contract.PortResult
+		switch verb {
+		case "list":
+			res = g.do("discovery")
+		case "create":
+			res = g.create("note", "T", map[string]string{"note.body": "x"})
+		default:
+			res = g.read("L-1", "login.password")
+		}
+		if res.Completion != contract.QualifiedError || res.ErrorClass == nil || *res.ErrorClass != "not_signed_in" || res.Value != nil || res.Dispatch != contract.Started {
+			t.Errorf("%s: %+v", verb, res)
+		}
+		delete(g.cli.Faults, verb)
+	}
+	g.cli.Calls = nil
+	g.cli.SignedOut = true
+	if res := g.create("note", "T", map[string]string{"note.body": "x"}); res.ErrorClass == nil || len(g.cli.Writes()) != 0 {
+		t.Errorf("%+v", res)
+	}
+	g.cli.SignedOut = false
+	g.cli.Faults["vaults"] = exit(2, "", "Error: You are not signed in.\nTry:   proton account login\nx", true) // not the answer: unclassified
+	if res := g.read("L-1", "login.password"); res.Completion != contract.Unclassified || res.ErrorClass != nil {
+		t.Errorf("%+v", res)
+	}
+}

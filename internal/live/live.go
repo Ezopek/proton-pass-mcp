@@ -85,6 +85,9 @@ func CommunityContract() *contract.Contract {
 		StateMap:           map[string]string{"Active": "active", "Trashed": "trashed"},
 		CoveredStates:      set("active"),
 		RestrictionsProved: true,
+		// the backend's answer with no saved session (the same for every `pass` command, checked on v5.6.0-ezop.2)
+		ErrorClasses: []contract.ErrorClass{{ClassID: "not_signed_in", Category: "session", ExitCode: 2, ProvesNoChange: true,
+			StderrExact: []byte("Error: You are not signed in.\nTry:   proton account login\n")}},
 	}
 }
 

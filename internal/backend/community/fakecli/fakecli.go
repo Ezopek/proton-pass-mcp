@@ -167,6 +167,7 @@ type Fake struct {
 	Calls       []Call
 	SessionDirs []string
 	Faults      map[string]contract.ProcessOutcome
+	SignedOut   bool // every `pass` command answers as the CLI does with no saved session: NotSignedIn
 
 	Created          int
 	TrashListExtra   map[string]any
@@ -276,6 +277,9 @@ func (f *Fake) Run(spec contract.ProcessSpec) contract.ProcessOutcome {
 	if argv[0] != f.Exe || len(argv) < 2 || argv[1] != "pass" {
 		return fail(2, "usage")
 	}
+	if f.SignedOut {
+		return NotSignedIn()
+	}
 	switch verb {
 	case "vaults":
 		return ok(Doc{"vaults": f.Vaults, "count": len(f.Vaults)})
@@ -322,6 +326,12 @@ func (f *Fake) Run(spec contract.ProcessSpec) contract.ProcessOutcome {
 func ok(obj Doc) contract.ProcessOutcome {
 	zero := 0
 	return contract.ProcessOutcome{Termination: exitedOK, ExitCode: &zero, Stdout: dump(obj), Contained: true, StdinWritten: true}
+}
+
+// NotSignedIn is the answer of the pinned release to any `pass` command with no saved session: exit 2, stdout empty, and these
+// two stderr lines (recorded in docs/COMMUNITY-BACKEND.md).
+func NotSignedIn() contract.ProcessOutcome {
+	return fail(2, "Error: You are not signed in.\nTry:   proton account login\n")
 }
 
 func fail(code int, msg string) contract.ProcessOutcome {
