@@ -82,6 +82,27 @@ func TestParseAcceptsOtherWellFormedVersions(t *testing.T) {
 	}
 }
 
+func TestParseAcceptsAPlainUpstreamVersion(t *testing.T) {
+	s := strings.NewReplacer("5.6.0-ezop.2", "5.8.1", "Ezopek/proton-cli", "roman-16/proton-cli").Replace(good)
+	l, err := Parse([]byte(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Version != "5.8.1" || l.Tag != "v5.8.1" || l.Platforms["linux/amd64"].Asset != "proton-cli_5.8.1_linux_amd64.tar.gz" {
+		t.Fatalf("%+v", l)
+	}
+}
+
+func TestParseRejectsVersionsOutsideTheAcceptedShapes(t *testing.T) {
+	for _, v := range []string{"05.8.1", "5.8.1-rc.1", "5.8.1-ezop.0", "5.8"} {
+		s := strings.NewReplacer("5.6.0-ezop.2", v).Replace(good)
+		_, err := Parse([]byte(s))
+		if err == nil || !strings.Contains(err.Error(), "X.Y.Z or X.Y.Z-ezop.N") {
+			t.Fatalf("version %q: want an error naming both shapes, got %v", v, err)
+		}
+	}
+}
+
 func TestParseRejects(t *testing.T) {
 	hex63 := strings.Repeat("a", 63)
 	hex65 := strings.Repeat("a", 65)
@@ -121,7 +142,6 @@ func TestParseRejects(t *testing.T) {
 		{"wrong type for a string", edit(t, `"member": "proton.exe",`, `"member": 7,`), "backend lock"},
 
 		// Version form and tag agreement.
-		{"plain upstream version", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0"`).Replace(good), "version"},
 		{"pre-release suffix other than ezop", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-rc.1"`).Replace(good), "version"},
 		{"ezop suffix without a number", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop"`).Replace(good), "version"},
 		{"ezop suffix with a dot only", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop."`).Replace(good), "version"},

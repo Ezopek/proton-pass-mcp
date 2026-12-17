@@ -20,7 +20,7 @@ type Lock struct {
 	Schema    int                 `json:"schema"`
 	Repo      string              `json:"repo"`    // owner/repo that publishes the release
 	Tag       string              `json:"tag"`     // "v" + Version
-	Version   string              `json:"version"` // X.Y.Z-ezop.N, what `proton version` must report
+	Version   string              `json:"version"` // X.Y.Z or X.Y.Z-ezop.N, what `proton version` must report
 	Platforms map[string]Platform `json:"platforms"`
 }
 
@@ -44,9 +44,9 @@ var supported = map[string]struct{ ext, member string }{
 }
 
 var (
-	// The only accepted shape is the fork build X.Y.Z-ezop.N, N a positive
-	// number without a leading zero.
-	versionRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-ezop\.[1-9][0-9]*$`)
+	// Accepted shapes: a plain upstream release X.Y.Z, or the fork build
+	// X.Y.Z-ezop.N, N a positive number without a leading zero.
+	versionRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-ezop\.[1-9][0-9]*)?$`)
 	repoRE    = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	hexRE     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
@@ -80,7 +80,7 @@ func (l *Lock) validate() error {
 		return fmt.Errorf("repo: want owner/repo, got %s", show(l.Repo))
 	}
 	if !versionRE.MatchString(l.Version) {
-		return fmt.Errorf("version: want X.Y.Z-ezop.N, got %s", show(l.Version))
+		return fmt.Errorf("version: want X.Y.Z or X.Y.Z-ezop.N, got %s", show(l.Version))
 	}
 	if want := "v" + l.Version; l.Tag != want {
 		return fmt.Errorf("tag: want %s, got %s", show(want), show(l.Tag))

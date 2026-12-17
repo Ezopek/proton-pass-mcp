@@ -288,3 +288,27 @@ func TestPackageCannotStartAProcess(t *testing.T) {
 		}
 	}
 }
+
+// A lock for a plain upstream release (X.Y.Z, no -ezop.N) drives the same
+// requests: the lock's repo, tag and asset name, then checksums.txt. No network.
+func TestPlainUpstreamVersionLockBuildsTheUpstreamURLs(t *testing.T) {
+	const asset = "proton-cli_5.8.1_linux_amd64.tar.gz"
+	archive := tarGz(t, linuxEntries())
+	l := lockFor("linux/amd64", asset, "proton", archive, linuxBinary)
+	l.Repo, l.Tag, l.Version = "roman-16/proton-cli", "v5.8.1", "5.8.1"
+
+	rel := newRelease(t)
+	base := "/roman-16/proton-cli/releases/download/v5.8.1/"
+	rel.files[base+asset] = archive
+	rel.files[base+"checksums.txt"] = []byte(checksums(asset, sum(archive)))
+	r, err := Fetch(context.Background(), Options{Lock: l, Platform: "linux/amd64", Target: filepath.Join(t.TempDir(), "target"), Client: rel.client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.ChecksumsChecked || r.Asset != asset {
+		t.Fatalf("report %+v", r)
+	}
+	if got, want := rel.paths(), []string{base + asset, base + "checksums.txt"}; strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("requests %v, want %v", got, want)
+	}
+}
