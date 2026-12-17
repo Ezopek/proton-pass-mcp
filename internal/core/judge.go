@@ -38,6 +38,12 @@ func errorCategory(res *contract.PortResult, k *contract.Contract) string {
 	return "other"
 }
 
+// sessionError is a qualified error of the contract's session category: the process exited and said it is not signed in, so
+// nothing was read or written and there is nothing the lost process could still carry.
+func sessionError(res *contract.PortResult, k *contract.Contract) bool {
+	return res.Completion == contract.QualifiedError && errorCategory(res, k) == "session"
+}
+
 // judge classifies one listing's port result (design section 7, per-vault classification).
 func (c *Core) judge(res *contract.PortResult, pr *contract.PortRequest, k *contract.Contract, v config.Vault, scanned int, isLast bool, states []string, late bool) *verdict {
 	termination := res.Termination
@@ -72,7 +78,7 @@ func (c *Core) judge(res *contract.PortResult, pr *contract.PortRequest, k *cont
 	default:
 		out = fail(UpstreamUnavailable)
 	}
-	if !res.Contained && !(out.ok && isLast) {
+	if !res.Contained && !(out.ok && isLast) && !(termination == contract.Exited && sessionError(res, k)) {
 		return fail(UpstreamUnavailable) // a lost process stands only as the last, fully validated vault
 	}
 	return out
