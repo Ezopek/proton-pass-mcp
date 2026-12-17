@@ -1,27 +1,27 @@
-# Community proton-cli backend (pinned release v5.6.0-ezop.1, contract v3)
+# Community proton-cli backend (pinned release v5.6.0-ezop.2, contract v3)
 
 The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
-checks of the released binary (2026-11-29, "Observed checks"), and the **live observations** against the dedicated Proton
-development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for this release v5.6.0-ezop.1). Statements marked "source" below were written before the live run and were not rewritten;
+checks of the released binary (2026-12-17, "Observed checks"), and the **live observations** against the dedicated Proton
+development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for the earlier release v5.6.0-ezop.1, whose source is the same as this release's; the live round of this release is not recorded yet). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The MCP server (see the [README](../README.md)) uses this backend and no other. The community fork is used because the official `pass-cli` (2.5.1 to 2.8.1) accepts new values for item updates only in argv, which would put secrets on the command line; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see [tools.md](tools.md)): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
 
-The community `proton pass ...` CLI of the verified fork release **`v5.6.0-ezop.1`** of Ezopek/proton-cli (tag commit
-`fc2d2f484ae0a76e32683c6531a14b0034eea60b`), linux/x86_64 only. It is identified by one code constant, `live.CommunityPin`: the SHA-256 of
-the **raw** release asset `proton-cli_linux_amd64`, `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29`. Provenance: the line
-`asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.6.0-ezop.1.md` on branch `ezop` of Ezopek/proton-cli
-(landed in commit `b231ee225e6ce602b4e73ca5a640941f666a8953`; record file SHA-256
-`475d32dc5070610a8a77fcd1d6568b9af4c7a34e15d6165337329a8e66a4fbd3`; `status: verified`). The pin is NOT the digest of the
-`.tar.gz` archive (`d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
+The community `proton pass ...` CLI of the verified fork release **`v5.6.0-ezop.2`** of Ezopek/proton-cli (tag commit
+`8e9ceccb51aa5c6ef2629209cfaaad85a16d3c77`; the same source as `v5.6.0-ezop.1`, rebuilt with go1.27.5 and `golang.org/x/net` v0.65.0), linux/x86_64 only. It is identified by one code constant, `live.CommunityPin`: the SHA-256 of
+the **raw** release asset `proton-cli_linux_amd64`, `178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746`. Provenance: the line
+`asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.6.0-ezop.2.md` on branch `ezop` of Ezopek/proton-cli
+(landed in commit `a83676f09c3dc5cce3d4746607c415fedcc5e30a`; record file SHA-256
+`6cdcf3c1486b1296c043d06b6a9859dc3979a7c2e1b9bfc86a9561b8573b488a`; `status: verified`). The pin is NOT the digest of the
+`.tar.gz` archive (`017f8fc0225efb4996f85da67ba556229683ec4c2d455cbdaca279a6d6732c7e`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
 (v5.1.0 `03f5c25` plus `candidate.patch`) is history; no instruction here uses it.
 
 ## Enabling
 
-The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.6.0-ezop.1`. There is no server option or configuration key that selects another
+The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.6.0-ezop.2`. There is no server option or configuration key that selects another
 backend or that names the binary by a hash. The configuration file (`--config`, default `~/.config/proton-pass-mcp/config.json`) names the
 executable in `session.executable`; a missing or invalid file fails closed (`capability_disabled`) and every permission is off until the file
 turns it on. Every call checks the
@@ -185,17 +185,17 @@ operator has already logged in (the server never logs in; the CLI writes its own
   `upstream_unavailable`.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
 
-## Observed checks of the released binary (2026-11-29, no account)
+## Observed checks of the released binary (2026-12-17, no account)
 
-Binary: asset `proton-cli_linux_amd64` of release `v5.6.0-ezop.1`, downloaded from the fork release into a new empty directory;
-SHA-256 `def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29` = `checksums.txt` = the record = `live.CommunityPin`. The commands ran
-with an empty temporary `HOME` and stdin from `/dev/null` (no session; the network was not cut off). Observed, with the binary's own words:
+Binary: asset `proton-cli_linux_amd64` of release `v5.6.0-ezop.2`, downloaded from the fork release into a new empty directory;
+SHA-256 `178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746` = `checksums.txt` = the record = `live.CommunityPin`. The commands ran
+without a session (the rows for `v5.6.0-ezop.1` below were taken with an empty temporary `HOME` and stdin from `/dev/null`). Observed, with the binary's own words:
 
 | Command | Observed |
 |---|---|
-| `go version -m` | `go1.27.4`; `golang.org/x/crypto v0.59.0`, `golang.org/x/net v0.62.0`; `-X github.com/roman-16/proton-cli/internal/cli.version=5.6.0-ezop.1` |
+| `go version -m` | `go1.27.5`; `golang.org/x/net v0.65.0` (the same on all four executables); `-X github.com/roman-16/proton-cli/internal/cli.version=5.6.0-ezop.2` |
 | `govulncheck -mode=binary` | No vulnerabilities found |
-| `proton --version` | `proton version 5.6.0-ezop.1`, exit 0 (the string `live.CommunityHost` carries); `proton version` also prints `Go: go1.27.4`, `Platform: linux/amd64`, `Revision: fc2d2f484ae0` |
+| `proton version` | `Version: 5.6.0-ezop.2`, `Go: go1.27.5`, `Platform: linux/amd64` (the version string is what `live.CommunityHost` carries) |
 | `--help` of `pass vaults list`, `pass items list\|get\|totp\|trash\|create\|update`, `pass trash list\|restore`, `pass aliases list\|create\|enable\|disable`, `pass aliases contacts list\|create`, `pass settings mailboxes list` | print usage, exit 0 |
 | `pass items create --help`, `pass items update --help` | list `--secret-frames string` ("Read the password, the note, the username and the email from standard input as length-prefixed frames, byte for byte; - is stdin"), exit 0 |
 | `pass items update --help` | lists `--mailbox stringArray` ("Replace where mail to it arrives (alias, repeatable)") |
@@ -203,6 +203,10 @@ with an empty temporary `HOME` and stdin from `/dev/null` (no session; the netwo
 | `pass trash list --help`, `pass items list --help`, `pass items trash --help`, `pass aliases list --help` | list `--vault string` ("Match only this vault, by name or ID") |
 | `--help` of `vaults list`, `items list` (default 50), `trash list`, `aliases list`, `aliases contacts list`, `settings mailboxes list` | list `--limit int` |
 | `pass vaults list`, `pass items list --vault=S-1 --limit=0`, `pass trash list --vault=S-1`, `pass aliases list`, `pass settings mailboxes list` (each with `--output=json`) | no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
+
+Of the rows below, the release `v5.6.0-ezop.2` was checked (2026-12-17) for `pass --help`, `pass aliases --help`, `mail --help` and the no-session
+answer (`Error: You are not signed in. Try: proton account login`, exit 2); the other rows are the checks of `v5.6.0-ezop.1` (2026-11-29),
+whose source is the same, and were not repeated.
 
 These show that the flags the adapter binds exist in the release and that a missing session ends non-zero with an empty stdout (the
 adapter treats that as `upstream_unavailable`, never as an answer). They show nothing about any JSON the binary prints for an account.

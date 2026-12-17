@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	testVersion = "5.6.0-ezop.1"
-	testTag     = "v5.6.0-ezop.1"
+	testVersion = "5.6.0-ezop.2"
+	testTag     = "v5.6.0-ezop.2"
 	releasePath = "/Ezopek/proton-cli/releases/download/" + testTag + "/"
 )
 

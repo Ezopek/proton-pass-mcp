@@ -12,7 +12,7 @@ import (
 
 const (
 	notes    = "https://github.com/Ezopek/proton-cli/releases/tag/v5.7.0-ezop.1"
-	notes560 = "https://github.com/Ezopek/proton-cli/releases/tag/v5.6.0-ezop.1"
+	notes560 = "https://github.com/Ezopek/proton-cli/releases/tag/v5.6.0-ezop.2"
 )
 
 func lock(t *testing.T) *backendlock.Lock {
@@ -52,12 +52,12 @@ func TestCleanAndCurrentClosesAnOpenIssue(t *testing.T) {
 }
 
 func TestAnOlderPinCreatesTheIssueWithBothTagsAndTheNotesLink(t *testing.T) {
-	code, out, _, body := cli(t, "--pinned-tag", "v5.6.0-ezop.1", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes,
+	code, out, _, body := cli(t, "--pinned-tag", "v5.6.0-ezop.2", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes,
 		"--govulncheck", "testdata/clean.json", "--run-url", "https://example.invalid/run/1")
 	if code != 0 || out != "create\n" {
 		t.Fatalf("exit %d, stdout %q", code, out)
 	}
-	for _, want := range []string{"`v5.6.0-ezop.1`", "`v5.7.0-ezop.1`", "(" + notes + ")", "none", "https://example.invalid/run/1", "Upgrading the binary"} {
+	for _, want := range []string{"`v5.6.0-ezop.2`", "`v5.7.0-ezop.1`", "(" + notes + ")", "none", "https://example.invalid/run/1", "Upgrading the binary"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
 		}
@@ -65,7 +65,7 @@ func TestAnOlderPinCreatesTheIssueWithBothTagsAndTheNotesLink(t *testing.T) {
 }
 
 func TestAnOlderPinUpdatesAnOpenIssue(t *testing.T) {
-	code, out, _, body := cli(t, "--pinned-tag", "v5.6.0-ezop.1", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes,
+	code, out, _, body := cli(t, "--pinned-tag", "v5.6.0-ezop.2", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes,
 		"--govulncheck", "testdata/clean.json", "--issue-open=true")
 	if code != 0 || out != "update\n" || !strings.Contains(body, "`v5.7.0-ezop.1`") {
 		t.Fatalf("exit %d, stdout %q, body %q", code, out, body)
@@ -109,7 +109,7 @@ func TestOutputThatIsNotACompleteScanIsAnErrorWithNoAction(t *testing.T) {
 		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		code, out, errOut, body := cli(t, "--pinned-tag", "v5.6.0-ezop.1", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes, "--govulncheck", p, "--issue-open=true")
+		code, out, errOut, body := cli(t, "--pinned-tag", "v5.6.0-ezop.2", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes, "--govulncheck", p, "--issue-open=true")
 		if code != 1 || out != "" || body != "" || errOut == "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q, body %q", name, code, out, errOut, body)
 		}
@@ -176,7 +176,7 @@ func commentFor(t *testing.T, oldBody string, args ...string) (comment, action s
 func oldBodyFor(in Input) string { return Body(in) }
 
 func TestCommentOnlyWhenTheResultDiffers(t *testing.T) {
-	base := Input{PinnedTag: "v5.6.0-ezop.1", LatestTag: "v5.7.0-ezop.1", LatestURL: notes, PinnedRepo: "o/r"}
+	base := Input{PinnedTag: "v5.6.0-ezop.2", LatestTag: "v5.7.0-ezop.1", LatestURL: notes, PinnedRepo: "o/r"}
 	withVuln := base
 	withVuln.Findings = []string{"GO-2026-0042"}
 	newer := base
@@ -184,7 +184,7 @@ func TestCommentOnlyWhenTheResultDiffers(t *testing.T) {
 
 	clean := "testdata/clean.json"
 	finding := "testdata/finding.json" // GO-2026-0042 and GO-2026-1234
-	common := []string{"--pinned-tag", "v5.6.0-ezop.1", "--latest-url", notes}
+	common := []string{"--pinned-tag", "v5.6.0-ezop.2", "--latest-url", notes}
 
 	tests := []struct {
 		name string
@@ -198,7 +198,7 @@ func TestCommentOnlyWhenTheResultDiffers(t *testing.T) {
 		{"vulnerabilities added", oldBodyFor(base), "v5.7.0-ezop.1", finding, []string{"added", "`GO-2026-0042`", "`GO-2026-1234`"}},
 		{"one vulnerability added to another", oldBodyFor(withVuln), "v5.7.0-ezop.1", finding, []string{"added", "`GO-2026-1234`"}},
 		{"vulnerabilities removed while the release still differs", oldBodyFor(withVuln), "v5.7.0-ezop.1", clean, []string{"removed", "`GO-2026-0042`"}},
-		{"unchanged with a vulnerability", oldBodyFor(Input{PinnedTag: "v5.6.0-ezop.1", LatestTag: "v5.7.0-ezop.1", LatestURL: notes, PinnedRepo: "o/r", Findings: []string{"GO-2026-0042", "GO-2026-1234"}}), "v5.7.0-ezop.1", finding, nil},
+		{"unchanged with a vulnerability", oldBodyFor(Input{PinnedTag: "v5.6.0-ezop.2", LatestTag: "v5.7.0-ezop.1", LatestURL: notes, PinnedRepo: "o/r", Findings: []string{"GO-2026-0042", "GO-2026-1234"}}), "v5.7.0-ezop.1", finding, nil},
 		{"older release recorded", oldBodyFor(newer), "v5.7.0-ezop.1", clean, []string{"`v5.7.0-ezop.1`"}},
 		{"body without a readable result", "edited by hand", "v5.7.0-ezop.1", clean, []string{"did not record"}},
 	}
@@ -236,7 +236,7 @@ func TestNoCommentForCreateOrClose(t *testing.T) {
 	}
 	l := lock(t)
 	for _, args := range [][]string{
-		{"--pinned-tag", "v5.6.0-ezop.1", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes, "--govulncheck", "testdata/clean.json"},
+		{"--pinned-tag", "v5.6.0-ezop.2", "--latest-tag", "v5.7.0-ezop.1", "--latest-url", notes, "--govulncheck", "testdata/clean.json"},
 		{"--latest-tag", l.Tag, "--latest-url", notes560, "--govulncheck", "testdata/clean.json", "--issue-open=true"},
 	} {
 		code, _, _, _ := cli(t, append(args, "--issue-body-file", bodyFile, "--comment-file", commentFile)...)

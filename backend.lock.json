@@ -1,32 +1,32 @@
 {
   "schema": 1,
   "repo": "Ezopek/proton-cli",
-  "tag": "v5.6.0-ezop.1",
-  "version": "5.6.0-ezop.1",
+  "tag": "v5.6.0-ezop.2",
+  "version": "5.6.0-ezop.2",
   "platforms": {
     "darwin/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_darwin_amd64.tar.gz",
-      "archive_sha256": "4a110dd7a29e0267e52635a8ba4c38ca1c2a76801a62e7b813021b356bcf718d",
+      "asset": "proton-cli_5.6.0-ezop.2_darwin_amd64.tar.gz",
+      "archive_sha256": "46061dc36e60f1e81d1f69b9e7c770c975ec41f5ba1cb75d48e62d2992b4d656",
       "member": "proton",
-      "binary_sha256": "a3ba7882d828bd64c852fe6faa55653206ce75fcd7631bbaaa8232b04d3b8a0d"
+      "binary_sha256": "85c72966ad72acf2b32ad3becd8e303829a24044c4cbfde61959874ad4d61ea2"
     },
     "darwin/arm64": {
-      "asset": "proton-cli_5.6.0-ezop.1_darwin_arm64.tar.gz",
-      "archive_sha256": "1cec041c9b717f02848aec07efdfeb5914647eea369eb64c08760bbbb7bc3c73",
+      "asset": "proton-cli_5.6.0-ezop.2_darwin_arm64.tar.gz",
+      "archive_sha256": "3169c2faf5f4fff8816a8f4e3b2099155988434420965c64b88847193b20b1f0",
       "member": "proton",
-      "binary_sha256": "a94513f8e3e501ac80be0702a6575cd543d8289aafbc4209f30b1946f439173c"
+      "binary_sha256": "348a99872ec35b1e476e2c4872fdb2030695f23f26c09839cbcf7a6a0afbd389"
     },
     "linux/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz",
-      "archive_sha256": "d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b",
+      "asset": "proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz",
+      "archive_sha256": "017f8fc0225efb4996f85da67ba556229683ec4c2d455cbdaca279a6d6732c7e",
       "member": "proton",
-      "binary_sha256": "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29"
+      "binary_sha256": "178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746"
     },
     "windows/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_windows_amd64.zip",
-      "archive_sha256": "1519ac3a1fada2c9f7d02763207595f894307bc5fc9988ce36d38760e5b2f8bd",
+      "asset": "proton-cli_5.6.0-ezop.2_windows_amd64.zip",
+      "archive_sha256": "3c849ca4791c3406145f20c5848471be8d1d7a920cbe44e277106c0a17c681b4",
       "member": "proton.exe",
-      "binary_sha256": "032de6023e1f8e41484dbf37e501a28958e920f2c5858eaca0a8c4a8cf1cbef0"
+      "binary_sha256": "48acc8b5197f4732c945bc877bd1b6d82e295157d157c3ea21d00f44c7245cc1"
     }
   }
 }

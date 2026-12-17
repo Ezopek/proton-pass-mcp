@@ -35,13 +35,13 @@ func TestThePinIsTheLinuxBinaryHashOfTheLock(t *testing.T) {
 
 func TestTheContractIsExactlyTheOneObserved(t *testing.T) {
 	c := CommunityContract()
-	if c.ID != "community-proton-cli-v5.6.0-ezop.1-v3" || !c.RestrictionsProved || len(c.ErrorClasses) != 0 {
+	if c.ID != "community-proton-cli-v5.6.0-ezop.2-v3" || !c.RestrictionsProved || len(c.ErrorClasses) != 0 {
 		t.Errorf("%+v", c)
 	}
 	if c.PlatformPin != contract.PlatformPin() || !reflect.DeepEqual(c.SessionTypes, map[string]bool{"user": true}) {
 		t.Errorf("%+v", c)
 	}
-	if c.HostPin != (contract.HostIdentity{Product: "proton-cli", Version: "5.6.0-ezop.1"}) {
+	if c.HostPin != (contract.HostIdentity{Product: "proton-cli", Version: "5.6.0-ezop.2"}) {
 		t.Errorf("%+v", c.HostPin)
 	}
 	wantOps := []string{"discover", "read.login", "read.note", "create.login", "create.note", "update.login", "update.note",

@@ -2,7 +2,7 @@
 
 The server does not talk to Proton itself. It starts [`proton-cli`](https://github.com/roman-16/proton-cli), a separate community command line
 by roman-16 under the MIT licence, for each call. The server runs one fixed release of a fork of it, `Ezopek/proton-cli` tag
-`v5.6.0-ezop.1`. What was observed about that release, and what the server relies on, is in [COMMUNITY-BACKEND.md](COMMUNITY-BACKEND.md).
+`v5.6.0-ezop.2`. What was observed about that release, and what the server relies on, is in [COMMUNITY-BACKEND.md](COMMUNITY-BACKEND.md).
 
 - **The pin** is `backend.lock.json`: the fork repository, the tag, and for each platform the release asset with its archive SHA-256 and the
   SHA-256 of the executable inside it. It is embedded in the server.
