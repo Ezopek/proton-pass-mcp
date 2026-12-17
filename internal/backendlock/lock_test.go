@@ -9,29 +9,29 @@ import (
 const good = `{
   "schema": 1,
   "repo": "Ezopek/proton-cli",
-  "tag": "v5.6.0-ezop.1",
-  "version": "5.6.0-ezop.1",
+  "tag": "v5.6.0-ezop.2",
+  "version": "5.6.0-ezop.2",
   "platforms": {
     "darwin/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_darwin_amd64.tar.gz",
+      "asset": "proton-cli_5.6.0-ezop.2_darwin_amd64.tar.gz",
       "archive_sha256": "5a6b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f",
       "member": "proton",
       "binary_sha256": "6b7c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f80"
     },
     "darwin/arm64": {
-      "asset": "proton-cli_5.6.0-ezop.1_darwin_arm64.tar.gz",
+      "asset": "proton-cli_5.6.0-ezop.2_darwin_arm64.tar.gz",
       "archive_sha256": "7c8d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091",
       "member": "proton",
       "binary_sha256": "8d9e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2"
     },
     "linux/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz",
+      "asset": "proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz",
       "archive_sha256": "2015827ed6e3f8efc3e8c96cad496ecf273321b19ee335cbeee438f5342d2822",
       "member": "proton",
       "binary_sha256": "3daf0a60c6a9f00073e9a42021d79df47eb3ab19864e6c06618f45e8b38d1dab"
     },
     "windows/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_windows_amd64.zip",
+      "asset": "proton-cli_5.6.0-ezop.2_windows_amd64.zip",
       "archive_sha256": "d30ad756da67fed6ceb9e01175f8db9dde2e4434acbaaaf60cf96dbcb08d7b36",
       "member": "proton.exe",
       "binary_sha256": "afeebd92d37b52d01b3c8b09ad80d2036d37e42970e774f22c573edc2f2eb467"
@@ -54,7 +54,7 @@ func TestParseAcceptsTheGoodLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l.Schema != 1 || l.Repo != "Ezopek/proton-cli" || l.Tag != "v5.6.0-ezop.1" || l.Version != "5.6.0-ezop.1" {
+	if l.Schema != 1 || l.Repo != "Ezopek/proton-cli" || l.Tag != "v5.6.0-ezop.2" || l.Version != "5.6.0-ezop.2" {
 		t.Fatalf("header: %+v", l)
 	}
 	if len(l.Platforms) != 4 {
@@ -72,7 +72,7 @@ func TestParseAcceptsTheGoodLock(t *testing.T) {
 func TestParseAcceptsOtherWellFormedVersions(t *testing.T) {
 	// Positive controls for the version rule: numbers other than the current
 	// release are fine as long as the form is X.Y.Z-ezop.N and tag/assets agree.
-	s := strings.NewReplacer("5.6.0-ezop.1", "12.0.3-ezop.7").Replace(good)
+	s := strings.NewReplacer("5.6.0-ezop.2", "12.0.3-ezop.7").Replace(good)
 	l, err := Parse([]byte(s))
 	if err != nil {
 		t.Fatal(err)
@@ -121,25 +121,25 @@ func TestParseRejects(t *testing.T) {
 		{"wrong type for a string", edit(t, `"member": "proton.exe",`, `"member": 7,`), "backend lock"},
 
 		// Version form and tag agreement.
-		{"plain upstream version", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0"`).Replace(good), "version"},
-		{"pre-release suffix other than ezop", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-rc.1"`).Replace(good), "version"},
-		{"ezop suffix without a number", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop"`).Replace(good), "version"},
-		{"ezop suffix with a dot only", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop."`).Replace(good), "version"},
-		{"ezop number zero", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.0"`).Replace(good), "version"},
-		{"ezop number with a leading zero", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.01"`).Replace(good), "version"},
-		{"ezop number negative", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.-1"`).Replace(good), "version"},
-		{"ezop number not numeric", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.x"`).Replace(good), "version"},
-		{"ezop suffix upper case", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-EZOP.1"`).Replace(good), "version"},
-		{"ezop suffix repeated", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.1-ezop.2"`).Replace(good), "version"},
-		{"ezop suffix with build metadata", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.1+dirty"`).Replace(good), "version"},
-		{"version missing the patch number", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.5-ezop.1"`).Replace(good), "version"},
-		{"version with four parts", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0.1-ezop.1"`).Replace(good), "version"},
-		{"version leading zero", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "05.6.0-ezop.1"`).Replace(good), "version"},
-		{"version with v prefix", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "v5.6.0-ezop.1"`).Replace(good), "version"},
-		{"version with trailing space", strings.NewReplacer(`"version": "5.6.0-ezop.1"`, `"version": "5.6.0-ezop.1 "`).Replace(good), "version"},
-		{"missing version", edit(t, `"version": "5.6.0-ezop.1",`, ``), "version"},
-		{"tag does not match version", edit(t, `"tag": "v5.6.0-ezop.1"`, `"tag": "v5.6.0-ezop.2"`), "tag"},
-		{"tag without v", edit(t, `"tag": "v5.6.0-ezop.1"`, `"tag": "5.6.0-ezop.1"`), "tag"},
+		{"plain upstream version", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0"`).Replace(good), "version"},
+		{"pre-release suffix other than ezop", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-rc.1"`).Replace(good), "version"},
+		{"ezop suffix without a number", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop"`).Replace(good), "version"},
+		{"ezop suffix with a dot only", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop."`).Replace(good), "version"},
+		{"ezop number zero", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.0"`).Replace(good), "version"},
+		{"ezop number with a leading zero", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.01"`).Replace(good), "version"},
+		{"ezop number negative", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.-1"`).Replace(good), "version"},
+		{"ezop number not numeric", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.x"`).Replace(good), "version"},
+		{"ezop suffix upper case", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-EZOP.1"`).Replace(good), "version"},
+		{"ezop suffix repeated", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.2-ezop.2"`).Replace(good), "version"},
+		{"ezop suffix with build metadata", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.2+dirty"`).Replace(good), "version"},
+		{"version missing the patch number", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.5-ezop.1"`).Replace(good), "version"},
+		{"version with four parts", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0.1-ezop.1"`).Replace(good), "version"},
+		{"version leading zero", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "05.6.0-ezop.2"`).Replace(good), "version"},
+		{"version with v prefix", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "v5.6.0-ezop.2"`).Replace(good), "version"},
+		{"version with trailing space", strings.NewReplacer(`"version": "5.6.0-ezop.2"`, `"version": "5.6.0-ezop.2 "`).Replace(good), "version"},
+		{"missing version", edit(t, `"version": "5.6.0-ezop.2",`, ``), "version"},
+		{"tag does not match version", edit(t, `"tag": "v5.6.0-ezop.2"`, `"tag": "v5.6.0-ezop.3"`), "tag"},
+		{"tag without v", edit(t, `"tag": "v5.6.0-ezop.2"`, `"tag": "5.6.0-ezop.2"`), "tag"},
 
 		// Platforms.
 		{"unknown platform darwin/386", edit(t, `"darwin/arm64": {`, `"darwin/386": {`), "darwin/386"},
@@ -153,7 +153,7 @@ func TestParseRejects(t *testing.T) {
 		{"missing darwin/amd64 platform", strings.Replace(good, good[strings.Index(good, `"darwin/amd64"`):strings.Index(good, `"darwin/arm64"`)], ``, 1), "darwin/amd64"},
 		{"missing windows platform", strings.Replace(good, `,
     "windows/amd64": {
-      "asset": "proton-cli_5.6.0-ezop.1_windows_amd64.zip",
+      "asset": "proton-cli_5.6.0-ezop.2_windows_amd64.zip",
       "archive_sha256": "d30ad756da67fed6ceb9e01175f8db9dde2e4434acbaaaf60cf96dbcb08d7b36",
       "member": "proton.exe",
       "binary_sha256": "afeebd92d37b52d01b3c8b09ad80d2036d37e42970e774f22c573edc2f2eb467"
@@ -175,7 +175,7 @@ func TestParseRejects(t *testing.T) {
 		{"darwin member with exe", edit(t, `"archive_sha256": "7c8d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091",
       "member": "proton"`, `"archive_sha256": "7c8d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091",
       "member": "proton.exe"`), "member"},
-		{"darwin asset is a zip", edit(t, `proton-cli_5.6.0-ezop.1_darwin_arm64.tar.gz`, `proton-cli_5.6.0-ezop.1_darwin_arm64.zip`), "asset"},
+		{"darwin asset is a zip", edit(t, `proton-cli_5.6.0-ezop.2_darwin_arm64.tar.gz`, `proton-cli_5.6.0-ezop.2_darwin_arm64.zip`), "asset"},
 		{"linux member is the launcher name", edit(t, `"archive_sha256": "2015827ed6e3f8efc3e8c96cad496ecf273321b19ee335cbeee438f5342d2822",
       "member": "proton"`, `"archive_sha256": "2015827ed6e3f8efc3e8c96cad496ecf273321b19ee335cbeee438f5342d2822",
       "member": "proton-cli"`), "member"},
@@ -191,13 +191,13 @@ func TestParseRejects(t *testing.T) {
       "member": ""`), "member"},
 
 		// Asset names.
-		{"linux asset is a zip", edit(t, `proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz`, `proton-cli_5.6.0-ezop.1_linux_amd64.zip`), "asset"},
-		{"windows asset is a tarball", edit(t, `proton-cli_5.6.0-ezop.1_windows_amd64.zip`, `proton-cli_5.6.0-ezop.1_windows_amd64.tar.gz`), "asset"},
-		{"asset for another version", edit(t, `proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz`, `proton-cli_5.6.1_linux_amd64.tar.gz`), "asset"},
-		{"asset for another platform", edit(t, `proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz`, `proton-cli_5.6.0-ezop.1_linux_arm64.tar.gz`), "asset"},
-		{"asset with a path", edit(t, `"asset": "proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz"`, `"asset": "dl/proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz"`), "asset"},
-		{"asset is the raw binary name", edit(t, `proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz`, `proton-cli_linux_amd64`), "asset"},
-		{"empty asset", edit(t, `"asset": "proton-cli_5.6.0-ezop.1_linux_amd64.tar.gz"`, `"asset": ""`), "asset"},
+		{"linux asset is a zip", edit(t, `proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz`, `proton-cli_5.6.0-ezop.2_linux_amd64.zip`), "asset"},
+		{"windows asset is a tarball", edit(t, `proton-cli_5.6.0-ezop.2_windows_amd64.zip`, `proton-cli_5.6.0-ezop.2_windows_amd64.tar.gz`), "asset"},
+		{"asset for another version", edit(t, `proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz`, `proton-cli_5.6.1_linux_amd64.tar.gz`), "asset"},
+		{"asset for another platform", edit(t, `proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz`, `proton-cli_5.6.0-ezop.2_linux_arm64.tar.gz`), "asset"},
+		{"asset with a path", edit(t, `"asset": "proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz"`, `"asset": "dl/proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz"`), "asset"},
+		{"asset is the raw binary name", edit(t, `proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz`, `proton-cli_linux_amd64`), "asset"},
+		{"empty asset", edit(t, `"asset": "proton-cli_5.6.0-ezop.2_linux_amd64.tar.gz"`, `"asset": ""`), "asset"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

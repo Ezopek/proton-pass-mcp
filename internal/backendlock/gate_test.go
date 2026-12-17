@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const lockedVersion = "5.6.0-ezop.1"
+const lockedVersion = "5.6.0-ezop.2"
 
 var goodBinary = []byte("pretend this is the locked proton executable\n")
 
@@ -250,7 +250,7 @@ func TestOverrideNeverRelaxesTheVersion(t *testing.T) {
 		"another patch":           "5.6.1",
 		"another base":            "6.0.0",
 		"upstream build":          "5.6.0",
-		"another fork build":      "5.6.0-ezop.2",
+		"another fork build":      "5.6.0-ezop.3",
 		"longer fork number":      "5.6.0-ezop.10",
 		"empty":                   "",
 		"leading space":           " " + lockedVersion,
@@ -597,7 +597,7 @@ func TestTheEmbeddedLockIsUsableByTheGate(t *testing.T) {
 	g := Gate{Lock: lock, Platform: "linux/amd64", Probe: probe}
 	r := check(t, g, writeBinary(t, goodBinary)) // not the real binary
 	wantFail(t, r, ReasonChecksumMismatch)
-	if r.ExpectedSHA256 != lock.Platforms["linux/amd64"].BinarySHA256 || r.ExpectedVersion != "5.6.0-ezop.1" {
+	if r.ExpectedSHA256 != lock.Platforms["linux/amd64"].BinarySHA256 || r.ExpectedVersion != "5.6.0-ezop.2" {
 		t.Fatalf("expectation from the embedded lock: %+v", r)
 	}
 	if len(probe.paths) != 0 {

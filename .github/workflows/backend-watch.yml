@@ -93,7 +93,7 @@ jobs:
           open=false
           rm -f "$RUNNER_TEMP/comment.md"
           [ -s "$RUNNER_TEMP/issue-number" ] && open=true
-          # The latest upstream release is compared with the upstream base of the pinned fork tag (v5.6.0-ezop.1 -> v5.6.0).
+          # The latest upstream release is compared with the upstream base of the pinned fork tag (v5.6.0-ezop.2 -> v5.6.0).
           pinned=$(jq -er '.tag | sub("-ezop\\.[0-9]+$"; "")' backend.lock.json)
           go run ./tools/backendwatch \
             --pinned-tag "$pinned" \

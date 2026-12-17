@@ -34,9 +34,9 @@ func TestBothOperationsAreBoundByTheCommunityContractOnlyAndItsIdentityIsUnchang
 			t.Fatalf("%s is not an operation of the core", name)
 		}
 	}
-	gbEqual(t, k.ID, "community-proton-cli-v5.6.0-ezop.1-v3")
+	gbEqual(t, k.ID, "community-proton-cli-v5.6.0-ezop.2-v3")
 	gbEqual(t, k.CoveredStates, map[string]bool{"active": true})
-	gbEqual(t, live.CommunityBackend, "community-proton-cli-v5.6.0-ezop.1")
+	gbEqual(t, live.CommunityBackend, "community-proton-cli-v5.6.0-ezop.2")
 }
 
 func TestNoPermanentDeletionOperationExists(t *testing.T) {

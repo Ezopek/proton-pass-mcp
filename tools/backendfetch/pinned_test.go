@@ -7,25 +7,25 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/backendlock"
 )
 
-// pinned holds the SHA-256 values of the fork release v5.6.0-ezop.1, typed in
+// pinned holds the SHA-256 values of the fork release v5.6.0-ezop.2, typed in
 // full from its verification record (the executable values equal the raw
 // assets proton-cli_{linux,darwin}_{amd64,arm64} and proton-cli_windows_amd64.exe).
 var pinned = map[string]struct{ archive, binary string }{
 	"darwin/amd64": {
-		archive: "4a110dd7a29e0267e52635a8ba4c38ca1c2a76801a62e7b813021b356bcf718d",
-		binary:  "a3ba7882d828bd64c852fe6faa55653206ce75fcd7631bbaaa8232b04d3b8a0d",
+		archive: "46061dc36e60f1e81d1f69b9e7c770c975ec41f5ba1cb75d48e62d2992b4d656",
+		binary:  "85c72966ad72acf2b32ad3becd8e303829a24044c4cbfde61959874ad4d61ea2",
 	},
 	"darwin/arm64": {
-		archive: "1cec041c9b717f02848aec07efdfeb5914647eea369eb64c08760bbbb7bc3c73",
-		binary:  "a94513f8e3e501ac80be0702a6575cd543d8289aafbc4209f30b1946f439173c",
+		archive: "3169c2faf5f4fff8816a8f4e3b2099155988434420965c64b88847193b20b1f0",
+		binary:  "348a99872ec35b1e476e2c4872fdb2030695f23f26c09839cbcf7a6a0afbd389",
 	},
 	"linux/amd64": {
-		archive: "d9444d96de61656c602c078e2daeada35ebe4b03c1f3a180cd0b7d47040ab59b",
-		binary:  "def97a2929ed86dc78e768c220b847db723d24ba84b85c43d77daa4f64e83a29",
+		archive: "017f8fc0225efb4996f85da67ba556229683ec4c2d455cbdaca279a6d6732c7e",
+		binary:  "178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746",
 	},
 	"windows/amd64": {
-		archive: "1519ac3a1fada2c9f7d02763207595f894307bc5fc9988ce36d38760e5b2f8bd",
-		binary:  "032de6023e1f8e41484dbf37e501a28958e920f2c5858eaca0a8c4a8cf1cbef0",
+		archive: "3c849ca4791c3406145f20c5848471be8d1d7a920cbe44e277106c0a17c681b4",
+		binary:  "48acc8b5197f4732c945bc877bd1b6d82e295157d157c3ea21d00f44c7245cc1",
 	},
 }
 
