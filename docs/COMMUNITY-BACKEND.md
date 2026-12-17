@@ -3,7 +3,7 @@
 The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
 checks of the released binary (2026-12-17, "Observed checks"), and the **live observations** against the dedicated Proton
-development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for the earlier release v5.6.0-ezop.1, whose source is the same as this release's; the live round of this release is not recorded yet). Statements marked "source" below were written before the live run and were not rewritten;
+development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for the earlier release v5.6.0-ezop.1, whose source is the same as this release's, and 2026-12-17 for this release). Statements marked "source" below were written before the live run and were not rewritten;
 the live section says which of them the run confirmed. The MCP server (see the [README](../README.md)) uses this backend and no other. The community fork is used because the official `pass-cli` (2.5.1 to 2.8.1) accepts new values for item updates only in argv, which would put secrets on the command line; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see [tools.md](tools.md)): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
@@ -204,7 +204,7 @@ without a session (the rows for `v5.6.0-ezop.1` below were taken with an empty t
 | `--help` of `vaults list`, `items list` (default 50), `trash list`, `aliases list`, `aliases contacts list`, `settings mailboxes list` | list `--limit int` |
 | `pass vaults list`, `pass items list --vault=S-1 --limit=0`, `pass trash list --vault=S-1`, `pass aliases list`, `pass settings mailboxes list` (each with `--output=json`) | no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
 
-Of the rows below, the release `v5.6.0-ezop.2` was checked (2026-12-17) for `pass --help`, `pass aliases --help`, `mail --help` and the no-session
+Of the rows above, the release `v5.6.0-ezop.2` was checked (2026-12-17) for `pass --help`, `pass aliases --help`, `mail --help` and the no-session
 answer (`Error: You are not signed in. Try: proton account login`, exit 2); the other rows are the checks of `v5.6.0-ezop.1` (2026-11-29),
 whose source is the same, and were not repeated.
 
@@ -312,6 +312,48 @@ Value scans over the session transcripts, the audit log and the result files: 0 
 
 **Note.** The vault used as "another vault" now lists one item of type `alias` (6 items; 5 at stage 2). It is outside this round's writes (C2 refused every
 write there); probably an earlier test alias, and it is the 1 alias the account held before C1.
+
+## Live observations of v5.6.0-ezop.2 (dedicated development account)
+
+Evidence class: observed against the dedicated Proton test account, through the product, with the released binary of `v5.6.0-ezop.2`
+(SHA-256 `178f848c...3c46743` = the pin; installed by `backendfetch`). Server: `main` at `f0076370abb8`, built with go1.27.5. Date: 2026-12-17.
+One round, pass. For the rollback, the previous server (`fc38cae`) with `backendfetch` and the `v5.6.0-ezop.1` pin (`def97a29...`). Tooling: `acceptance/` of `f007637`.
+Every `call` and `manage` step was given the test browser's own debugging endpoint, never the default one. Only codes and counts are recorded: no account
+address, vault/share/item id, value or raw CLI output. Every step, including the sign-ins, was run by the maintainer's side with the password supplied
+to the backend by a secret-handling tool; the maintainer only solved the two CAPTCHAs Proton asked for.
+
+| Step | Observed |
+|---|---|
+| 0. Build and fetch | New binary `178f848c...`, old `def97a29...`: pass. |
+| S1. Session written by `v5.6.0-ezop.1`, first use by ezop.2, no sign-in | `search`: `found` / `none`, 12 items, complete; visibility contract `community-proton-cli-v5.6.0-ezop.2-v3`. |
+| A2 | List `found`, 12 items; title search one match with `title`; other vault 9 `found`; titles off `denied` / `scope_denied`; limit 1 `incomplete` / `resource_limit` (`matches_over_limit`); absent title `not_found`, complete. Scan 0. |
+| A3 part 1 | Stdin and env: `ok`, exit 0, `hash: match`, `echo: [masked]`, `masked_count` 2; a note instead: exit 1, `hash: no match`. `ps` samples saw the child process and no value. Scans 0; audit 3 lines. |
+| A3 TOTP part 1 | Stdin and env: `otp: match` and `[masked]`; item without TOTP `no_totp`; other scope `scope_denied`; 10 of 10 edge runs (started at least 26 s into the period): `ok`, `otp: match`, no `otp_expiring`. Scans 0. |
+| A4 | Share id and another vault: `denied` / `scope_denied`; another item: `unavailable` / `upstream_unavailable`; nothing ran. Scans 0. |
+| B1 part 1 | Exit 0, `passed` true, 21 of 21 steps; audit as specified, all in the acceptance vault. |
+| B2 part 1 | Exit 0, `passed` true, seven `denied` / `scope_denied`, `same_as_before` true. |
+| O1 = B1 part 2 (control read, backend run directly, ezop.2) | Login: type, state, title, username, password all `match`; note: all `match`; both exit 0. |
+| O2 = B2 part 2 | Other-vault login: every line `match`, exit 0. The vault now holds 6 logins; the other five are other items and were not expected to match. |
+| R. Rollback | Previous server with ezop.1 on the session that ezop.2 had used: `found` / `none`, 14 items (12 + B1's two active items), complete. |
+| B1 parts 3-4 | Cleanup exit 0, `passed` true (login and note trashed, searches `not_found`). |
+| O3. Pin-move checkpoint (new private directory) | `account login` with flags and the password on stdin first stopped at human verification; after the maintainer solved it, `--verified` gave exit 0. `pass vaults list --output=json`: exit 0, with every key the parser requires (`count`, `total`, `vaults[]` with `address_id`, `hidden`, `members`, `name`, `owner`, `share_id`, `shared`, `vault_id`). `account logout` exit 0; the vault list again exit 2, `You are not signed in`. |
+| O4. Server `login` / `logout` (new private directory) | Prompts `Email`, `Password` as before; Proton asked for a CAPTCHA (solved by the maintainer, Enter sent after it). `login` exit 0, both vaults listed, directory mode 0700, `sessions/default.json` written. `status` `ok`; `search` `found`, 12 items. `logout` exit 0; `status` `ok`; `sessions/default.json` gone. |
+| Session list | `account sessions list` on the main test session: no session created at the O3 or O4 times is listed. |
+
+Value scans over the session transcripts, the audit log and the result files: 0 hits from this round (the only hit anywhere is the synthetic seed in one older transcript line of 2026-12-02).
+
+**Deviations from the run sheet.**
+- The test session was used in place, not copied, as in every earlier round; the rollback ran on that same directory.
+- O3 used flags, so it showed no prompts; the prompt check was done in the server's `login` (O4: `Email`, `Password`, then the human-verification page), not in the backend's `account login`.
+- The account's session list was read with the backend's `account sessions list`, not in the web settings.
+- O1 and O2 (backend run directly) were run by the same side as the rest; the wording of `ACCEPTANCE.md` that the assistant does not run the backend's program on the hosts is outdated and is left for a later docs change.
+
+**One mismatch, not caused by the pin.** After `logout`, `search` returns `unavailable` / `upstream_unavailable`, while `docs/ACCEPTANCE.md` (L3) and
+`docs/linux.md` say `session_unavailable`. `v5.6.0-ezop.1` on the same signed-out directory gives the same `upstream_unavailable`, and both backends print
+`You are not signed in` with exit 2. The behaviour is identical across the pins, so the pin move changes nothing here. The server's classification and
+those two docs are not changed in this release.
+
+**Left on the test account:** B1's login and note, in the trash. The account already held one session created earlier the same day, before this round.
 
 ## The weekly check
 
