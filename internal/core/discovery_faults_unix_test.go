@@ -479,7 +479,7 @@ func TestContainedFalseWithoutValidatedOutputIsUpstreamAndDiscards(t *testing.T)
 
 // ---- Sessions ----------------------------------------------------------------------------------------------------------
 //
-// The community contract has no error classes, so a session or permission error is a port result carrying the class of the
+// A session or permission error is a port result carrying the class of the
 // contract the core judges by.
 
 func dscErrorCore(r *rig, results ...contract.PortResult) (*core.Core, *scriptedPort) {

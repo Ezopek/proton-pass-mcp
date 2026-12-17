@@ -1,6 +1,7 @@
 package community
 
 import (
+	"bytes"
 	"errors"
 	"time"
 
@@ -349,7 +350,8 @@ func (a *Adapter) run(r *contract.PortRequest, argv []string, stdoutLimit int, d
 }
 
 // ended is nil when the process exited 0 within its limits; otherwise the result that says how it ended.
-func ended(out contract.ProcessOutcome, spec contract.ProcessSpec, stdinNeeded bool) *contract.PortResult {
+// A non-zero exit whose code and whole stderr equal one of the contract's error classes is a qualified error that names it.
+func ended(out contract.ProcessOutcome, spec contract.ProcessSpec, k *contract.Contract, stdinNeeded bool) *contract.PortResult {
 	outN, errN := len(out.Stdout), len(out.Stderr)
 	var res contract.PortResult
 	switch {
@@ -359,12 +361,28 @@ func ended(out contract.ProcessOutcome, spec contract.ProcessSpec, stdinNeeded b
 		res = failed(out.Termination, out.Contained, outN, errN)
 	case out.ExitCode == nil || *out.ExitCode != 0:
 		res = failed(contract.Exited, out.Contained, outN, errN)
+		if id := errorClass(out, k); id != nil {
+			res.Completion, res.ErrorClass = contract.QualifiedError, id
+		}
 	case stdinNeeded && !out.StdinWritten:
 		res = failed(contract.Exited, out.Contained, outN, errN) // exit 0 with part of the frames never handed over proves nothing
 	default:
 		return nil
 	}
 	return &res
+}
+
+func errorClass(out contract.ProcessOutcome, k *contract.Contract) *string {
+	if k == nil || out.ExitCode == nil || len(out.Stdout) != 0 {
+		return nil
+	}
+	for _, ec := range k.ErrorClasses {
+		if ec.ExitCode == *out.ExitCode && bytes.Equal(ec.StderrExact, out.Stderr) {
+			id := ec.ClassID
+			return &id
+		}
+	}
+	return nil
 }
 
 func (a *Adapter) execute(r *contract.PortRequest) (res contract.PortResult) {
@@ -398,7 +416,7 @@ func (a *Adapter) before(r *contract.PortRequest, p *plan, deadline time.Time, w
 				panic(v)
 			}
 			out := s.result
-			if writing { // a step before the write is not the write
+			if writing && out.Completion != contract.QualifiedError { // a step before the write is not the write; a session error proves no change
 				out = failed(contract.SpawnFailed, false, 0, 0)
 			}
 			res = &out
@@ -437,7 +455,7 @@ func (a *Adapter) main(r *contract.PortRequest, p *plan, deadline time.Time, wri
 	if err != nil {
 		return lost()
 	}
-	if early := ended(out, spec, len(p.stdin) > 0); early != nil {
+	if early := ended(out, spec, r.Contract, len(p.stdin) > 0); early != nil {
 		return *early
 	}
 	return parse(r, p, out)
@@ -454,7 +472,7 @@ func (a *Adapter) verifyVault(r *contract.PortRequest, deadline time.Time, writi
 	if err != nil {
 		return errStep
 	}
-	if early := ended(out, spec, false); early != nil {
+	if early := ended(out, spec, r.Contract, false); early != nil {
 		panic(stop{*early})
 	}
 	bound, perr := ParseVaultBinding(out.Stdout, r)
@@ -477,7 +495,7 @@ func (a *Adapter) preflight(r *contract.PortRequest, p *plan, deadline time.Time
 	if err != nil {
 		return errStep
 	}
-	if early := ended(out, spec, false); early != nil {
+	if early := ended(out, spec, r.Contract, false); early != nil {
 		panic(stop{*early})
 	}
 	itemType, state, perr := ParseItem(out.Stdout, r)

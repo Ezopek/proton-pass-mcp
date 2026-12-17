@@ -143,7 +143,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   with `-`, with an `@` inside, at most 320 bytes. A contact is made by `POST .../alias/ITEM/contact`; the server therefore lists the contacts after the write
   and returns the reverse address only from the row with the id the create printed and the address asked for (`uncertain_write` when there is none or more
   than one). Contacts need a paid Proton plan (`tests/live/pass_aliases_test.go` of the tag); on a plan without them the create fails and the result is
-  `uncertain_write`, as for every failed write (the contract has no error classes). The mailbox change picks the mailbox the same way `aliases create`
+  `uncertain_write`, as for every failed write (the contract's one error class is the no-session answer, below). The mailbox change picks the mailbox the same way `aliases create`
   does (`pickMailbox`, from the alias's own available list: the first that equals or contains the text), so the server applies the same exact, verified,
   `mailbox_not_unique` choice before it writes, and reads the alias again afterwards: `alias_mailboxes` must be exactly the one mailbox. The frames update
   (`--secret-frames=-`) and `--mailbox=` are separate shapes; the two are never combined.
@@ -209,7 +209,7 @@ answer (`Error: You are not signed in. Try: proton account login`, exit 2); the 
 whose source is the same, and were not repeated.
 
 These show that the flags the adapter binds exist in the release and that a missing session ends non-zero with an empty stdout (the
-adapter treats that as `upstream_unavailable`, never as an answer). They show nothing about any JSON the binary prints for an account.
+adapter treats that as `session_unavailable`: the contract's one error class matches exit 2 and exactly these two stderr lines; any other non-zero exit is `upstream_unavailable`, never an answer). They show nothing about any JSON the binary prints for an account.
 They are recorded here, not as a test, because a test would need the binary on the machine that runs the suite. The same checks of the
 earlier release `v5.1.0-ezop.3` (2026-11-16) gave the same results for the commands that release was checked with.
 

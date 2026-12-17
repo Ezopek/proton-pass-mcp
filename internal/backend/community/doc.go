@@ -4,6 +4,7 @@
 //
 // It imports no process, network or environment package: the runner (the host boundary) asks the
 // Profile which argv, stdin and environment are admissible. Stderr is never inspected beyond its
-// length and never returned; there are no error classes, so a failed start of a write is an unproved
-// write that the core reports as uncertain. Port of the Python server's community_cli.py.
+// length and never returned, except that the contract's one error class (the no-session answer: exit 2
+// and exactly its two stderr lines) is recognised as a qualified session error; any other failed start
+// of a write is an unproved write that the core reports as uncertain. Port of the Python server's community_cli.py.
 package community
