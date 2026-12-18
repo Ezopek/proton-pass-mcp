@@ -138,7 +138,7 @@ func TestTheWholeSequenceStaysInOneBudgetAndAnExhaustedOneGivesThePartialResult(
 	g.ad = community.New(runnerFunc(func(s contract.ProcessSpec) contract.ProcessOutcome {
 		timeouts = append(timeouts, s.Timeout)
 		time.Sleep(30 * time.Millisecond) // more than the clock's tick on Windows, so each call sees less time than the one before
-		if len(timeouts) == 4 { // the second update uses up what is left
+		if len(timeouts) == 4 {           // the second update uses up what is left
 			time.Sleep(s.Timeout + 5*time.Millisecond)
 			return contract.ProcessOutcome{Termination: contract.Timeout, StdinWritten: true}
 		}
