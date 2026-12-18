@@ -137,18 +137,19 @@ func TestTheWholeSequenceStaysInOneBudgetAndAnExhaustedOneGivesThePartialResult(
 	g := &rig{t: t, cli: cli, c: testContract()}
 	g.ad = community.New(runnerFunc(func(s contract.ProcessSpec) contract.ProcessOutcome {
 		timeouts = append(timeouts, s.Timeout)
+		time.Sleep(30 * time.Millisecond) // more than the clock's tick on Windows, so each call sees less time than the one before
 		if len(timeouts) == 4 { // the second update uses up what is left
 			time.Sleep(s.Timeout + 5*time.Millisecond)
 			return contract.ProcessOutcome{Termination: contract.Timeout, StdinWritten: true}
 		}
 		return cli.Run(s)
 	}))
-	res := g.update("login", "L-1", threeFields, func(r *contract.PortRequest) { r.Remaining = 200 * time.Millisecond })
+	res := g.update("login", "L-1", threeFields, func(r *contract.PortRequest) { r.Remaining = 300 * time.Millisecond })
 	if !isUncertain(res) || res.Termination != contract.Timeout || states(res) != "written,uncertain,not_written" {
 		t.Fatalf("%q %+v", states(res), res)
 	}
 	for i := 1; i < len(timeouts); i++ {
-		if timeouts[i] >= timeouts[i-1] || timeouts[i] > 200*time.Millisecond {
+		if timeouts[i] >= timeouts[i-1] || timeouts[i] > 300*time.Millisecond {
 			t.Fatalf("one deadline for all calls: %v", timeouts)
 		}
 	}
