@@ -78,7 +78,7 @@ func TestATitleOnlyCreateAndAnEmptyValueAreAllowed(t *testing.T) {
 
 func TestAwkwardValuesReachTheCLIExactlyAndNeverTheArgv(t *testing.T) {
 	awkward := []string{"zażółć gęślą jaźń", "\U0001f511 key", "line1\nline2\r\n", `"quoted" \back/slash`, `{"json": [1]}`, "nul\x00in", "  spaced  ",
-		"%s ${x} `t` $(x)", strings.Repeat("x", 60000), "tab\there"}
+		"%s ${x} `t` $(x)", strings.Repeat("x", 30000), "tab\there"}
 	for i, value := range awkward {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			r := gbWriteRig(t, nil)
@@ -109,6 +109,12 @@ func TestTheCreatedItemCanBeReadBackWithTheExistingReadTools(t *testing.T) {
 func TestCreateNeedsNeitherSearchNorReadPermission(t *testing.T) {
 	r := gbWriteRig(t, func(g *gbCfg) { g.workRead, g.workSearch, g.workTitles = []string{}, false, false })
 	wantTriple(t, gbCreateLogin(r, nil), core.OK)
+}
+
+func TestAValueOf32KiBIsAccepted(t *testing.T) {
+	r := gbWriteRig(t, nil)
+	receipt := r.call("create.login", map[string]any{"vault": "work", "title": gbNewTitle, "fields": map[string]any{"login.password": strings.Repeat("x", 32*1024)}})
+	wantTriple(t, receipt, core.OK)
 }
 
 func TestACreateLandsInTheVaultNamedByItsKeyOnly(t *testing.T) {
@@ -304,7 +310,8 @@ func TestMalformedCreateRequestsAreRefusedBeforeDispatch(t *testing.T) {
 		"note selector on a login": fields(map[string]any{"note.body": "n"}), "unknown selector": fields(map[string]any{"login.totp": "1"}),
 		"alias selector": fields(map[string]any{"password": "p"}), "case": fields(map[string]any{"LOGIN.PASSWORD": "p"}),
 		"unknown argument": set("share_id", "S-1"), "type arg": set("type", "login"), "item_id on create": set("item_id", "I-1"),
-		"oversize": fields(map[string]any{"login.password": strings.Repeat("x", 200*1024)}),
+		"oversize":                   fields(map[string]any{"login.password": strings.Repeat("x", 200*1024)}),
+		"value one byte over 32 KiB": fields(map[string]any{"login.password": strings.Repeat("x", 32*1024+1)}),
 	}
 	for name, change := range cases {
 		t.Run(name, func(t *testing.T) {

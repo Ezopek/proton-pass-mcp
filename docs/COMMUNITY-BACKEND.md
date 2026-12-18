@@ -75,7 +75,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
 - **Value rules**, applied before any backend process starts (the internal error names the field, never the value; the receipt is `invalid_request`, `change` `none`): a value that is only white space
   (the backend's own rule, Go's `strings.TrimSpace`; an empty value of an update included) is refused, and so is a value that ends in a lone carriage
   return (the backend drops one `\r` together with the line feed that ends stdin, so the value would be stored without it), a value that is not valid UTF-8 and one longer than 1 MiB - 1 byte
-  (the value and its line feed fill the runner's 1 MiB stdin limit). A value that ends in `\r\n` or `\n` is sent whole: the backend removes only the last line feed. An empty
+  (the value and its line feed fill the runner's 1 MiB stdin limit). The MCP tools refuse a value over 32 KiB earlier, as `invalid_request`. A value that ends in `\r\n` or `\n` is sent whole: the backend removes only the last line feed. An empty
   value of a create is "not given" and is not sent.
 - **A write of several values is not atomic** (the operator's decision, 2026-12-18). The sequence runs inside the one 60 s budget of the call. If a call
   fails, times out or is not proved, nothing is retried and nothing after it is sent; the receipt reports each field as `written`, `not_written` or
