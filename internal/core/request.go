@@ -24,6 +24,9 @@ const (
 	totpSelector  = "login.totp"
 	trashList     = "trash.list"
 	oneMiB        = 1 << 20
+	// maxWriteValueBytes is the longest field value a create or update accepts. The backend stores a value of 36,864 bytes but not one of
+	// 40,960, and answers the second with an uncertain write; a longer value is refused here, before any backend starts.
+	maxWriteValueBytes = 32 * 1024
 )
 
 var loginWriteSelectors = []string{"login.username", "login.email", "login.password"}
@@ -435,7 +438,7 @@ func writeFields(v any, allowed []string, limits contract.Limits, nonempty bool)
 		}
 	}
 	for k, e := range m {
-		s, err := text(e, limits.ValueStdoutBytes, 0)
+		s, err := text(e, maxWriteValueBytes, 0)
 		if err != nil {
 			return nil, err
 		}
