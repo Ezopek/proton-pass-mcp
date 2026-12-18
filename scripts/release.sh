@@ -35,7 +35,7 @@ trap 'rm -rf "$stage" "$scratch"' EXIT
 
 backend_tag=$(sed -n 's/^  "tag": "\(.*\)",$/\1/p' backend.lock.json)
 [ -n "$backend_tag" ] || { echo "release.sh: no tag in backend.lock.json" >&2; exit 1; }
-backend_name="Ezopek/proton-cli $backend_tag"
+backend_name="roman-16/proton-cli $backend_tag"
 
 archives=()
 for platform in linux/amd64 windows/amd64 darwin/arm64 darwin/amd64; do
@@ -56,17 +56,17 @@ for platform in linux/amd64 windows/amd64 darwin/arm64 darwin/amd64; do
   (GOOS=$os GOARCH=$arch CGO_ENABLED=0 go list -deps \
     -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/proton-pass-mcp > "$list")
   go run -mod=readonly ./tools/notices modules --server "$list" --backend "$dir/backend/proton$exe" > "$stage/$tag.paths"
-  # The Backend's own module is a pseudo-version of the fork, which the module proxy does not
+  # The Backend's own module is a pseudo-version, which the module proxy does not
   # have: its licence is the file checked in under tools/notices/backend-main, the same text as
-  # the fork's LICENSE at the pinned tag. Every other module is downloaded.
-  fork_module="github.com/roman-16/proton-cli"
-  fork_line=$(grep -F "$fork_module@" "$stage/$tag.paths" || true)
-  [ "$(printf '%s' "$fork_line" | grep -c .)" = 1 ] || { echo "release.sh: the Backend's module $fork_module is not listed once" >&2; exit 1; }
-  grep -vxF "$fork_line" "$stage/$tag.paths" > "$stage/$tag.proxy-paths"
+  # the upstream LICENSE at the pinned tag. Every other module is downloaded.
+  backend_module="github.com/roman-16/proton-cli"
+  backend_line=$(grep -F "$backend_module@" "$stage/$tag.paths" || true)
+  [ "$(printf '%s' "$backend_line" | grep -c .)" = 1 ] || { echo "release.sh: the Backend's module $backend_module is not listed once" >&2; exit 1; }
+  grep -vxF "$backend_line" "$stage/$tag.paths" > "$stage/$tag.proxy-paths"
   # Outside any module, so that the downloads do not depend on this one.
   # shellcheck disable=SC2046
   (cd "$scratch" && GOFLAGS=-mod=mod GOWORK=off go mod download -json $(cat "$stage/$tag.proxy-paths")) > "$stage/$tag.downloads"
-  printf '{"Path":"%s","Version":"%s","Dir":"%s"}\n' "$fork_module" "${fork_line#*@}" "$PWD/tools/notices/backend-main" >> "$stage/$tag.downloads"
+  printf '{"Path":"%s","Version":"%s","Dir":"%s"}\n' "$backend_module" "${backend_line#*@}" "$PWD/tools/notices/backend-main" >> "$stage/$tag.downloads"
   go run -mod=readonly ./tools/notices render --server "$list" --backend "$dir/backend/proton$exe" \
     --backend-name "$backend_name" --platform "$platform" --downloads "$stage/$tag.downloads" \
     --goroot "$(go env GOROOT)" --out "$dir/THIRD_PARTY_NOTICES"

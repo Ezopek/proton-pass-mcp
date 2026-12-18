@@ -1,27 +1,29 @@
-# Community proton-cli backend (pinned release v5.6.0-ezop.2, contract v3)
+# Community proton-cli backend (pinned release v5.8.1, contract v3)
 
 The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
 checks of the released binary (2026-12-17, "Observed checks"), and the **live observations** against the dedicated Proton
-development account ("Live observations": 2026-11-16 for the earlier release v5.1.0-ezop.3, 2026-11-29 for the earlier release v5.6.0-ezop.1, whose source is the same as this release's, and 2026-12-17 for this release). Statements marked "source" below were written before the live run and were not rewritten;
-the live section says which of them the run confirmed. The MCP server (see the [README](../README.md)) uses this backend and no other. The community fork is used because the official `pass-cli` (2.5.1 to 2.8.1) accepts new values for item updates only in argv, which would put secrets on the command line; every permission stays off until the configuration file turns it on.
+development account ("Live observations": 2026-11-16 for the earlier fork release v5.1.0-ezop.3, 2026-11-29 and 2026-12-17 for the earlier fork releases v5.6.0-ezop.1 and v5.6.0-ezop.2; the run for this release, v5.8.1, is the acceptance run sheet of the pull request that pinned it, and is not recorded here until it is run). Statements marked "source" below were written before the live runs and were not all rewritten;
+the live sections say which of them a run confirmed, and for which release. The MCP server (see the [README](../README.md)) uses this backend and no other. The community CLI is used because the official `pass-cli` (2.5.1 to 2.8.1) accepts new values for item updates only in argv, which would put secrets on the command line; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see [tools.md](tools.md)): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
 
-The community `proton pass ...` CLI of the verified fork release **`v5.6.0-ezop.2`** of Ezopek/proton-cli (tag commit
-`8e9ceccb51aa5c6ef2629209cfaaad85a16d3c77`; the same source as `v5.6.0-ezop.1`, rebuilt with go1.27.5 and `golang.org/x/net` v0.65.0), linux/x86_64 only. It is identified by one code constant, `live.CommunityPin`: the SHA-256 of
-the **raw** release asset `proton-cli_linux_amd64`, `178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746`. Provenance: the line
-`asset.proton-cli_linux_amd64:` of the immutable record `fork/verification/v5.6.0-ezop.2.md` on branch `ezop` of Ezopek/proton-cli
-(landed in commit `a83676f09c3dc5cce3d4746607c415fedcc5e30a`; record file SHA-256
-`6cdcf3c1486b1296c043d06b6a9859dc3979a7c2e1b9bfc86a9561b8573b488a`; `status: verified`). The pin is NOT the digest of the
-`.tar.gz` archive (`017f8fc0225efb4996f85da67ba556229683ec4c2d455cbdaca279a6d6732c7e`) and is not derived from the latest release or from `checksums.txt` alone. The older scratch build
-(v5.1.0 `03f5c25` plus `candidate.patch`) is history; no instruction here uses it.
+The community `proton pass ...` CLI, upstream release **`v5.8.1`** of roman-16/proton-cli (tag commit
+`a63b31df0bb86b1fdac2ff036eb12911abc652d9`, built with go1.27.5 and `golang.org/x/net` v0.65.0), on the four locked platforms. Until `v0.2.1` the server ran
+a fork of it (`Ezopek/proton-cli`, `v5.6.0-ezop.2`); the fork is no longer used, and the sections below that describe it are history. The release is identified
+by `backend.lock.json` (repository, tag, and per platform the archive and executable SHA-256) and by one code constant, `live.CommunityPin`: the SHA-256 of the
+executable of linux/amd64, `84f208e5c978e30bb2c39f1bd4d5a350615cedfd37f16bc466eb66c340c3c3aa` (equal to the lock's value, and to the line `proton-cli_linux_amd64` of
+the release's `checksums.txt`). Provenance of the pin: the four archive and four executable hashes were checked on 2026-12-18 against upstream's
+`checksums.txt` (the three `tar.gz` archives, the `zip` and the raw executables of linux and darwin and the Windows `.exe` listed there) and against the archives downloaded into new empty directories
+(the executables extracted from them have the hashes of the lock; the Windows archive also holds a launcher, `proton-cli.exe`, which the lock never names). Upstream's
+signature of `checksums.txt` (`checksums.txt.sig`) is **not** checked, by the operator's decision (2026-12-18): the hashes in the lock, reviewed in the pull request that
+pinned them, are the main protection, and a hash that does not match makes the server refuse to run the file. The pin is NOT the digest of the `.tar.gz` archive (`5a4c820da0bbb69233a057a8c3acc52ffa5110ed3950d35b4d0f7dd0cbfc311b`).
 
 ## Enabling
 
-The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.6.0-ezop.2`. There is no server option or configuration key that selects another
+The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.8.1`. There is no server option or configuration key that selects another
 backend or that names the binary by a hash. The configuration file (`--config`, default `~/.config/proton-pass-mcp/config.json`) names the
 executable in `session.executable`; a missing or invalid file fails closed (`capability_disabled`) and every permission is off until the file
 turns it on. Every call checks the
@@ -43,7 +45,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   contract. `coverage.complete` is true, and `not_found` / unique `found` are real, only when the
   answer is NOT marked partial: no `has_more`, no `limited`, no non-zero `skipped`, and a `total` equal to the rows. **An answer with no rows and
   none of those marks is a complete empty listing** (the earlier contract v2, for the unpinned scratch build, called every empty answer unknown; that is history). Reason
-  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, fork commit `2c148a9e`, in the tag): a vault whose share keys or
+  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, tag `a63b31d`; re-read for v5.8.1 in "Contract review of v5.8.1" below): a vault whose share keys or
   item pages cannot be read is no longer left out silently; it is counted in `skipped` (kind vault, which hides), and `skipped` is omitted from the
   envelope only when zero. So an unreadable vault is a non-zero `skipped`, hence `incomplete/coverage_unknown` with the rows seen still shown.
   A malformed envelope is refused (`schema_mismatch`), and a row of another share is a scope failure (`scope_denied`), empty or not.
@@ -61,14 +63,25 @@ operator has already logged in (the server never logs in; the CLI writes its own
 - read login password, username or email / read note: the selected item's `items get` JSON, share and item identity, then type, then only the requested
   key (`password`, `username`, `email` or `note`; an omitted key is the CLI's empty string, a value that is not text is malformed). A custom field named like a builtin is never consulted. Values are returned exactly (no trimming).
 - create login / note: `items create`; ONLY the title is an argv token (`--name=`); the password, note text, **username and email** go
-  **only on stdin** as `secret-frames/1` frames (private-transport change: a username or email can itself be an API secret). A create
-  takes no other field. The pinned release carries the frame set `email`, `note`, `password`, `username` (`--secret-frames` is listed in the
-  `items create` and `items update` help of the released binary, observed below). A CLI without a frame refuses the unknown frame name, the
-  write exits non-zero and is reported `uncertain_write` - it fails closed and never falls back to a flag. The adapter has no argv shape for `--username` / `--email` any more.
-- update login / note: vault check, then an `items get` of the target (identity and type must fit), then `items update` with the frames
-  of the fields named: any non-empty subset of `login.password`, `login.username`, `login.email` for a login, or `note.body` for a
-  note. An empty value cannot be written (it would mean "unchanged" to the CLI). Everything else on the item is left to the CLI's update,
-  which edits only the named fields.
+  **only on stdin** (private-transport change: a username or email can itself be an API secret), as `--secret-file=FIELD=-` with the value
+  and one line feed, **at most one value per backend call**. The backend lets one `--secret-file` read stdin, so a create with several values is
+  `items create` with the first value and then one `items update <item>` per other value, in the fixed order `password`, `username`, `email`
+  (a note is one call with `--type=note --secret-file=note=-`; a create with no value is one call with none). A create takes no other field.
+  The field names are a fixed list (`password`, `username`, `email`, `note`), because the backend turns any other name into a custom hidden
+  field; `ArgvAllowed` of the profile admits no other name and a test per name shows it. The adapter has no argv shape for `--username` / `--email`.
+- update login / note: vault check, then an `items get` of the target (identity and type must fit), then one `items update --secret-file=FIELD=-`
+  per field named, in the same fixed order: any non-empty subset of `login.password`, `login.username`, `login.email` for a login, or `note.body`
+  for a note. Everything else on the item is left to the CLI's update, which edits only the named fields.
+- **Value rules**, applied before any backend process starts (the refusal names the field, never the value): a value that is only white space
+  (the backend's own rule, Go's `strings.TrimSpace`; an empty value of an update included) is refused, and so is a value that ends in a lone carriage
+  return (the backend drops one `\r` together with the line feed that ends stdin, so the value would be stored without it), a value that is not valid UTF-8 and one longer than 1 MiB - 1 byte
+  (the value and its line feed fill the runner's 1 MiB stdin limit). A value that ends in `\r\n` or `\n` is sent whole: the backend removes only the last line feed. An empty
+  value of a create is "not given" and is not sent.
+- **A write of several values is not atomic** (the operator's decision, 2026-12-18). The sequence runs inside the one 60 s budget of the call. If a call
+  fails, times out or is not proved, nothing is retried and nothing after it is sent; the receipt reports each field as `written`, `not_written` or
+  `uncertain` (a field whose own call was proved not to have changed anything, or never started, is `not_written`; a call that started and was not proved is
+  `uncertain`), `change` `partial` when anything is known to be written (for a create, the item itself counts) and the `item_id` when the item exists. No value is in
+  the receipt or the audit line. A failure of the first call keeps the outcome that call proved (for example `session_unavailable`) and still lists the fields.
 - trash.item (the user-facing "delete"): vault check, an `items get` of the target (its identity must match and it must be ACTIVE), then
   `items trash --output=json -- SHARE/ITEM` for that ONE item. Per the producer source `items trash` is `ui.Trashed` (cost OutOfSight: no
   question for a hand-typed reference, so no `--yes`) and calls `ItemTrash` (POST `/item/trash`), i.e. the item moves to Proton Pass's
@@ -96,7 +109,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   search or titles setting. `trash empty`, `items delete` and every other
   trash verb have no argv shape in the adapter.
 - A write whose start was never reached (any earlier step failed, did not fit, or nothing was spawned) is `change: none`. A started
-  write that does not end in a proved exit 0 within its limits, or whose exit 0 left part of the frames unwritten, is `uncertain_write`.
+  write that does not end in a proved exit 0 within its limits, or whose exit 0 left part of its value unwritten, is `uncertain_write`.
   No retry, ever.
 
 - read `login.totp` (the vault's `read` list; source reading, not observed live): the current code of a login, never its seed. Two steps with the
@@ -127,7 +140,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   | `alias_enable` / `alias_disable` | `pass aliases enable\|disable --output=json -- SHARE/ITEM` | `action` `enabled` or `disabled`, `count` 1, `dry_run` false, `ids` the requested pair. |
   | `contacts` | `pass aliases contacts list --limit=0 --output=json -- SHARE/ITEM` | `contacts[]` with `id` (int), `email`, `reverse_alias`, optionally `blocked` (bool), `name` and the counters `forwarded`, `replied`, `blocked_in`, `created` (ints); `count` equal to the rows; any `has_more`, `limited`, `skipped` or a `total` that differs makes the answer malformed. Only the id, the two addresses and `blocked` are kept (the name never). |
   | `contact_create` | `pass aliases contacts create --output=json -- SHARE/ITEM EMAIL` | The producer's result object (`kit.Create`): `action` `created`, `count` 1, `dry_run` false, `kind` `contact`, `ids` one entry, the new contact's number (not a `SHARE/ITEM` pair), and `name` the address that was asked for. The reverse address is **not** in it: the command prints it on its error stream only (`internal/cli/pass/aliascontacts.go`), which the server never reads. |
-  | `mailbox_set` | `pass items update --mailbox=EMAIL --output=json -- SHARE/ITEM` | The producer's result object for an update (`kit.Mutate`, as for the frames update): `action` `updated`, `count` 1, `dry_run` false, `ids` the requested pair. `--mailbox` replaces the alias's mailboxes (`internal/cli/pass/items.go`, `AliasEdit`); this shape carries no frames and no other field. |
+  | `mailbox_set` | `pass items update --mailbox=EMAIL --output=json -- SHARE/ITEM` | The producer's result object for an update (`kit.Mutate`, as for the value update): `action` `updated`, `count` 1, `dry_run` false, `ids` the requested pair. `--mailbox` replaces the alias's mailboxes (`internal/cli/pass/items.go`, `AliasEdit`); this shape carries no value and no other field. |
   | `alias.list` | the existing `items list --vault=SHARE --limit=0 --output=json` | Rows of type `alias` with `alias` and `alias_status`. The row parser keeps both values as printed for alias rows and never judges them (`search` shares it); `list_aliases` refuses a row without an address or with another status word (`schema_mismatch`). |
 
   `aliases create` has no shape for `--suffix`, `--note` or a second `--mailbox`: the domain is the first suffix Proton offers, and the address is the prefix
@@ -145,8 +158,8 @@ operator has already logged in (the server never logs in; the CLI writes its own
   than one). Contacts need a paid Proton plan (`tests/live/pass_aliases_test.go` of the tag); on a plan without them the create fails and the result is
   `uncertain_write`, as for every failed write (the contract's one error class is the no-session answer, below). The mailbox change picks the mailbox the same way `aliases create`
   does (`pickMailbox`, from the alias's own available list: the first that equals or contains the text), so the server applies the same exact, verified,
-  `mailbox_not_unique` choice before it writes, and reads the alias again afterwards: `alias_mailboxes` must be exactly the one mailbox. The frames update
-  (`--secret-frames=-`) and `--mailbox=` are separate shapes; the two are never combined.
+  `mailbox_not_unique` choice before it writes, and reads the alias again afterwards: `alias_mailboxes` must be exactly the one mailbox. The value update
+  (`--secret-file=FIELD=-`) and `--mailbox=` are separate shapes; the two are never combined.
 
   **What to check on a backend update** (the shapes are tied to the pinned release): run `aliases create`, `settings mailboxes list`, `aliases
   enable|disable`, `aliases contacts create|list` and `items update --mailbox` on a dedicated test account and compare with the table above: that `--limit=0` still lists every mailbox and no `has_more` / `skipped` key
@@ -160,11 +173,11 @@ operator has already logged in (the server never logs in; the CLI writes its own
 
 ## Limits and exposures (do not skip)
 
-- The TITLE travels in argv (`--name=`, readable by other local processes: on Linux without `hidepid` on `/proc`, the default, every local user sees it in `ps`; the producer has no frame for it and it is what search shows).
-  Password, note, username and email do not: `--secret-frames` accepts `username` and `email` frames besides `note` and `password`
-  (kit/secretframes.go of the tag), `items create/update` apply them to the item's own username/email, refuse a value that `--username` /
-  `--email` also carries, refuse them for kinds that have no such field (username: login only; email: login or identity), keep every byte
-  (no trimming) and refuse an empty frame. All of this is a source reading of the release; only the presence of the flag is observed.
+- The TITLE travels in argv (`--name=`, readable by other local processes: on Linux without `hidepid` on `/proc`, the default, every local user sees it in `ps`; the backend takes a name only as a flag and it is what search shows).
+  Password, note, username and email do not: `--secret-file NAME=-` reads a value from stdin (`internal/cli/kit/secrets.go`, `internal/app/secretfile.go` of the tag), and for
+  `username`, `email` and `note` it sets the item's own field, refuses a value that `--username` / `--email` / `--note` also carries, refuses a field the kind does not have, and
+  keeps every byte but one trailing line feed (and the carriage return before it). All of this is a source reading of the release; the flag and the two refusals that
+  need no account (a second `-`, a missing session) are observed below.
 - Logging (producer source, not run): the CLI's diagnostic file records the command path, the NAMES of the flags set (never their
   values) and error text; the runner sets `PROTON_NO_LOG` (config.go: any value; app.openLog then opens no file) and
   `PROTON_NO_UPDATE_CHECK`. That the built binary honors them is source-read only. Stdout and stderr are bounded and never returned.
@@ -174,7 +187,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
 - An explicitly empty create value is the same item as an omitted one (a new item's password, note, username and email are empty by
   default) and is not sent; an update never sends an empty value (the Core denies it).
 - Preservation of login notes, TOTP, custom and colliding fields, URLs, passkeys, attachment references and unknown protobuf data is a
-  property of the CLI's update code, evidenced by the fork's own Go tests of the release (not rerun here). These tests use a fake CLI that models
+  property of the CLI's update code, evidenced by upstream's own Go tests of the release (not rerun here). These tests use a fake CLI that models
   it; they prove what the adapter sends and accepts, not what a real update preserves.
 - The JSON shapes of `vaults list`, `items list`, `items get` and the create/update result are a source reading of the release.
   The binary may differ; the parsers are closed and fail closed.
@@ -186,7 +199,57 @@ operator has already logged in (the server never logs in; the CLI writes its own
   `session_unavailable` on every tool.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
 
-## Observed checks of the released binary (2026-12-17, no account)
+## Contract review of v5.8.1 (written in the pin pull request, 2026-12-18)
+
+What was compared: the source of upstream tag `v5.8.1` (commit `a63b31df0bb86b1fdac2ff036eb12911abc652d9`), its `CHANGELOG.md` from `5.7.0` on, and the
+binary of the tag (next section), against what this server relies on. Source reading, not an account: the live run of this release is the acceptance run sheet.
+
+- **Release and hashes.** `checksums.txt` of the release lists the archives `proton-cli_5.8.1_{darwin_amd64,darwin_arm64,linux_amd64}.tar.gz`,
+  `proton-cli_5.8.1_windows_amd64.zip` and the raw executables; the lock's eight hashes equal it and the downloaded archives. Upstream's signature of
+  `checksums.txt` is not checked (see "What it drives").
+- **Sign-in.** `5.8.1` signs in through Proton's current `/auth/v4/*` requests (changelog, "Fixed"); the fork's last release (a rebuild of `5.6.0`) still used `/core/v4/auth/info` and
+  `/core/v4/auth/2fa`, which Proton has marked deprecated (2026-12-04, no switch-off date). This is why the pin moves. `account login` and `account logout` are the
+  commands of `internal/interactive` (see [backend.md](backend.md), "Pin-move checkpoint"); `login --help` and `logout --help` of the binary were read for this review (prompts, `--local`,
+  CAPTCHA page printed, the Pass extra password asked by the first `pass` command and not by `login`); the live behaviour is in the run sheet.
+- **JSON of the record references (changelog 5.7.0, breaking).** A vault's reference is `id` and no longer `share_id` (`vaults list`); an item has a new `id`, which is
+  `SHARE/ITEM`, next to `share_id` and `item_id` (`items list`, `items get`; `internal/service/pass/items.go`, `addressed`); a passkey's `key_id` is `id` (inside `passkeys`, which the
+  server does not read). The parsers follow this and stay strict: `id` is required, a vault row with `share_id` is refused, and an item whose `id` is not its own `share_id` + `/` + `item_id` is malformed.
+  The envelope (`items`, `count`, `total`, optional `page`, `page_size`, `has_more`, `limited`, `skipped`), the mailbox, contact, `totp` and write-result objects
+  (`action`, `count`, `dry_run`, `kind`, `ids`, `name`, `type`, `alias`) have the keys the parsers allow.
+- **Listing completeness.** `items list` is `matchItems` over `ItemsList` = `itemsFull(withTrashed=false)`: active items only, and an unreadable vault or item is recorded
+  (`skip.Record`) and counted in `skipped`, which the envelope omits when zero. With `--limit=0` there is no `page`, `page_size` or `has_more`, and `total` is the number of rows. The rule of
+  "Coverage (contract v3)" holds unchanged. `5.8.0` makes a listing "too long to read whole" fail instead of answering short, which fails closed for the server.
+- **`--limit`.** `5.8.0` refuses naming more references than `--limit` and prints `"limited": true` for a bulk verb stopped at `--limit`; every shape here names one reference or `--limit=0`.
+- **`--vault`.** `5.7.0` makes a name no vault has exit 3 and a name two share exit 4; the server passes the share id, which names one vault.
+- **Values.** `--secret-file NAME=FILE`, `-` is stdin, one trailing line feed (and the carriage return before it) is dropped, a blank value is refused, at most one field may read stdin,
+  `note`, `username` and `email` set the item's own fields (`5.7.0`), and any name that is not one of `cvv`, `email`, `note`, `number`, `password`, `pin`, `private-key`, `totp-uri`,
+  `username` makes a custom hidden field (`internal/cli/pass/items.go`, `secretFields`, `readSecrets`). `items create` and `items update REF` declare it with the same code. `--secret-frames` does not exist.
+- **Update by reference.** `items update REF` takes one reference; the server sends `--` and the `SHARE/ITEM` pair, as for every other item verb.
+- **Session.** The session directory is selected by the same environment as before (`internal/backend/community/env_*.go`); that a session written by the fork is read by `5.8.1`, and
+  the other way round, is a live check in the run sheet.
+
+## Observed checks of the released binary v5.8.1 (2026-12-18, no account)
+
+Binary: the executable of the archive `proton-cli_5.8.1_linux_amd64.tar.gz` of release `v5.8.1`, downloaded into a new empty directory and extracted into another; SHA-256
+`84f208e5c978e30bb2c39f1bd4d5a350615cedfd37f16bc466eb66c340c3c3aa` = the lock = `checksums.txt` = `live.CommunityPin`. Run with an empty temporary `HOME`, `PROTON_NO_INPUT=1`,
+`PROTON_NO_LOG=1`, `PROTON_NO_UPDATE_CHECK=1` and stdin from `/dev/null` or one synthetic line. Observed, with the binary's own words:
+
+| Command | Observed |
+|---|---|
+| `go version -m` | `go1.27.5`; `golang.org/x/net v0.65.0`; module `github.com/roman-16/proton-cli v1.11.1-0.20261214182003-a63b31df0bb8`; `-X github.com/roman-16/proton-cli/internal/cli.version=5.8.1`; the Windows executable links `github.com/ProtonMail/winhello` (in place of `github.com/go-ctap/winhello`) and `github.com/minio/selfupdate` |
+| `proton version` | `Version: 5.8.1`, `Go: go1.27.5`, `Platform: linux/amd64`, `Revision: a63b31df0bb8` (the version string is what `live.CommunityHost` carries) |
+| `pass items create --help`, `pass items update --help` | list `--secret-file stringArray` ("Read a secret field from a file, as NAME=FILE; - is stdin (repeatable)"); `update` also lists `--mailbox stringArray`; neither lists `--secret-frames` |
+| `pass items create --type=note --vault=S-1 --name=T --secret-file=note=- --output=json`, `pass items update --secret-file=password=- --output=json -- S-1/L-1` (one synthetic line on stdin) | the shapes parse; no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
+| `pass items update --secret-file=password=- --secret-file=username=- --output=json -- S-1/L-1` | exit 1: `--secret-file password=- and --secret-file username=- both read standard input, which can only be read once.` (why one value per call) |
+| `pass vaults list`, `pass items list --vault=S-1 --limit=0`, `pass trash list --vault=S-1`, `pass settings mailboxes list --limit=0` (each with `--output=json`) | no session: exit 2, stdout empty, the same two stderr lines (the contract's one error class matches exactly them) |
+| `account login --help`, `account logout --help` | usage as read in the review above; `logout --local` removes the session from this machine only |
+
+`govulncheck -mode=binary` was not run for this review; the weekly check (below) runs it against the pinned binary and opens an issue on a finding.
+They show nothing about any JSON the binary prints for an account.
+
+## Observed checks of the earlier fork release v5.6.0-ezop.2 (2026-12-17, no account; history)
+
+The rows below describe the fork release that was pinned until `v0.2.1`; they are kept as history and say nothing about `v5.8.1`.
 
 Binary: asset `proton-cli_linux_amd64` of release `v5.6.0-ezop.2`, downloaded from the fork release into a new empty directory;
 SHA-256 `178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746` = `checksums.txt` = the record = `live.CommunityPin`. The commands ran
@@ -359,31 +422,31 @@ those two docs are not changed in this release.
 ## The weekly check
 
 The workflow `.github/workflows/backend-watch.yml` runs every Monday and on request (`workflow_dispatch`); it has no pull request or push
-trigger. It reads the pinned fork release and the SHA-256 of the Linux binary from `backend.lock.json` (the upstream repository is fixed in the workflow), downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
-nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the base (for the pin
-above `v5.6.0`) with the latest release of `roman-16/proton-cli`; "newer" means a higher version. The decision code is
+trigger. It reads the pinned repository, release and the SHA-256 of the Linux binary from `backend.lock.json`, downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
+nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the pinned tag (above `v5.8.1`) with the latest release of the pinned repository; "newer" means a higher version. The decision code is
 `tools/backendwatch`, tested by its own Go tests.
 
 It reports through one issue of this repository with the fixed title "Pinned backend: newer release or known vulnerability" (no label). When
 there is a finding (a GO- ID, with its CVE aliases where govulncheck gives them), a newer upstream release, or both, it opens the issue or
-updates the open one with the pinned release and its base, the latest release with a link to its notes, and the findings. When both
+updates the open one with the pinned release, the latest release with a link to its notes, and the findings. When both
 checks are clean it creates nothing and closes an open issue with a comment linking the run; a later finding opens a new issue. A failure of
 the check itself (download, hash, API, govulncheck) fails the run and leaves the issue as it is.
 
 When the issue opens: read the release notes and the findings with the operator, then file the pin move as a separate request and follow
-"Upgrading the binary". The workflow never changes `live.CommunityPin`, the fork or any file here, never opens a pull request and has only
+"Upgrading the binary". The workflow never changes `live.CommunityPin`, `backend.lock.json` or any file here, never opens a pull request and has only
 `contents: read` and `issues: write`.
 
 ## Upgrading the binary
 
-A new binary is never accepted by an operator-supplied hash. A new release needs a new immutable verified record in Ezopek/proton-cli
-(`fork/verification/<tag>.md`, `status: verified`); then a reviewed pull request here replaces `live.CommunityPin`, the backend value, the host
-identity and the contract id, reviews the contract (listing completeness, flags, JSON shapes) against that release and updates these
-documents. Until that merges, the server refuses any other file.
+A new binary is never accepted by an operator-supplied hash. A new release needs a reviewed pull request here that: puts the repository, tag, version and the
+archive and executable hashes of the four platforms in `backend.lock.json`, taken from the release's `checksums.txt` and the downloaded archives (each in its own new, empty directory;
+upstream's `checksums.txt.sig` is not checked, the lock is the protection); replaces `live.CommunityPin`, the backend value, the host
+identity and the contract id; and **reviews the contract** (listing completeness, flags, JSON shapes, the `--secret-file` rules, sign-in) against that release in a section like
+"Contract review of v5.8.1" above, with the account-free checks of its binary, and updates these documents. Until that merges, the server refuses any other file.
 
 ## Offline and live boundary
 
-Established offline: the fake-CLI tests (the adapter's argv, stdin frames, parsers, completeness rule, permissions, no retries), the process
+Established offline: the fake-CLI tests (the adapter's argv, the value on stdin, one value per call and the partial results, parsers, completeness rule, permissions, no retries), the process
 tests against a synthetic stand-in, and the account-free checks of the released binary above. Established live on 2026-11-16 (section "Live
 observations"): that the binary prints the JSON the parsers expect for vault and item listings, `items get`, trash listing and the write
 results; real create, update, trash, restore; vault-scoped trash listing; a trashed item absent from the default listing while the listing
@@ -395,4 +458,4 @@ on a dedicated test account.
 
 `internal/backend/community` (the adapter and its parsers, over the fake CLI in `internal/backend/community/fakecli`), `internal/core` and
 `internal/mcp` (the core and the tools over the same fake), `internal/boundary` (the real runner and real pipes, on Linux) and
-`testdata/vectors/secret-frames-vectors.json` (the 48 shared frame vectors of the producer). The commands are in [development.md](development.md).
+the value vectors of `internal/backend/community` (a value ending in `\r\n`, in `\n`, 1 MiB - 1 byte, UTF-8, and the refused ones: only white space, a lone trailing `\r`; for each, no value in argv and stdin exactly the value and one line feed). The commands are in [development.md](development.md).

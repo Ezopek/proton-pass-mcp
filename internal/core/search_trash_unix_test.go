@@ -133,7 +133,7 @@ func dscTypeSet(t *testing.T, r core.Receipt, key string) []string {
 func TestTheCommunityListingIsDeclaredCompleteForActiveItemsAndForNothingElse(t *testing.T) {
 	k := live.CommunityContract()
 	dscSame(t, "covered states", k.CoveredStates, map[string]bool{"active": true}) // the listing drops every trashed item before it prints
-	if !k.RestrictionsProved || !strings.HasSuffix(k.ID, "-v1") || !k.Operations["trash.item"] || k.Operations["delete.item"] {
+	if !k.RestrictionsProved || !strings.HasSuffix(k.ID, "-v3") || !k.Operations["trash.item"] || k.Operations["delete.item"] {
 		t.Fatalf("%+v", k)
 	}
 }

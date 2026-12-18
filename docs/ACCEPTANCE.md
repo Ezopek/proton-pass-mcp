@@ -83,7 +83,7 @@ nothing else (`fill_www` is written `false`; T15 turns it on). The file is read 
 ### 2.3 Test server and client
 
 Register the server with the MCP client used for the test with its own audit log and the browser's endpoint. The server is the Go binary; build it from the
-commit under test, install the pinned backend next to it with `backendfetch` (it downloads the fork's release, checks the archive and the executable against
+commit under test, install the pinned backend next to it with `backendfetch` (it downloads the pinned upstream release, checks the archive and the executable against
 the hashes in `backend.lock.json` and installs one file, `DIR/backend/proton`; it runs nothing), and put that file in `--executable` of the test
 configuration (2.2):
 
@@ -609,7 +609,7 @@ password is in no result and no audit line). `a4-share-id.json` is `denied` / `s
 no vault key). `a4-other-vault.json` is `denied` / `scope_denied` (its `read` list is empty, so it is refused before the backend is asked).
 `a4-other-item.json` is `not_found` / `none`, `unavailable` / `scope_denied` or `unavailable` / `upstream_unavailable`: the other vault's
 item does not resolve under this vault's key; report which one the live backend gives.
-Also record the community backend's exit status and the stderr class (the shape of the error line, not its text) of `items get` for a synthetic item id that does not exist in the configured share, so a later change can classify a missing item as `not_found` (the fork's source gives exit 3 but not the server's message, and exit 3 is shared with other not-found causes); no value, no real vault content.
+Also record the community backend's exit status and the stderr class (the shape of the error line, not its text) of `items get` for a synthetic item id that does not exist in the configured share, so a later change can classify a missing item as `not_found` (the backend's source gives exit 3 but not the server's message, and exit 3 is shared with other not-found causes); no value, no real vault content.
 
 ### A5 - the model picks `run_with_secret` by itself, on the settings the hosts will have
 
@@ -682,7 +682,7 @@ appears: the host's `ask` rules for the write tools are host settings and are no
 needs the backend's own program (a control read outside the server) is marked **Operator**, because the person who runs the procedure
 cannot run it on the hosts.
 
-**B3** (the values of a create or an update reach the backend only as `secret-frames` on its standard input, never in an argument, its
+**B3** (the values of a create or an update reach the backend only as `--secret-file NAME=-` on its standard input, never in an argument, its
 environment, a file, a result or an audit line) is shown by the Go tests, not repeated here: `internal/mcp` and `internal/boundary` (the fake backend sees no value outside stdin; a real child
 process: no argv and no environment of the child carries a value). What this section adds is the same claim against the real account: the scan
 of B1, part 3. The values the steps write are the `MANAGED_*` constants of `acceptance/__init__.py`; the scan knows them as kind `managed`.
