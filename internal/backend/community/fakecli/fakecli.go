@@ -1,8 +1,9 @@
 // Package fakecli is a test double of the community proton-cli (`proton pass ...`) as a
 // contract.ProcessRunner, for the adapter's and the core's tests. It follows the source reading of
-// the pinned fork release: the JSON envelopes of `vaults list` and `items list`, the item object of
-// `items get`, the result object of a write, the frame reader of `--secret-frames=-` and the refusal of
-// a password for an item that has none. It is not the real binary; it proves what the adapter sends
+// the pinned upstream release: the JSON envelopes of `vaults list` and `items list`, the item object of
+// `items get`, the result object of a write, the reader of `--secret-file NAME=-` (one field may read
+// stdin, one trailing line break is dropped, a blank value is refused) and the refusal of a password
+// for an item that has none. It is not the real binary; it proves what the adapter sends
 // and accepts, not what a real backend prints against an account.
 package fakecli
 
@@ -25,77 +26,40 @@ type Doc = map[string]any
 type Ref = [2]string
 
 const (
-	header         = "secret-frames/1\n"
 	maxBytes       = 1 << 20
-	reverseSuffix  = "@reverse.example.invalid"
-	aliasSuffix    = ".word123@alias.example.invalid"
-	framesFlag     = "--secret-frames=-"
 	exitedOK       = contract.Exited
-	listKeysString = "share_id item_id revision state type create_time modify_time name username email urls alias alias_status"
+	listKeysString = "id share_id item_id revision state type create_time modify_time name username email urls alias alias_status"
 )
 
 // AliasSuffix and ReverseSuffix are what the fake makes of an address: an alias gets prefix+AliasSuffix, a contact's reverse
 // address a made-up local part and ReverseSuffix.
 const (
-	AliasSuffix   = aliasSuffix
-	ReverseSuffix = reverseSuffix
+	AliasSuffix   = ".word123@alias.example.invalid"
+	ReverseSuffix = "@reverse.example.invalid"
 )
 
 var listKeys = strings.Fields(listKeysString)
 
-// FrameNames are the frame names of the extended producer; LegacyFrameNames those of a CLI before it.
-var (
-	FrameNames       = []string{"email", "note", "password", "username"}
-	LegacyFrameNames = []string{"note", "password"}
-)
+// SecretFields are the names upstream sets as a field of the item; any other `--secret-file` name makes a custom hidden field.
+var SecretFields = []string{"cvv", "email", "note", "number", "password", "pin", "private-key", "totp-uri", "username"}
 
-// ReadFrames is an independent reader of secret-frames/1 (the format in the producer's secretframes
-// source). It returns the fields, or nil when the input is refused.
-func ReadFrames(data []byte, names ...string) map[string]string {
-	if len(names) == 0 {
-		names = FrameNames
+// ReadSecret is the reader of upstream's `--secret-file NAME=-`: one trailing line feed is dropped, then one carriage return, and a value that is
+// only white space (Go's strings.TrimSpace) is refused. ok is false when it is refused.
+func ReadSecret(stdin []byte) (value string, ok bool) {
+	v, ended := strings.CutSuffix(string(stdin), "\n")
+	if ended {
+		v = strings.TrimSuffix(v, "\r")
 	}
-	if len(data) > maxBytes || !bytes.HasPrefix(data, []byte(header)) {
-		return nil
-	}
-	rest, out := data[len(header):], map[string]string{}
-	for len(rest) > 0 {
-		end := bytes.IndexByte(rest, '\n')
-		if end < 0 {
-			return nil
+	return v, strings.TrimSpace(v) != "" && len(stdin) <= maxBytes
+}
+
+// SecretFiles are the NAME=FILE values of the `--secret-file=NAME=FILE` options of an argv.
+func SecretFiles(argv []string) []string {
+	var out []string
+	for _, a := range argv {
+		if name, ok := strings.CutPrefix(a, "--secret-file="); ok {
+			out = append(out, name)
 		}
-		name, digits, colon := strings.Cut(string(rest[:end]), ":")
-		known := false
-		for _, n := range names {
-			known = known || n == name
-		}
-		if !colon || !known {
-			return nil
-		}
-		if _, dup := out[name]; dup {
-			return nil
-		}
-		if digits == "" || len(digits) > 7 || digits[0] == '0' {
-			return nil
-		}
-		for i := 0; i < len(digits); i++ {
-			if digits[i] < '0' || digits[i] > '9' {
-				return nil
-			}
-		}
-		size, _ := strconv.Atoi(digits)
-		rest = rest[end+1:]
-		if size > len(rest)-1 || rest[size] != '\n' {
-			return nil
-		}
-		if !utf8.Valid(rest[:size]) {
-			return nil
-		}
-		out[name] = string(rest[:size])
-		rest = rest[size+1:]
-	}
-	if len(out) == 0 {
-		return nil
 	}
 	return out
 }
@@ -121,7 +85,7 @@ func merge(doc Doc, over map[string]any) Doc {
 // SeedLogin is a login item.
 func SeedLogin(share, item string, over map[string]any) Doc {
 	return merge(Doc{
-		"share_id": share, "item_id": item, "revision": 3, "state": 1, "type": "login", "create_time": 1, "modify_time": 2,
+		"id": share + "/" + item, "share_id": share, "item_id": item, "revision": 3, "state": 1, "type": "login", "create_time": 1, "modify_time": 2,
 		"name": "Synthetic login", "username": "user@example.invalid", "email": "mail@example.invalid",
 		"urls": []any{"https://one.example.invalid", "https://two.example.invalid"}, "note": "login note\n  kept\n",
 		"password": "old-password", "totp": "otpauth://totp/Synthetic:me?secret=JBSWY3DPEHPK3PXP&issuer=Synthetic&digits=8",
@@ -138,7 +102,7 @@ func SeedLogin(share, item string, over map[string]any) Doc {
 
 // SeedNote is a note item.
 func SeedNote(share, item string, over map[string]any) Doc {
-	return merge(Doc{"share_id": share, "item_id": item, "revision": 1, "state": 1, "type": "note", "name": "Synthetic note",
+	return merge(Doc{"id": share + "/" + item, "share_id": share, "item_id": item, "revision": 1, "state": 1, "type": "note", "name": "Synthetic note",
 		"note": " note body\n", "urls": nil, "identity": nil, "alias_mailboxes": nil, "fields": nil, "passkeys": nil, "attachments": nil}, over)
 }
 
@@ -148,7 +112,7 @@ func SeedAlias(share, item, address, status string, mailboxes []string, over map
 	for i, m := range mailboxes {
 		boxes[i] = m
 	}
-	return merge(Doc{"share_id": share, "item_id": item, "revision": 1, "state": 1, "type": "alias", "name": "Synthetic alias",
+	return merge(Doc{"id": share + "/" + item, "share_id": share, "item_id": item, "revision": 1, "state": 1, "type": "alias", "name": "Synthetic alias",
 		"urls": nil, "identity": nil, "fields": nil, "passkeys": nil, "attachments": nil, "alias": address, "alias_status": status,
 		"alias_mailboxes": boxes}, over)
 }
@@ -175,16 +139,14 @@ type Fake struct {
 	PermanentDeletes []Ref          // any `items delete` or `trash empty` that reached the fake: the adapter must never send one
 	// UnreadableShares models a vault whose keys or items the producer cannot read: no rows, exit 0, `skipped` counted.
 	UnreadableShares map[string]bool
-	// FramesCarryIdentity false models a CLI before the extended frame set: frames may carry only note and password.
-	FramesCarryIdentity bool
-	TOTPAnswer          map[string]any
-	OnCall              func(verb string) // run before each answer: a test changes the world between two steps
-	Mailboxes           []map[string]any
-	MailboxExtra        map[string]any
-	Contacts            map[Ref][]map[string]any
-	ContactsPaid        bool // false models a free plan: `aliases contacts create` is refused
-	ContactsHidden      bool // true: a create answers as made but the contact never shows in the list
-	ContactsExtra       map[string]any
+	TOTPAnswer       map[string]any
+	OnCall           func(verb string) // run before each answer: a test changes the world between two steps
+	Mailboxes        []map[string]any
+	MailboxExtra     map[string]any
+	Contacts         map[Ref][]map[string]any
+	ContactsPaid     bool // false models a free plan: `aliases contacts create` is refused
+	ContactsHidden   bool // true: a create answers as made but the contact never shows in the list
+	ContactsExtra    map[string]any
 	// AliasOptionsMailboxes are the mailboxes `aliases create` picks from; nil: the same as Mailboxes.
 	AliasOptionsMailboxes []map[string]any
 }
@@ -192,13 +154,13 @@ type Fake struct {
 // New returns an empty fake for the executable path.
 func New(exe string) *Fake {
 	return &Fake{Exe: exe, Items: map[Ref]Doc{}, Faults: map[string]contract.ProcessOutcome{}, UnreadableShares: map[string]bool{},
-		FramesCarryIdentity: true, TOTPAnswer: map[string]any{"code": "246810", "expires_in_seconds": 20}, Contacts: map[Ref][]map[string]any{},
+		TOTPAnswer: map[string]any{"code": "246810", "expires_in_seconds": 20}, Contacts: map[Ref][]map[string]any{},
 		ContactsPaid: true}
 }
 
 // AddVault adds a vault.
 func (f *Fake) AddVault(share, vault string) {
-	f.Vaults = append(f.Vaults, map[string]any{"share_id": share, "vault_id": vault, "name": "Synthetic vault", "owner": true,
+	f.Vaults = append(f.Vaults, map[string]any{"id": share, "vault_id": vault, "name": "Synthetic vault", "owner": true,
 		"shared": false, "members": 1, "hidden": false})
 }
 
@@ -369,6 +331,14 @@ func pairOf(argv []string) Ref {
 	return Ref{}
 }
 
+// withID sets the `id` upstream prints for an item: its share id and item id joined by a slash.
+func withID(out Doc) Doc {
+	share, _ := out["share_id"].(string)
+	item, _ := out["item_id"].(string)
+	out["id"] = share + "/" + item
+	return out
+}
+
 func shown(doc Doc) Doc {
 	out := Doc{}
 	for k, v := range doc {
@@ -376,6 +346,7 @@ func shown(doc Doc) Doc {
 			out[k] = v
 		}
 	}
+	withID(out)
 	for _, k := range []string{"password", "note", "totp"} { // omitempty
 		if out[k] == "" {
 			delete(out, k)
@@ -387,7 +358,7 @@ func shown(doc Doc) Doc {
 func (f *Fake) knownVaults(wanted string) []map[string]any {
 	var out []map[string]any
 	for _, v := range f.Vaults {
-		if wanted == v["share_id"] || wanted == v["name"] {
+		if wanted == v["id"] || wanted == v["name"] {
 			out = append(out, v)
 		}
 	}
@@ -415,7 +386,7 @@ func (f *Fake) list(argv []string, state int, extra map[string]any) contract.Pro
 		doc := f.Items[r]
 		inKnown := false
 		for _, v := range known {
-			inKnown = inKnown || v["share_id"] == r[0]
+			inKnown = inKnown || v["id"] == r[0]
 		}
 		if !inKnown || doc["state"] != state || f.UnreadableShares[r[0]] {
 			continue
@@ -426,12 +397,12 @@ func (f *Fake) list(argv []string, state int, extra map[string]any) contract.Pro
 				row[k] = v
 			}
 		}
-		rows = append(rows, row)
+		rows = append(rows, withID(row))
 	}
 	env := Doc{"items": rows, "count": len(rows), "total": len(rows)}
 	skipped := 0
 	for _, v := range known {
-		if f.UnreadableShares[v["share_id"].(string)] {
+		if f.UnreadableShares[v["id"].(string)] {
 			skipped++
 		}
 	}
@@ -464,21 +435,60 @@ func (f *Fake) totp(argv []string) contract.ProcessOutcome {
 	return fail(1, "no two-factor secret")
 }
 
-func (f *Fake) frames(argv []string, stdin []byte) (map[string]string, bool) {
-	if !has(argv, framesFlag) {
+// secrets reads the `--secret-file NAME=-` options like upstream: at most one may read stdin, and its value is the stdin without
+// one trailing line break. Without such an option stdin must be empty. ok is false when upstream would refuse.
+func (f *Fake) secrets(argv []string, stdin []byte) (map[string]string, bool) {
+	files := SecretFiles(argv)
+	if len(files) == 0 {
 		return map[string]string{}, len(stdin) == 0
 	}
-	names := FrameNames
-	if !f.FramesCarryIdentity {
-		names = LegacyFrameNames
+	out := map[string]string{}
+	reads := 0
+	for _, pair := range files {
+		name, path, found := strings.Cut(pair, "=")
+		if !found || name == "" || path != "-" {
+			return nil, false
+		}
+		if reads++; reads > 1 {
+			return nil, false
+		}
+		v, good := ReadSecret(stdin)
+		if !good || !utf8.ValidString(v) {
+			return nil, false
+		}
+		out[name] = v
 	}
-	got := ReadFrames(stdin, names...)
-	return got, got != nil
+	return out, true
 }
 
-func (f *Fake) collision(argv []string, frames map[string]string) bool {
-	for _, n := range []string{"username", "email"} {
-		if _, in := frames[n]; in {
+// custom is every secret name upstream does not know as a field: it makes a hidden custom field, so a test that finds one has found a
+// name the adapter must never send.
+func custom(secrets map[string]string) []string {
+	var out []string
+	for n := range secrets {
+		known := false
+		for _, k := range SecretFields {
+			known = known || k == n
+		}
+		if !known {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// addCustom records the custom hidden fields of secrets on doc.
+func addCustom(doc Doc, secrets map[string]string) {
+	for _, n := range custom(secrets) {
+		fields, _ := doc["fields"].([]any)
+		doc["fields"] = append(fields, map[string]any{"name": n, "value": secrets[n], "type": "hidden"})
+	}
+}
+
+func (f *Fake) collision(argv []string, secrets map[string]string) bool {
+	for _, n := range []string{"username", "email", "note"} {
+		if _, in := secrets[n]; in {
 			if v, set := option(argv, n); set && v != "" {
 				return true
 			}
@@ -488,23 +498,23 @@ func (f *Fake) collision(argv []string, frames map[string]string) bool {
 }
 
 func (f *Fake) create(argv []string, stdin []byte) contract.ProcessOutcome {
-	frames, good := f.frames(argv, stdin)
+	secrets, good := f.secrets(argv, stdin)
 	kind, _ := option(argv, "type")
 	share, _ := option(argv, "vault")
 	shareKnown := false
 	for _, v := range f.Vaults {
-		shareKnown = shareKnown || v["share_id"] == share
+		shareKnown = shareKnown || v["id"] == share
 	}
 	if !good || (kind != "login" && kind != "note") || !shareKnown {
 		return fail(1, "refused")
 	}
-	_, hasPW := frames["password"]
-	_, hasUser := frames["username"]
-	_, hasMail := frames["email"]
+	_, hasPW := secrets["password"]
+	_, hasUser := secrets["username"]
+	_, hasMail := secrets["email"]
 	if kind == "note" && hasPW {
-		return fail(1, "A note item has no password, so --secret-frames cannot set one.")
+		return fail(1, "A note item has no password, so --secret-file cannot set one.")
 	}
-	if kind == "note" && (hasUser || hasMail) || f.collision(argv, frames) {
+	if kind == "note" && (hasUser || hasMail) || f.collision(argv, secrets) {
 		return fail(1, "refused")
 	}
 	f.Created++
@@ -514,16 +524,17 @@ func (f *Fake) create(argv []string, stdin []byte) contract.ProcessOutcome {
 	if kind == "login" {
 		urls = []any{}
 	}
-	doc := Doc{"share_id": share, "item_id": item, "revision": 1, "state": 1, "type": kind, "name": name, "urls": urls, "identity": nil,
-		"alias_mailboxes": nil, "fields": []any{}, "passkeys": []any{}, "attachments": []any{}, "note": frames["note"],
-		"password": frames["password"]}
+	doc := Doc{"id": share + "/" + item, "share_id": share, "item_id": item, "revision": 1, "state": 1, "type": kind, "name": name, "urls": urls,
+		"identity": nil, "alias_mailboxes": nil, "fields": []any{}, "passkeys": []any{}, "attachments": []any{}, "note": secrets["note"],
+		"password": secrets["password"]}
 	for _, flag := range []string{"username", "email"} {
-		if v, in := frames[flag]; in {
+		if v, in := secrets[flag]; in {
 			doc[flag] = v
 		} else if v, set := option(argv, flag); set {
 			doc[flag] = v
 		}
 	}
+	addCustom(doc, secrets)
 	f.AddItem(doc)
 	return ok(Doc{"action": "created", "count": 1, "dry_run": false, "ids": []any{share + "/" + item}, "kind": "item", "name": name, "type": kind})
 }
@@ -532,23 +543,30 @@ func (f *Fake) update(argv []string, stdin []byte) contract.ProcessOutcome {
 	if _, set := option(argv, "mailbox"); set {
 		return f.mailboxSet(argv)
 	}
-	frames, good := f.frames(argv, stdin)
+	secrets, good := f.secrets(argv, stdin)
 	pair := pairOf(argv)
 	doc := f.Items[pair]
-	if !good || doc == nil || len(frames) == 0 {
+	if !good || doc == nil || len(secrets) == 0 {
 		return fail(1, "refused")
 	}
 	for _, n := range []string{"password", "username", "email"} {
-		if _, in := frames[n]; in && doc["type"] != "login" {
+		if _, in := secrets[n]; in && doc["type"] != "login" {
 			return fail(1, fmt.Sprintf("A %s item has no such field to change, so nothing was written.", doc["type"]))
 		}
 	}
-	if f.collision(argv, frames) {
+	if f.collision(argv, secrets) {
 		return fail(1, "refused")
 	}
-	for n, v := range frames {
-		doc[n] = v
+	for n, v := range secrets {
+		known := false
+		for _, k := range SecretFields {
+			known = known || k == n
+		}
+		if known {
+			doc[n] = v
+		}
 	}
+	addCustom(doc, secrets)
 	doc["revision"] = doc["revision"].(int) + 1
 	return ok(Doc{"action": "updated", "count": 1, "dry_run": false, "ids": []any{pair[0] + "/" + pair[1]}, "kind": "item", "name": ""})
 }
@@ -595,7 +613,7 @@ func (f *Fake) aliasCreate(argv []string) contract.ProcessOutcome {
 		"--output=json": true}
 	shareKnown := false
 	for _, v := range f.Vaults {
-		shareKnown = shareKnown || v["share_id"] == share
+		shareKnown = shareKnown || v["id"] == share
 	}
 	good := len(argv) == 9
 	for _, a := range argv[4:] {
@@ -606,7 +624,7 @@ func (f *Fake) aliasCreate(argv []string) contract.ProcessOutcome {
 	}
 	f.Created++
 	item := fmt.Sprintf("A-%d", f.Created)
-	address := prefix + aliasSuffix
+	address := prefix + AliasSuffix
 	f.AddItem(SeedAlias(share, item, address, "enabled", []string{picked["email"].(string)}, map[string]any{"name": name}))
 	return ok(Doc{"action": "created", "alias": address, "count": 1, "dry_run": false, "ids": []any{share + "/" + item}, "kind": "alias", "name": name})
 }
@@ -643,7 +661,7 @@ func (f *Fake) contactsCreate(argv []string) contract.ProcessOutcome {
 	}
 	if !f.ContactsHidden {
 		f.Contacts[pair] = append(f.Contacts[pair], map[string]any{"id": number, "email": email,
-			"reverse_alias": fmt.Sprintf("rev%d%s", number, reverseSuffix), "blocked": false, "forwarded": 0, "replied": 0,
+			"reverse_alias": fmt.Sprintf("rev%d%s", number, ReverseSuffix), "blocked": false, "forwarded": 0, "replied": 0,
 			"blocked_in": 0, "created": 1700000000})
 	}
 	return ok(Doc{"action": "created", "count": 1, "dry_run": false, "ids": []any{strconv.Itoa(number)}, "kind": "contact", "name": email})

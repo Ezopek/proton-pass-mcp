@@ -22,18 +22,26 @@ func (g *rig) noValueInArgv() {
 	g.checkNoSecretInArgv(user, mail, pw, trickyUser, trickyEmail)
 }
 
-func TestCreateSendsUsernameEmailAndPasswordOnlyAsFrames(t *testing.T) {
+func TestCreateSendsUsernameEmailAndPasswordOnlyOneAtATimeOnStdin(t *testing.T) {
 	g := newRig(t)
 	res := g.create("login", "Synthetic title", map[string]string{"login.username": user, "login.email": mail, "login.password": pw})
 	if !isOK(res) {
 		t.Fatalf("%+v", res)
 	}
-	w, frames := writeOnce(t, g)
-	if len(frames) != 3 || frames["username"] != user || frames["email"] != mail || frames["password"] != pw {
-		t.Fatalf("%q", frames)
+	w := g.cli.Writes()
+	if len(w) != 3 {
+		t.Fatalf("%d writes", len(w))
 	}
-	want := []string{exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=Synthetic title", "--secret-frames=-", "--output=json"}
-	eqStrings(t, w.Argv, want)
+	eqStrings(t, writeVerbs(g), []string{"create", "update", "update"})
+	// the fixed order: password, username, email
+	for i, want := range []struct{ name, value string }{{"password", pw}, {"username", user}, {"email", mail}} {
+		if v := valuesOf(t, w[i]); len(v) != 1 || v[want.name] != want.value {
+			t.Fatalf("call %d: %q", i, v)
+		}
+	}
+	eqStrings(t, w[0].Argv, []string{exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=Synthetic title", "--secret-file=password=-", "--output=json"})
+	eqStrings(t, w[1].Argv, []string{exe, "pass", "items", "update", "--secret-file=username=-", "--output=json", "--", "S-1/C-1"})
+	eqStrings(t, w[2].Argv, []string{exe, "pass", "items", "update", "--secret-file=email=-", "--output=json", "--", "S-1/C-1"})
 	item := g.cli.Items[fakecli.Ref{"S-1", *res.ItemID}]
 	if item["username"] != user || item["email"] != mail || item["password"] != pw {
 		t.Fatalf("%v", item)
@@ -48,36 +56,32 @@ func TestValuesAreStoredExactlyWithTheirWhitespaceAndUnicode(t *testing.T) {
 	if !isOK(res) {
 		t.Fatalf("%+v", res)
 	}
-	_, frames := writeOnce(t, g)
-	if len(frames) != 2 || frames["username"] != trickyUser || frames["email"] != trickyEmail {
-		t.Fatalf("%q", frames)
-	}
 	item := g.cli.Items[fakecli.Ref{"S-1", *res.ItemID}]
 	if item["username"] != trickyUser || item["email"] != trickyEmail {
 		t.Fatalf("%v", item) // nothing trimmed, nothing re-encoded
 	}
 }
 
-func TestOnlyAUsernameOrOnlyAnEmailIsAFramesCreateToo(t *testing.T) {
-	for _, f := range []map[string]string{{"login.username": user}, {"login.email": mail}} {
+func TestOnlyAUsernameOrOnlyAnEmailIsASingleCallCreateToo(t *testing.T) {
+	for name, f := range map[string]map[string]string{"username": {"login.username": user}, "email": {"login.email": mail}} {
 		g := newRig(t)
-		if res := g.create("login", "Synthetic title", f); !isOK(res) {
+		if res := g.create("login", "Synthetic title", map[string]string{"login." + name: f["login."+name]}); !isOK(res) {
 			t.Fatalf("%+v", res)
 		}
-		w, frames := writeOnce(t, g)
-		if !contains(w.Argv, "--secret-frames=-") || len(frames) != 1 {
-			t.Fatalf("%q %q", w.Argv, frames)
+		w, values := writeOnce(t, g)
+		if !contains(w.Argv, "--secret-file="+name+"=-") || len(values) != 1 {
+			t.Fatalf("%q %q", w.Argv, values)
 		}
 	}
 }
 
-func TestACreateWithoutAnySecretValueStillSendsNoStdinAndNoFramesFlag(t *testing.T) {
+func TestACreateWithoutAnySecretValueStillSendsNoStdinAndNoValueFlag(t *testing.T) {
 	g := newRig(t)
 	if res := g.create("login", "Synthetic title", map[string]string{}); !isOK(res) {
 		t.Fatalf("%+v", res)
 	}
 	w, _ := writeOnce(t, g)
-	if len(w.Stdin) != 0 || contains(w.Argv, "--secret-frames=-") {
+	if len(w.Stdin) != 0 || len(fakecli.SecretFiles(w.Argv)) != 0 {
 		t.Fatalf("%q", w.Argv)
 	}
 }
@@ -88,9 +92,9 @@ func TestAnExplicitlyEmptyUsernameOrEmailIsTheSameAsAnAbsentOne(t *testing.T) {
 	if !isOK(res) {
 		t.Fatalf("%+v", res)
 	}
-	_, frames := writeOnce(t, g)
-	if len(frames) != 1 || frames["password"] != pw {
-		t.Fatalf("%q", frames)
+	_, values := writeOnce(t, g)
+	if len(values) != 1 || values["password"] != pw {
+		t.Fatalf("%q", values)
 	}
 	item := g.cli.Items[fakecli.Ref{"S-1", *res.ItemID}]
 	if _, ok := item["username"]; ok {
@@ -120,20 +124,19 @@ func TestUpdateChangesExactlyTheNamedLoginFieldsAndKeepsEveryOther(t *testing.T)
 		if !isOK(res) {
 			t.Fatalf("%v: %+v", fields, res)
 		}
-		eqStrings(t, g.verbs(), []string{"vaults", "get", "update"})
-		w, frames := writeOnce(t, g)
-		if len(frames) != len(fields) {
-			t.Fatalf("%q", frames)
+		wantVerbs := []string{"vaults", "get"}
+		for range fields {
+			wantVerbs = append(wantVerbs, "update") // the target is checked once, then one update per value
 		}
-		for sel, v := range fields {
-			if frames[names[sel]] != v {
-				t.Fatalf("%s differs", sel)
+		eqStrings(t, g.verbs(), wantVerbs)
+		for _, w := range g.cli.Writes() {
+			if len(valuesOf(t, w)) != 1 || w.Argv[len(w.Argv)-1] != "S-1/L-1" || w.Argv[4] == "--output=json" {
+				t.Fatalf("%q", w.Argv)
 			}
 		}
-		eqStrings(t, w.Argv, []string{exe, "pass", "items", "update", "--secret-frames=-", "--output=json", "--", "S-1/L-1"})
 		after := snapshot(g.cli.Items[ref])
-		if after["revision"].(float64) != before["revision"].(float64)+1 {
-			t.Fatal("the revision did not move by one")
+		if after["revision"].(float64) != before["revision"].(float64)+float64(len(fields)) {
+			t.Fatal("the revision did not move once per value")
 		}
 		delete(after, "revision")
 		delete(before, "revision")
@@ -174,34 +177,18 @@ func TestAnUnprovedIdentityUpdateIsUncertainAfterOneAttemptAndLeaksNothing(t *te
 	noLeak(t, res, user)
 }
 
-func TestAProducerThatDoesNotKnowTheNewFramesFailsClosedWithoutPuttingTheValueInArgv(t *testing.T) {
-	g := newRig(t)
-	g.cli.FramesCarryIdentity = false // a CLI before the extension
-	res := g.create("login", "Synthetic title", map[string]string{"login.username": user})
-	if !isUncertain(res) {
-		t.Fatalf("%+v", res)
-	}
-	if len(g.cli.Writes()) != 1 { // one attempt, never retried and never re-sent another way
-		t.Fatalf("%d writes", len(g.cli.Writes()))
-	}
-	if len(g.cli.Items) != 3 {
-		t.Fatal("an item was created")
-	}
-	g.noValueInArgv()
-}
-
 func TestTheAdapterCanNoLongerExpressAUsernameOrEmailFlag(t *testing.T) {
 	for _, argv := range [][]string{
 		{exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--username=u", "--output=json"},
 		{exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--email=e@example.invalid", "--output=json"},
-		{exe, "pass", "items", "update", "--secret-frames=-", "--username=u", "--output=json", "--", "S-1/L-1"},
+		{exe, "pass", "items", "update", "--secret-file=password=-", "--username=u", "--output=json", "--", "S-1/L-1"},
 	} {
 		if community.ArgvAllowed(argv, exe) {
 			t.Fatalf("%q", argv)
 		}
 	}
-	if argv, err := community.BuildCreateArgv(exe, "login", "S-1", "T", true); err != nil || !community.ArgvAllowed(argv, exe) {
-		t.Fatal("the frames shape is refused")
+	if argv, err := community.BuildCreateArgv(exe, "login", "S-1", "T", "username"); err != nil || !community.ArgvAllowed(argv, exe) {
+		t.Fatal("the value shape is refused")
 	}
 }
 
@@ -293,7 +280,7 @@ func TestAChildThatNeverReadsALargeStdinMakesAnExitZeroUpdateUncertain(t *testin
 	}
 	eqStrings(t, g.verbs(), []string{"vaults", "get", "update"}) // attempted once, never retried
 	if w := g.cli.Writes()[0]; len(w.Stdin) <= 65_536 {
-		t.Fatal("the frames were not sent whole")
+		t.Fatal("the value was not sent whole")
 	}
 }
 

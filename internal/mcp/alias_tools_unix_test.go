@@ -349,7 +349,7 @@ func TestARowWithoutAnAddressOrWithAStatusOfAnotherWordIsASchemaMismatch(t *test
 
 func TestARowOfTheTrashInTheAnswerIsNoAnswer(t *testing.T) {
 	r := newListingsRig(t)
-	row := map[string]any{"share_id": "S-1", "item_id": "A-8", "revision": 1, "state": 2, "type": "alias", "name": "n", "alias": "t" + fakecli.AliasSuffix,
+	row := map[string]any{"id": "S-1/A-8", "share_id": "S-1", "item_id": "A-8", "revision": 1, "state": 2, "type": "alias", "name": "n", "alias": "t" + fakecli.AliasSuffix,
 		"alias_status": "enabled"}
 	r.cli.Faults["list"] = aliasToolsReply(map[string]any{"items": []any{row}, "count": 1, "total": 1})
 	rc, _ := r.aliasTool("list_aliases", map[string]any{"vault": "work"})

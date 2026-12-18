@@ -282,10 +282,10 @@ func TestEveryOtherFormOfTheContactsIsRefused(t *testing.T) {
 		"update 321 mailbox":   updateAt(4, "--mailbox="+strings.Repeat("a", 321)),
 		"update two mailboxes": updateAt(4, "--mailbox="+aliasMailbox, "--mailbox="+aliasOther),
 		"update frames before": cp(update, func(c *[]string) {
-			*c = append(append(append([]string{}, (*c)[:5]...), "--secret-frames=-"), (*c)[5:]...)
+			*c = append(append(append([]string{}, (*c)[:5]...), "--secret-file=password=-"), (*c)[5:]...)
 		}),
-		"update frames and mailbox": updateAt(4, "--secret-frames=-", "--mailbox="+aliasMailbox),
-		"update mailbox and frames": updateAt(4, "--mailbox="+aliasMailbox, "--secret-frames=-"),
+		"update frames and mailbox": updateAt(4, "--secret-file=password=-", "--mailbox="+aliasMailbox),
+		"update mailbox and frames": updateAt(4, "--mailbox="+aliasMailbox, "--secret-file=password=-"),
 		"update display name": cp(update, func(c *[]string) {
 			*c = append(append(append([]string{}, (*c)[:5]...), "--display-name=x"), (*c)[5:]...)
 		}),
@@ -305,12 +305,12 @@ func TestEveryOtherFormOfTheContactsIsRefused(t *testing.T) {
 	}
 }
 
-func TestTheFramesUpdateOfALoginIsStillTheOnlyOtherUpdate(t *testing.T) {
-	if !community.ArgvAllowed(built(t)(community.BuildUpdateArgv(exe, "S-1", "L-1")), exe) {
-		t.Error("the frames update is refused")
+func TestTheValueUpdateOfALoginIsStillTheOnlyOtherUpdate(t *testing.T) {
+	if !community.ArgvAllowed(built(t)(community.BuildUpdateArgv(exe, "S-1", "L-1", "password")), exe) {
+		t.Error("the value update is refused")
 	}
-	if community.ArgvAllowed([]string{exe, "pass", "items", "update", "--secret-frames=-", "--output=json", "--", "S-1/L-1", "x"}, exe) {
-		t.Error("a frames update with a trailing argument is allowed")
+	if community.ArgvAllowed([]string{exe, "pass", "items", "update", "--secret-file=password=-", "--output=json", "--", "S-1/L-1", "x"}, exe) {
+		t.Error("a value update with a trailing argument is allowed")
 	}
 }
 
@@ -475,7 +475,7 @@ func TestAnItemIsReadForItsAliasFactsAndNothingElse(t *testing.T) {
 	if err != nil || login.Type != "login" || login.Alias != nil || login.AliasStatus != nil || login.HasMailboxes {
 		t.Errorf("%+v %v", login, err)
 	}
-	if _, err := community.ParseAliasItem(txt(with(doc, map[string]any{"item_id": "A-2"})), r, c); !errors.Is(err, community.ErrForeign) {
+	if _, err := community.ParseAliasItem(txt(with(doc, map[string]any{"id": "S-1/A-2", "item_id": "A-2"})), r, c); !errors.Is(err, community.ErrForeign) {
 		t.Errorf("%v", err)
 	}
 	for i, bad := range []map[string]any{with(doc, map[string]any{"state": 3}), with(doc, map[string]any{"alias": 5}),
@@ -490,7 +490,7 @@ func TestAnItemIsReadForItsAliasFactsAndNothingElse(t *testing.T) {
 func TestAListingRowIsReadStrictly(t *testing.T) {
 	c := testContract()
 	r := req("S-1", "", "V-1")
-	row := map[string]any{"share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login"}
+	row := map[string]any{"id": "S-1/L-1", "share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login"}
 	every := with(row, map[string]any{"create_time": 1, "modify_time": 2, "last_use_time": 3, "name": "n", "username": "u", "email": "e", "urls": []any{},
 		"folder_id": "f", "folder": "f", "shares": 1, "access": "a", "alias": "x", "alias_status": "enabled", "risk": "r", "reuse_group": "g", "excluded": false})
 	records, _, err := community.ParseItemList(txt(map[string]any{"items": []any{every}, "count": 1}), r, c, false)
@@ -499,10 +499,11 @@ func TestAListingRowIsReadStrictly(t *testing.T) {
 	}
 	for i, bad := range []map[string]any{with(row, map[string]any{"share_id": ""}), with(row, map[string]any{"item_id": ""}),
 		with(row, map[string]any{"revision": "1"}), with(row, map[string]any{"name": 5}), with(row, map[string]any{"name": "\xed\xa0\x80"}),
-		with(row, map[string]any{"extra": 1}), with(row, map[string]any{"state": 3}), with(row, map[string]any{"type": "other"})} {
+		with(row, map[string]any{"extra": 1}), with(row, map[string]any{"state": 3}), with(row, map[string]any{"type": "other"}),
+		with(row, map[string]any{"id": "S-1/L-2"}), with(row, map[string]any{"id": nil}), with(row, map[string]any{"id": 1})} {
 		raw := txt(map[string]any{"items": []any{bad}, "count": 1})
 		if i == 4 { // an unpaired surrogate is not UTF-8: it can only arrive as an escape
-			raw = []byte(`{"items": [{"share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login", "name": "\ud800"}], "count": 1}` + "\n")
+			raw = []byte(`{"items": [{"id": "S-1/L-1", "share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login", "name": "\ud800"}], "count": 1}` + "\n")
 		}
 		if _, _, err := community.ParseItemList(raw, r, c, false); !errors.Is(err, community.ErrMalformed) {
 			t.Errorf("case %d: %v", i, err)
@@ -514,10 +515,10 @@ func TestAListingRowKeepsTheAliasAndItsStatusForAnAliasOnlyAndNeverJudgesThem(t 
 	c := testContract()
 	address := "x" + fakecli.AliasSuffix
 	rows := []any{
-		map[string]any{"share_id": "S-1", "item_id": "A-1", "revision": 1, "state": 1, "type": "alias", "name": "n", "alias": address, "alias_status": "enabled"},
-		map[string]any{"share_id": "S-1", "item_id": "A-2", "revision": 1, "state": 1, "type": "alias", "alias": 5, "alias_status": "paused"},
-		map[string]any{"share_id": "S-1", "item_id": "A-3", "revision": 1, "state": 1, "type": "alias"},
-		map[string]any{"share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login", "alias": "x", "alias_status": "enabled"}}
+		map[string]any{"id": "S-1/A-1", "share_id": "S-1", "item_id": "A-1", "revision": 1, "state": 1, "type": "alias", "name": "n", "alias": address, "alias_status": "enabled"},
+		map[string]any{"id": "S-1/A-2", "share_id": "S-1", "item_id": "A-2", "revision": 1, "state": 1, "type": "alias", "alias": 5, "alias_status": "paused"},
+		map[string]any{"id": "S-1/A-3", "share_id": "S-1", "item_id": "A-3", "revision": 1, "state": 1, "type": "alias"},
+		map[string]any{"id": "S-1/L-1", "share_id": "S-1", "item_id": "L-1", "revision": 1, "state": 1, "type": "login", "alias": "x", "alias_status": "enabled"}}
 	records, complete, err := community.ParseItemList(txt(map[string]any{"items": rows, "count": 4}), req("S-1", "", "V-1"), c, false)
 	if err != nil || !complete {
 		t.Fatalf("%v %v", complete, err)

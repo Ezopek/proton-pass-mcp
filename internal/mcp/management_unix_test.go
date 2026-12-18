@@ -127,15 +127,17 @@ func TestALoginCreateIsAReceiptWithTheNewIdAndTheValuesOnlyOnStdin(t *testing.T)
 		t.Error("a value in the receipt")
 	}
 	call := r.callOf("create")
-	if !hasArg(call.Argv, "--secret-frames=-") {
-		t.Error("no --secret-frames=-")
+	if !hasArg(call.Argv, "--secret-file=password=-") {
+		t.Error("no --secret-file=password=-")
 	}
 	if !hasArg(call.Argv, "--name="+newTitle) { // the title is the entry's name: with this backend it is an argument
 		t.Error("no --name")
 	}
-	wantEq(t, fakecli.ReadFrames(call.Stdin), map[string]string{"password": newPassword, "username": newUser}, "frames")
+	wantEq(t, valueOf(t, call), map[string]string{"password": newPassword}, "the create carries the first value only")
+	wantEq(t, valueOf(t, r.callOf("update")), map[string]string{"username": newUser}, "the update carries the second")
 	wantEq(t, r.cli.Items[fakecli.Ref{"S-1", "C-1"}]["password"], newPassword, "stored password")
-	wantEq(t, r.verbsCalled(), []string{"create"}, "verbs")
+	wantEq(t, r.cli.Items[fakecli.Ref{"S-1", "C-1"}]["username"], newUser, "stored username")
+	wantEq(t, r.verbsCalled(), []string{"create", "update"}, "verbs")
 }
 
 func hasArg(a []string, v string) bool {
@@ -147,12 +149,12 @@ func hasArg(a []string, v string) bool {
 	return false
 }
 
-func TestANoteCreateSendsTheBodyAsOneFrame(t *testing.T) {
+func TestANoteCreateSendsTheBodyAsOneValue(t *testing.T) {
 	r := newMgmtRig(t)
 	rc, isErr := r.tool("create_note", args{"vault": "work", "title": newTitle, "fields": args{"note.body": newNote}})
 	wantEq(t, []any{rc["outcome"], rc["change"], rc["item_id"], isErr}, []any{"ok", "made", "C-1", false}, "receipt")
 	call := r.callOf("create")
-	wantEq(t, fakecli.ReadFrames(call.Stdin), map[string]string{"note": newNote}, "frames")
+	wantEq(t, valueOf(t, call), map[string]string{"note": newNote}, "value")
 	wantEq(t, call.Argv[4], "--type=note", "argv[4]")
 }
 
@@ -272,8 +274,8 @@ func TestOnlyTheNamedFieldIsSentAndEveryOtherFieldKeepsItsValue(t *testing.T) {
 	rc, isErr := r.tool("update_login", args{"vault": "work", "item_id": "L-1", "fields": args{"login.password": newPassword}})
 	wantEq(t, []any{rc["outcome"], rc["code"], rc["change"], isErr}, []any{"ok", "none", "made", false}, "receipt")
 	call := r.callOf("update")
-	wantEq(t, fakecli.ReadFrames(call.Stdin), map[string]string{"password": newPassword}, "frames") // no frame for the username, the email or the note
-	want, err := community.BuildUpdateArgv(toolExe, "S-1", "L-1")
+	wantEq(t, valueOf(t, call), map[string]string{"password": newPassword}, "value") // no value for the username, the email or the note
+	want, err := community.BuildUpdateArgv(toolExe, "S-1", "L-1", "password")
 	wantEq(t, call.Argv, mustArgv(t, want, err), "argv") // and no option either
 	after := r.cli.Items[fakecli.Ref{"S-1", "L-1"}]
 	for k, v := range before {
@@ -284,10 +286,13 @@ func TestOnlyTheNamedFieldIsSentAndEveryOtherFieldKeepsItsValue(t *testing.T) {
 	wantEq(t, after["password"], newPassword, "password")
 }
 
-func TestTwoNamedFieldsAreTwoFramesAndNothingMore(t *testing.T) {
+func TestTwoNamedFieldsAreTwoCallsInTheFixedOrderAndNothingMore(t *testing.T) {
 	r := newMgmtRig(t)
 	r.tool("update_login", args{"vault": "work", "item_id": "L-1", "fields": args{"login.email": newUser, "login.password": newPassword}})
-	wantEq(t, fakecli.ReadFrames(r.callOf("update").Stdin), map[string]string{"email": newUser, "password": newPassword}, "frames")
+	calls := r.callsOf("update")
+	wantEq(t, len(calls), 2, "update calls")
+	wantEq(t, valueOf(t, calls[0]), map[string]string{"password": newPassword}, "first call")
+	wantEq(t, valueOf(t, calls[1]), map[string]string{"email": newUser}, "second call")
 }
 
 func TestANoteUpdateNamesOnlyTheBody(t *testing.T) {
@@ -295,8 +300,8 @@ func TestANoteUpdateNamesOnlyTheBody(t *testing.T) {
 	rc, _ := r.tool("update_note", args{"vault": "work", "item_id": "N-1", "fields": args{"note.body": newNote}})
 	wantEq(t, []any{rc["outcome"], rc["change"]}, []any{"ok", "made"}, "receipt")
 	call := r.callOf("update")
-	want, err := community.BuildUpdateArgv(toolExe, "S-1", "N-1")
-	wantEq(t, fakecli.ReadFrames(call.Stdin), map[string]string{"note": newNote}, "frames")
+	want, err := community.BuildUpdateArgv(toolExe, "S-1", "N-1", "note")
+	wantEq(t, valueOf(t, call), map[string]string{"note": newNote}, "value")
 	wantEq(t, call.Argv, mustArgv(t, want, err), "argv")
 }
 

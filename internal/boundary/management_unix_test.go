@@ -29,25 +29,24 @@ func newValueRig(t *testing.T) *mgmtRig {
 	return r
 }
 
-func TestTheValuesOfALoginCreateReachTheChildOnlyAsStdinFrames(t *testing.T) {
+func TestTheValuesOfALoginCreateReachTheChildOnlyOneAtATimeOnStdin(t *testing.T) {
 	r := newValueRig(t)
 	r.state(map[string]any{"vaults": scripted(vaultsDoc, 0),
-		"create": scripted(done("created", map[string]any{"type": "login", "name": mgmtTitle}, "S-1/N-9"), 0)})
+		"create": scripted(done("created", map[string]any{"type": "login", "name": mgmtTitle}, "S-1/N-9"), 0),
+		"update": scripted(done("updated", map[string]any{"name": ""}, "S-1/N-9"), 0)})
 	rc, isErr := r.tool("create_login", map[string]any{"vault": "work", "title": mgmtTitle,
 		"fields": map[string]any{"login.password": mgmtPassword, "login.username": mgmtUsername}})
 	if rc["outcome"] != "ok" || rc["change"] != "made" || rc["item_id"] != "N-9" || isErr {
 		t.Fatalf("%v %v", rc, isErr)
 	}
 	records := r.records()
-	create := records[len(records)-1]
+	create, second := records[len(records)-2], records[len(records)-1]
 	eq(t, create.Verb, "create")
-	want, err := community.EncodeFrames(map[string]string{"password": mgmtPassword, "username": mgmtUsername})
-	if err != nil {
-		t.Fatal(err)
+	eq(t, second.Verb, "update")
+	if string(r.stdin(create)) != mgmtPassword+"\n" || string(r.stdin(second)) != mgmtUsername+"\n" {
+		t.Fatalf("stdin %q, %q", r.stdin(create), r.stdin(second))
 	}
-	if string(r.stdin(create)) != string(want) {
-		t.Fatalf("stdin %q", r.stdin(create))
-	}
+	eqList(t, second.Argv, []string{"pass", "items", "update", "--secret-file=username=-", "--output=json", "--", "S-1/N-9"})
 	has := func(s string) bool {
 		for _, a := range create.Argv {
 			if a == s {
@@ -56,7 +55,7 @@ func TestTheValuesOfALoginCreateReachTheChildOnlyAsStdinFrames(t *testing.T) {
 		}
 		return false
 	}
-	if !has("--secret-frames=-") || !has("--name="+mgmtTitle) { // the title is the entry's name and, with this backend, an argument
+	if !has("--secret-file=password=-") || !has("--name="+mgmtTitle) { // the title is the entry's name and, with this backend, an argument
 		t.Errorf("argv %q", create.Argv)
 	}
 	for _, a := range create.Argv {
@@ -79,7 +78,7 @@ func TestTheValuesOfALoginCreateReachTheChildOnlyAsStdinFrames(t *testing.T) {
 	}
 }
 
-func TestTheBodyOfANoteCreateAndOfANoteUpdateReachTheChildOnlyAsStdinFrames(t *testing.T) {
+func TestTheBodyOfANoteCreateAndOfANoteUpdateReachTheChildOnlyAsTheValueOnStdin(t *testing.T) {
 	r := newValueRig(t)
 	r.state(map[string]any{"vaults": scripted(vaultsDoc, 0),
 		"create": scripted(done("created", map[string]any{"type": "note", "name": mgmtTitle}, "S-1/N-9"), 0),
@@ -98,7 +97,7 @@ func TestTheBodyOfANoteCreateAndOfANoteUpdateReachTheChildOnlyAsStdinFrames(t *t
 	if len(writes) != 2 || writes[0].Verb != "create" || writes[1].Verb != "update" {
 		t.Fatalf("writes %+v", writes)
 	}
-	want, _ := community.EncodeFrames(map[string]string{"note": mgmtBody})
+	want := community.SecretStdin(mgmtBody)
 	for _, w := range writes {
 		if string(r.stdin(w)) != string(want) {
 			t.Errorf("%s stdin %q", w.Verb, r.stdin(w))
@@ -123,11 +122,11 @@ func TestAnUpdateAsksTheChildForTheNamedFieldAndNoOther(t *testing.T) {
 			break
 		}
 	}
-	want, _ := community.EncodeFrames(map[string]string{"password": mgmtPassword})
+	want := community.SecretStdin(mgmtPassword)
 	if string(r.stdin(update)) != string(want) {
 		t.Errorf("stdin %q", r.stdin(update))
 	}
-	eqList(t, update.Argv, []string{"pass", "items", "update", "--secret-frames=-", "--output=json", "--", "S-1/L-1"})
+	eqList(t, update.Argv, []string{"pass", "items", "update", "--secret-file=password=-", "--output=json", "--", "S-1/L-1"})
 }
 
 func TestAChildThatFailsAndPrintsTheValueDoesNotPutItInTheResult(t *testing.T) {
@@ -142,7 +141,7 @@ func TestAChildThatFailsAndPrintsTheValueDoesNotPutItInTheResult(t *testing.T) {
 
 func TestTrashListingAndRestoreStartTheChildWithExactlyOneReferenceAndNoStdin(t *testing.T) {
 	r := newValueRig(t)
-	trashed := []any{map[string]any{"share_id": "S-1", "item_id": "T-1", "revision": 2, "state": 2, "type": "login", "name": "Gone"}}
+	trashed := []any{map[string]any{"id": "S-1/T-1", "share_id": "S-1", "item_id": "T-1", "revision": 2, "state": 2, "type": "login", "name": "Gone"}}
 	r.state(map[string]any{"vaults": scripted(vaultsDoc, 0), "get": scripted(itemDoc("login", "T-1", nil), 0),
 		"trash": scripted(done("trashed", nil, "S-1/T-1"), 0)})
 	rc, _ := r.tool("trash_item", map[string]any{"vault": "work", "item_id": "T-1"})

@@ -3,7 +3,6 @@ package community
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -12,56 +11,68 @@ import (
 )
 
 const (
-	// FrameHeader starts every secret-frames/1 stream.
-	FrameHeader = "secret-frames/1\n"
-	// MaxFrameBytes is the most the CLI reads from the frames channel.
-	MaxFrameBytes = 1 << 20
-	// FramesFlag is the argv token that names the frames channel.
-	FramesFlag = "--secret-frames=-"
+	// MaxStdinBytes is the most one backend call may carry on its standard input (the runner's own limit).
+	MaxStdinBytes = 1 << 20
+	// MaxValueBytes is the longest value one call can carry: the value and the one line feed that ends it.
+	MaxValueBytes = MaxStdinBytes - 1
 
 	mailboxBytes = 320
 	nameBytes    = 4096
 )
 
-// frameFields is the frame set of the pinned release.
-var frameFields = map[string]bool{"email": true, "note": true, "password": true, "username": true}
+// secretFields are the only field names this adapter hands to `--secret-file`, in the order a login's fields are written. The backend
+// turns any other name into a custom hidden field, so the list is fixed and ArgvAllowed accepts no other name.
+var secretFields = []string{"password", "username", "email", "note"}
 
-// ErrFrame is a refusal that names the field, never its value.
-type ErrFrame struct{ Msg string }
-
-func (e *ErrFrame) Error() string { return e.Msg }
-
-// EncodeFrames returns the exact stdin bytes of --secret-frames=- for the given fields, refusing
-// what the CLI would refuse: no field, an unknown name, text that is not valid UTF-8, an empty
-// value, or more than MaxFrameBytes.
-func EncodeFrames(fields map[string]string) ([]byte, error) {
-	if len(fields) == 0 {
-		return nil, &ErrFrame{"no field to send"}
-	}
-	names := make([]string, 0, len(fields))
-	for n := range fields {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	out := []byte(FrameHeader)
-	for _, name := range names {
-		value := fields[name]
-		if !frameFields[name] {
-			return nil, &ErrFrame{"a frame is email, note, password or username"}
+func isSecretField(name string) bool {
+	for _, f := range secretFields {
+		if f == name {
+			return true
 		}
-		if !utf8.ValidString(value) {
-			return nil, &ErrFrame{fmt.Sprintf("field %s is not valid UTF-8", name)}
-		}
-		if value == "" {
-			return nil, &ErrFrame{fmt.Sprintf("field %s is empty, which the CLI reads as leave it as it is", name)}
-		}
-		out = append(out, fmt.Sprintf("%s:%d\n%s\n", name, len(value), value)...)
 	}
-	if len(out) > MaxFrameBytes {
-		return nil, &ErrFrame{"the frames are too long"}
-	}
-	return out, nil
+	return false
 }
+
+// SecretFlag is the one argv token that names a value on the standard input: `--secret-file=NAME=-`.
+func SecretFlag(field string) string { return "--secret-file=" + field + "=-" }
+
+// secretFlagField is the field a `--secret-file=NAME=-` token names, or "" when the token is not one of the listed shapes.
+func secretFlagField(token string) string {
+	name, ok := strings.CutPrefix(token, "--secret-file=")
+	if !ok {
+		return ""
+	}
+	name, ok = strings.CutSuffix(name, "=-")
+	if !ok || !isSecretField(name) {
+		return ""
+	}
+	return name
+}
+
+// ErrValue is a refusal that names the field, never its value.
+type ErrValue struct{ Msg string }
+
+func (e *ErrValue) Error() string { return e.Msg }
+
+// CheckValue refuses what the backend would misread or refuse: text that is not valid UTF-8, a value that is only white space (the backend
+// refuses it, an empty one included), a value that ends in a lone carriage return (the backend drops it with the line feed that
+// ends the stdin), and more than MaxValueBytes.
+func CheckValue(field, value string) error {
+	switch {
+	case !utf8.ValidString(value):
+		return &ErrValue{fmt.Sprintf("field %s is not valid UTF-8", field)}
+	case strings.TrimSpace(value) == "":
+		return &ErrValue{fmt.Sprintf("field %s is empty or only white space, which the backend refuses", field)}
+	case strings.HasSuffix(value, "\r"):
+		return &ErrValue{fmt.Sprintf("field %s ends in a lone carriage return, which the backend would drop", field)}
+	case len(value) > MaxValueBytes:
+		return &ErrValue{fmt.Sprintf("field %s is too long", field)}
+	}
+	return nil
+}
+
+// SecretStdin is the exact stdin of one `--secret-file=NAME=-` call: the value and one line feed. The backend removes that one line feed.
+func SecretStdin(value string) []byte { return append([]byte(value), '\n') }
 
 func isRefChar(c byte) bool {
 	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '=' || c == '-'
@@ -155,7 +166,7 @@ func createShape(rest []string) bool {
 		return false
 	}
 	tail := rest[3:]
-	if len(tail) > 0 && tail[0] == FramesFlag {
+	if len(tail) > 0 && secretFlagField(tail[0]) != "" {
 		tail = tail[1:]
 	}
 	return eq(tail, "--output=json")
@@ -218,7 +229,7 @@ func ArgvAllowed(argv []string, executable string) bool {
 	case "get", "totp", "trash":
 		return onePair(tail)
 	case "update":
-		return len(tail) == 4 && (tail[0] == FramesFlag || option(tail[0], "mailbox", isMailbox)) && tail[1] == "--output=json" &&
+		return len(tail) == 4 && (secretFlagField(tail[0]) != "" || option(tail[0], "mailbox", isMailbox)) && tail[1] == "--output=json" &&
 			tail[2] == "--" && isPair(tail[3])
 	case "create":
 		return createShape(tail)
@@ -307,16 +318,17 @@ func BuildMailboxSetArgv(exe, share, item, mailbox string) ([]string, error) {
 	return built([]string{exe, "pass", "items", "update", "--mailbox=" + mailbox, "--output=json", "--", pair(share, item)}, exe)
 }
 
-// BuildUpdateArgv is `items update --secret-frames=-` of one item.
-func BuildUpdateArgv(exe, share, item string) ([]string, error) {
-	return built([]string{exe, "pass", "items", "update", FramesFlag, "--output=json", "--", pair(share, item)}, exe)
+// BuildUpdateArgv is `items update --secret-file=FIELD=-` of one item.
+func BuildUpdateArgv(exe, share, item, field string) ([]string, error) {
+	return built([]string{exe, "pass", "items", "update", SecretFlag(field), "--output=json", "--", pair(share, item)}, exe)
 }
 
-// BuildCreateArgv is `items create`; the title is the one create value that travels as an argv token.
-func BuildCreateArgv(exe, kind, share, title string, frames bool) ([]string, error) {
+// BuildCreateArgv is `items create`; the title is the one create value that travels as an argv token. field is the one
+// value the call carries on its stdin, or "" for a create with none.
+func BuildCreateArgv(exe, kind, share, title, field string) ([]string, error) {
 	argv := []string{exe, "pass", "items", "create", "--type=" + kind, "--vault=" + share, "--name=" + title}
-	if frames {
-		argv = append(argv, FramesFlag)
+	if field != "" {
+		argv = append(argv, SecretFlag(field))
 	}
 	return built(append(argv, "--output=json"), exe)
 }
@@ -330,12 +342,13 @@ func (Profile) ArgvAllowed(argv []string, executable string) bool {
 	return ArgvAllowed(argv, executable)
 }
 
-// StdinFits reports whether the spec's stdin is admissible: non-empty and within MaxFrameBytes for a
-// shape that names the frames flag, empty for every other.
+// StdinFits reports whether the spec's stdin is admissible: for a shape that names a value, exactly that value and one line feed (not
+// empty, within MaxStdinBytes); for every other shape, empty.
 func (Profile) StdinFits(spec contract.ProcessSpec, executable string) bool {
 	for _, a := range spec.Argv {
-		if a == FramesFlag {
-			return len(spec.Stdin) > 0 && len(spec.Stdin) <= MaxFrameBytes
+		if secretFlagField(a) != "" {
+			n := len(spec.Stdin)
+			return n >= 2 && n <= MaxStdinBytes && spec.Stdin[n-1] == '\n'
 		}
 	}
 	return len(spec.Stdin) == 0

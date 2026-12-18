@@ -19,7 +19,7 @@ import (
 // list, get, create, update, trash, trash-list, trash-restore and version. It appends one record per
 // call to $XDG_CONFIG_HOME/record.jsonl (argv without the program, the sorted environment names, the
 // HOME and XDG_CONFIG_HOME values and the exact stdin bytes as hex) and reads stdin only when argv
-// names --secret-frames=-, unless the scenario says ignore_stdin. When the file "want_ran" exists in
+// names a --secret-file=NAME=-, unless the scenario says ignore_stdin. When the file "want_ran" exists in
 // the session directory it also writes "ran.json" there. It never touches the network.
 
 const stubName = "community-stub"
@@ -59,7 +59,7 @@ func stubMain() int {
 	}
 	sc := state[verb]
 	var stdin []byte
-	if slices.Contains(args, "--secret-frames=-") && !sc.IgnoreStdin {
+	if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--secret-file=") }) && !sc.IgnoreStdin {
 		stdin, _ = io.ReadAll(os.Stdin)
 	}
 	if verb != "version" {

@@ -47,7 +47,7 @@ func TestABinaryWhoseDigestIsNotTheCodePinIsNeverRun(t *testing.T) {
 	eq(t, len(ws.records()), 0)
 }
 
-func TestAPasswordUpdateReachesTheChildOnlyAsExactFramesOnStdinWithAFixedEnvironment(t *testing.T) {
+func TestAPasswordUpdateReachesTheChildOnlyAsTheValueAndOneLineFeedOnStdinWithAFixedEnvironment(t *testing.T) {
 	ws := newWorkspace(t)
 	ws.state(map[string]any{"vaults": scripted(vaultsDoc, 0), "get": scripted(itemDoc("login", "L-1", map[string]any{"password": "old"}), 0),
 		"update": scripted(mutation("updated", "S-1/L-1"), 0)})
@@ -57,10 +57,7 @@ func TestAPasswordUpdateReachesTheChildOnlyAsExactFramesOnStdinWithAFixedEnviron
 	}
 	records := ws.records()
 	eqList(t, ws.verbs(), []string{"vaults", "get", "update"})
-	want, err := community.EncodeFrames(map[string]string{"password": password})
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := community.SecretStdin(password)
 	if string(ws.stdin(records[2])) != string(want) {
 		t.Fatalf("stdin %q", ws.stdin(records[2]))
 	}
@@ -85,9 +82,9 @@ func TestANoteCreateAndTheNoteReadWorkEndToEndWithExactText(t *testing.T) {
 	if created.Completion != contract.QualifiedSuccess || created.ItemID == nil || *created.ItemID != "N-9" {
 		t.Fatalf("%+v", created)
 	}
-	want, _ := community.EncodeFrames(map[string]string{"note": note})
+	want := community.SecretStdin(note)
 	if string(ws.stdin(ws.records()[1])) != string(want) {
-		t.Fatal("the note did not arrive as exact frames")
+		t.Fatal("the note did not arrive as the value and one line feed")
 	}
 	read := a.Execute(ws.request("note", selector("note.body"), item("N-9")))
 	if read.Completion != contract.QualifiedSuccess || read.Value != note {
@@ -103,7 +100,7 @@ func TestADiscoveryListingAndOneTrashGoThroughTheRealRunnerWithExactArgvAndNoStd
 		if i == 0 {
 			name = "3D Portal"
 		}
-		rows = append(rows, map[string]any{"share_id": "S-1", "item_id": fmt.Sprintf("B-%d", i), "revision": 1, "state": 1, "type": "login", "name": name})
+		rows = append(rows, map[string]any{"id": fmt.Sprintf("S-1/B-%d", i), "share_id": "S-1", "item_id": fmt.Sprintf("B-%d", i), "revision": 1, "state": 1, "type": "login", "name": name})
 	}
 	ws.state(map[string]any{"vaults": scripted(vaultsDoc, 0), "list": scripted(map[string]any{"items": rows, "count": 5, "total": 5}, 0),
 		"get":   scripted(itemDoc("login", "B-0", map[string]any{"name": "3D Portal"}), 0),
@@ -135,7 +132,7 @@ func TestOneTrashListingAndOneRestoreGoThroughTheRealRunnerWithExactArgvAndNoStd
 	ws := newWorkspace(t)
 	rows := []any{}
 	for i := 0; i < 2; i++ {
-		rows = append(rows, map[string]any{"share_id": "S-1", "item_id": fmt.Sprintf("T-%d", i), "revision": 2, "state": 2, "type": "login", "name": fmt.Sprintf("Gone %d", i)})
+		rows = append(rows, map[string]any{"id": fmt.Sprintf("S-1/T-%d", i), "share_id": "S-1", "item_id": fmt.Sprintf("T-%d", i), "revision": 2, "state": 2, "type": "login", "name": fmt.Sprintf("Gone %d", i)})
 	}
 	ws.state(map[string]any{"vaults": scripted(vaultsDoc, 0), "trash-list": scripted(map[string]any{"items": rows, "count": 2, "total": 2}, 0),
 		"get":           scripted(itemDoc("login", "T-0", map[string]any{"name": "Gone 0", "state": 2}), 0),
@@ -175,21 +172,26 @@ func TestARestoreWithoutTheProducersResultObjectIsUncertainAndNeverRetriedThroug
 	}
 }
 
-func TestAUsernameAndAnEmailReachTheChildOnlyAsFramesOnStdinThroughTheRealRunner(t *testing.T) {
+func TestAUsernameAndAnEmailReachTheChildOneAtATimeOnStdinThroughTheRealRunner(t *testing.T) {
 	user, mail := "API-TOKEN-AS-USERNAME-SENTINEL-77aa", "api-key-as-email-sentinel@example.invalid"
 	ws := newWorkspace(t)
 	ws.state(map[string]any{"vaults": scripted(vaultsDoc, 0),
-		"create": scripted(map[string]any{"action": "created", "count": 1, "dry_run": false, "ids": []string{"S-1/L-9"}, "kind": "item", "type": "login"}, 0)})
+		"create": scripted(map[string]any{"action": "created", "count": 1, "dry_run": false, "ids": []string{"S-1/L-9"}, "kind": "item", "type": "login"}, 0),
+		"update": scripted(mutation("updated", "S-1/L-9"), 0)})
 	res := ws.adapter().Execute(ws.request("create", selector("create.login"), title("A title"),
 		fields(map[string]string{"login.username": user, "login.email": mail, "login.password": password})))
 	if res.Completion != contract.QualifiedSuccess || res.ItemID == nil || *res.ItemID != "L-9" {
 		t.Fatalf("%+v", res)
 	}
-	create := ws.records()[1]
-	eqList(t, create.Argv, []string{"pass", "items", "create", "--type=login", "--vault=S-1", "--name=A title", "--secret-frames=-", "--output=json"})
-	want, _ := community.EncodeFrames(map[string]string{"username": user, "email": mail, "password": password})
-	if string(ws.stdin(create)) != string(want) {
-		t.Fatal("the frames differ")
+	eqList(t, ws.verbs(), []string{"vaults", "create", "update", "update"}) // one value per call
+	records := ws.records()
+	eqList(t, records[1].Argv, []string{"pass", "items", "create", "--type=login", "--vault=S-1", "--name=A title", "--secret-file=password=-", "--output=json"})
+	eqList(t, records[2].Argv, []string{"pass", "items", "update", "--secret-file=username=-", "--output=json", "--", "S-1/L-9"})
+	eqList(t, records[3].Argv, []string{"pass", "items", "update", "--secret-file=email=-", "--output=json", "--", "S-1/L-9"})
+	for i, value := range []string{password, user, mail} {
+		if string(ws.stdin(records[i+1])) != value+"\n" {
+			t.Fatalf("call %d: the stdin is not the value and one line feed", i+1)
+		}
 	}
 	for _, r := range ws.records() {
 		blob := strings.Join(r.Argv, " ") + strings.Join(r.EnvNames, " ") + r.Home
@@ -293,12 +295,12 @@ func TestTheCommunityProfileRefusesAnAliasShapeThatIsNotOneOfTheThreeBeforeASpaw
 func TestStdinRulesAreEnforcedByTheProfileBeforeASpawn(t *testing.T) {
 	ws := newWorkspace(t)
 	r, _ := ws.runnerFor(ws.sha)
-	update, _ := community.BuildUpdateArgv(ws.exe, "S-1", "L-1")
+	update, _ := community.BuildUpdateArgv(ws.exe, "S-1", "L-1", "password")
 	get, _ := community.BuildGetArgv(ws.exe, "S-1", "L-1")
 	for _, c := range []struct {
 		argv  []string
 		stdin []byte
-	}{{update, nil}, {update, []byte(strings.Repeat("x", community.MaxFrameBytes+1))}, {get, []byte("x")}} {
+	}{{update, nil}, {update, []byte(strings.Repeat("x", community.MaxStdinBytes+1))}, {get, []byte("x")}} {
 		eq(t, r.Run(ws.spec(c.argv, c.stdin)).Termination, contract.SpawnFailed)
 	}
 	eq(t, len(ws.records()), 0)
@@ -313,20 +315,16 @@ func TestAProfileMustBeGiven(t *testing.T) {
 	}
 }
 
-func TestTheMaximumFramesInputGoesThroughWhole(t *testing.T) {
+func TestTheLongestValueGoesThroughWhole(t *testing.T) {
 	ws := newWorkspace(t)
-	size := community.MaxFrameBytes - len(community.FrameHeader) - len("note:") - 7 - 2 // seven digits of the length, two newlines
-	data, err := community.EncodeFrames(map[string]string{"note": strings.Repeat("a", size)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	eq(t, len(data), community.MaxFrameBytes)
+	data := community.SecretStdin(strings.Repeat("a", community.MaxValueBytes))
+	eq(t, len(data), community.MaxStdinBytes)
 	ws.state(map[string]any{"vaults": scripted(vaultsDoc, 0), "update": scripted(nil, 0)})
 	r, err := ws.runnerFor(ws.sha, runner.WithMaxTimeout(60e9))
 	if err != nil {
 		t.Fatal(err)
 	}
-	argv, _ := community.BuildUpdateArgv(ws.exe, "S-1", "N-1")
+	argv, _ := community.BuildUpdateArgv(ws.exe, "S-1", "N-1", "note")
 	spec := ws.spec(argv, data)
 	spec.Timeout = 30e9
 	out := r.Run(spec)
@@ -334,6 +332,6 @@ func TestTheMaximumFramesInputGoesThroughWhole(t *testing.T) {
 		t.Fatalf("%+v", out)
 	}
 	if string(ws.stdin(ws.records()[0])) != string(data) {
-		t.Fatal("the frames did not arrive whole")
+		t.Fatal("the value did not arrive whole")
 	}
 }

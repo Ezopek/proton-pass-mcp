@@ -186,7 +186,7 @@ const gdStderrSentinel = "SYNTHETIC-STDERR-SENTINEL-77aa"
 // a row of another share) is schema_mismatch (test_search_trash.py asserts the latter for the community backend).
 func TestEveryPortLevelFailureEndsAsTheFixedUpstreamReceiptWithoutText(t *testing.T) {
 	row := func(item, share string, state any) string {
-		return `{"items":[{"share_id":"` + share + `","item_id":"` + item + `","revision":1,"state":` + gdStateText(state) + `,"type":"login","name":"T"}],"count":1,"total":1}`
+		return `{"items":[{"id":"` + share + `/` + item + `","share_id":"` + share + `","item_id":"` + item + `","revision":1,"state":` + gdStateText(state) + `,"type":"login","name":"T"}],"count":1,"total":1}`
 	}
 	cases := append(gdListFaults(),
 		gdPortFault{"unknown state token", "list", gdFault(contract.Exited, gdIntp(0), row("I-000", "S-1", 9), "")},

@@ -144,7 +144,17 @@ type PortResult struct {
 	Value           any
 	Dispatch        string
 	ItemID          *string
+	// FieldStates is set only for a write that takes more than one backend call (a login with several values): the state
+	// of each field the request named, by selector, when the sequence did not complete. Never a value.
+	FieldStates map[string]string
 }
+
+// The states of a field in PortResult.FieldStates.
+const (
+	FieldWritten    = "written"
+	FieldNotWritten = "not_written"
+	FieldUncertain  = "uncertain"
+)
 
 // ProcessSpec is one backend process the runner is asked to run: a fixed argv shape, the session
 // directory, per-stream limits and one deadline. Stdin carries a create's template and never appears

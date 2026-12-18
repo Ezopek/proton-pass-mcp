@@ -2,9 +2,7 @@ package community_test
 
 import (
 	"bytes"
-	"encoding/hex"
-	"encoding/json"
-	"os"
+	"errors"
 	"strings"
 	"testing"
 
@@ -13,119 +11,97 @@ import (
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 )
 
-const vectorsPath = "../../../testdata/vectors/secret-frames-vectors.json"
+// valueVectors are the values the adapter must hand over byte for byte: each one reaches the backend as value + one line feed.
+var valueVectors = map[string]string{
+	"ends in CRLF": "secret\r\n", "ends in LF": "secret\n", "UTF-8": "z\u00f3\u0142\u0107 \U0001F510 \u4e2d\u6587",
+	"inner CR and LF": "a\rb\nc", "leading and trailing space": "  secret  ", "the longest": strings.Repeat("x", community.MaxValueBytes),
+}
 
-func TestEveryAcceptedVectorIsReproducedByteForByteAndReadBackByTheFakeCli(t *testing.T) {
-	raw, err := os.ReadFile(vectorsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var vectors []struct {
-		Name      string            `json:"name"`
-		InputHex  string            `json:"input_hex"`
-		OK        bool              `json:"ok"`
-		FieldsHex map[string]string `json:"fields_hex"`
-	}
-	if err := json.Unmarshal(raw, &vectors); err != nil {
-		t.Fatal(err)
-	}
-	if len(vectors) < 40 {
-		t.Fatalf("only %d vectors", len(vectors))
-	}
-	for _, v := range vectors {
-		t.Run(v.Name, func(t *testing.T) {
-			in, _ := hex.DecodeString(v.InputHex)
-			got := fakecli.ReadFrames(in)
-			if !v.OK {
-				if got != nil {
-					t.Fatalf("a refused input was read: %v", got)
-				}
-				return
+func TestEveryAcceptedValueIsSentAsTheValueAndOneLineFeedAndTheFakeCliReadsItBackExactly(t *testing.T) {
+	for name, value := range valueVectors {
+		t.Run(name, func(t *testing.T) {
+			if err := community.CheckValue("password", value); err != nil {
+				t.Fatal(err)
 			}
-			want := map[string]string{}
-			for k, h := range v.FieldsHex {
-				b, _ := hex.DecodeString(h)
-				want[k] = string(b)
+			stdin := community.SecretStdin(value)
+			if string(stdin) != value+"\n" {
+				t.Fatal("stdin is not the value and one line feed")
 			}
-			if len(got) != len(want) {
-				t.Fatalf("got %v, want %v", got, want)
+			got, ok := fakecli.ReadSecret(stdin)
+			if !ok || got != value {
+				t.Fatalf("not read back exactly: %v", ok)
 			}
-			for k := range want {
-				if got[k] != want[k] {
-					t.Fatalf("field %s differs", k)
-				}
-			}
-			enc, err := community.EncodeFrames(want)
-			if err != nil || !bytes.Equal(enc, in) {
-				t.Fatalf("encode: %v %q", err, enc)
+			argv, err := community.BuildUpdateArgv(exe, "S-1", "L-1", "password")
+			if err != nil || !community.PROFILE.StdinFits(spec(argv, stdin), exe) {
+				t.Fatalf("the profile refuses the stdin: %v", err)
 			}
 		})
 	}
 }
 
-func TestValuesAreNeverTrimmedAndTheLengthIsTheByteLength(t *testing.T) {
-	data, err := community.EncodeFrames(map[string]string{"password": trickyPassword, "note": trickyNote})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := fakecli.ReadFrames(data)
-	if got["password"] != trickyPassword || got["note"] != trickyNote {
-		t.Fatalf("not read back exactly: %q", got)
-	}
-	enc, _ := community.EncodeFrames(map[string]string{"note": "é\U0001F510"})
-	if string(enc) != "secret-frames/1\nnote:6\n\xc3\xa9\xf0\x9f\x94\x90\n" {
-		t.Fatalf("%q", enc)
-	}
-}
-
-func TestWhatTheCliWouldRefuseIsRefusedBeforeAProcessWithoutEchoingIt(t *testing.T) {
-	bad := map[string]map[string]string{
-		"nil": nil, "empty": {}, "empty password": {"password": ""}, "empty note": {"note": ""},
-		"unknown totp-uri": {"totp-uri": "x"}, "unknown token": {"token": "x"}, "unknown with note": {"x": "x", "note": "n"},
-		"invalid utf-8": {"password": pw + "\xed\xa0\x80"}, "too long": {"note": strings.Repeat("x", community.MaxFrameBytes+1)},
-		"capitalised": {"Username": "x"}, "name": {"name": "x"},
-	}
-	for name, fields := range bad {
+func TestWhatTheBackendWouldRefuseOrMisreadIsRefusedBeforeAProcessWithoutEchoingIt(t *testing.T) {
+	for name, value := range map[string]string{
+		"empty": "", "spaces": "   ", "tab and line feed": "\t\n", "no-break space": "\u00a0", "ideographic space": "\u3000",
+		"lone CR": "secret\r", "only CR": "\r", "invalid UTF-8": pw + "\xed\xa0\x80", "too long": strings.Repeat("x", community.MaxValueBytes+1),
+	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := community.EncodeFrames(fields)
-			var fe *community.ErrFrame
-			if err == nil || !asFrameErr(err, &fe) {
+			err := community.CheckValue("password", value)
+			var ev *community.ErrValue
+			if !errors.As(err, &ev) {
 				t.Fatalf("not refused: %v", err)
 			}
-			if strings.Contains(err.Error(), pw) {
-				t.Fatal("the refusal repeats a value")
+			if !strings.Contains(err.Error(), "password") || strings.Contains(err.Error(), pw) {
+				t.Fatalf("the refusal must name the field and never the value: %q", err)
 			}
 		})
 	}
+	// the backend's reader refuses what CheckValue refuses (blank) and drops the lone CR, which is why that one is refused here
+	if _, ok := fakecli.ReadSecret([]byte("  \n")); ok {
+		t.Fatal("the fake accepts a blank value")
+	}
+	if got, _ := fakecli.ReadSecret(community.SecretStdin("secret\r")); got != "secret" {
+		t.Fatalf("the backend keeps the lone CR: %q", got)
+	}
 }
 
-func asFrameErr(err error, target **community.ErrFrame) bool {
-	fe, ok := err.(*community.ErrFrame)
-	*target = fe
-	return ok
-}
-
-func TestTheFramesWriterKnowsTheFourFieldsAndStillRefusesTheRest(t *testing.T) {
-	user, mail := "API-TOKEN-AS-USERNAME-SENTINEL-77aa", "api-key-as-email-sentinel-91cd@example.invalid"
-	in := map[string]string{"username": user, "email": mail, "password": pw, "note": "n"}
-	data, err := community.EncodeFrames(in)
-	if err != nil {
-		t.Fatal(err)
+func TestOnlyTheFourListedFieldNamesAreEverNamedInAnArgv(t *testing.T) {
+	for _, name := range []string{"password", "username", "email", "note"} {
+		t.Run(name, func(t *testing.T) {
+			update, err := community.BuildUpdateArgv(exe, "S-1", "L-1", name)
+			if err != nil || !community.PROFILE.ArgvAllowed(update, exe) {
+				t.Fatalf("update: %v", err)
+			}
+			kind := "login"
+			if name == "note" {
+				kind = "note"
+			}
+			create, err := community.BuildCreateArgv(exe, kind, "S-1", "T", name)
+			if err != nil || !community.PROFILE.ArgvAllowed(create, exe) {
+				t.Fatalf("create: %v", err)
+			}
+			if community.SecretFlag(name) != "--secret-file="+name+"=-" {
+				t.Fatal(community.SecretFlag(name))
+			}
+		})
 	}
-	got := fakecli.ReadFrames(data)
-	for k, v := range in {
-		if got[k] != v {
-			t.Fatalf("%s differs", k)
-		}
-	}
-	enc, _ := community.EncodeFrames(map[string]string{"username": "é"})
-	if string(enc) != "secret-frames/1\nusername:2\n\xc3\xa9\n" {
-		t.Fatalf("%q", enc)
-	}
-	for _, bad := range []map[string]string{{"username": ""}, {"email": ""}, {"Username": "x"}, {"totp-uri": "x"}, {"name": "x"}} {
-		if _, err := community.EncodeFrames(bad); err == nil {
-			t.Fatalf("accepted %v", bad)
-		}
+	// every other name would silently make a custom hidden field, or is a field this server never writes
+	for _, name := range []string{"totp-uri", "cvv", "number", "pin", "private-key", "token", "Password", "name", "", "password=-", "x=y"} {
+		t.Run("not "+name, func(t *testing.T) {
+			if _, err := community.BuildUpdateArgv(exe, "S-1", "L-1", name); err == nil {
+				t.Fatal("update built")
+			}
+			if _, err := community.BuildCreateArgv(exe, "login", "S-1", "T", name); err == nil && name != "" {
+				t.Fatal("create built")
+			}
+			for _, argv := range [][]string{
+				{exe, "pass", "items", "update", "--secret-file=" + name + "=-", "--output=json", "--", "S-1/L-1"},
+				{exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--secret-file=" + name + "=-", "--output=json"},
+			} {
+				if community.PROFILE.ArgvAllowed(argv, exe) {
+					t.Fatalf("allowed: %q", argv)
+				}
+			}
+		})
 	}
 }
 
@@ -143,9 +119,10 @@ func TestTheBuildersMakeOnlyShapesTheRunnerProfileAllows(t *testing.T) {
 	add(community.BuildVaultsArgv(exe))
 	add(community.BuildListArgv(exe, "S-1"))
 	add(community.BuildGetArgv(exe, "S-1", "L-1"))
-	add(community.BuildUpdateArgv(exe, "S-1", "L-1"))
-	add(community.BuildCreateArgv(exe, "note", "S-1", "T", false))
-	add(community.BuildCreateArgv(exe, "login", "S-1", "T", true))
+	add(community.BuildUpdateArgv(exe, "S-1", "L-1", "password"))
+	add(community.BuildCreateArgv(exe, "note", "S-1", "T", ""))
+	add(community.BuildCreateArgv(exe, "note", "S-1", "T", "note"))
+	add(community.BuildCreateArgv(exe, "login", "S-1", "T", "password"))
 	add(community.BuildGetArgv(exe, "-lead_dash==", "-item_id=="))
 	add(community.BuildTOTPArgv(exe, "S-1", "L-1"))
 	add(community.BuildTrashArgv(exe, "S-1", "L-1"))
@@ -180,18 +157,23 @@ func TestTheProfileRefusesEverythingElse(t *testing.T) {
 		"account login":        {exe, "account", "login"},
 		"create note flag":     {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--note=x", "--output=json"},
 		"create password":      {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--password=x", "--output=json"},
-		"create secret-file":   {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--secret-file=password=-", "--output=json"},
+		"create two secrets":   {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--secret-file=password=-", "--secret-file=username=-", "--output=json"},
+		"create secret path":   {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--secret-file=password=/tmp/x", "--output=json"},
+		"create secret space":  {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--secret-file", "password=-", "--output=json"},
+		"create frames":        {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--secret-frames=-", "--output=json"},
+		"update two secrets":   {exe, "pass", "items", "update", "--secret-file=password=-", "--secret-file=username=-", "--output=json", "--", "S-1/L-1"},
+		"update secret path":   {exe, "pass", "items", "update", "--secret-file=password=/tmp/x", "--output=json", "--", "S-1/L-1"},
 		"create note username": {exe, "pass", "items", "create", "--type=note", "--vault=S-1", "--name=T", "--username=u", "--output=json"},
 		"create card":          {exe, "pass", "items", "create", "--type=card", "--vault=S-1", "--name=T", "--output=json"},
 		"create newline":       {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T\nx", "--output=json"},
 		"create empty name":    {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=", "--output=json"},
 		"update no flag":       {exe, "pass", "items", "update", "--output=json", "--", "S-1/L-1"},
-		"update frames+note":   {exe, "pass", "items", "update", "--secret-frames=-", "--note=x", "--output=json", "--", "S-1/L-1"},
+		"update secret+note":   {exe, "pass", "items", "update", "--secret-file=password=-", "--note=x", "--output=json", "--", "S-1/L-1"},
 		"username flag create": {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--username=u", "--output=json"},
 		"email flag create":    {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--email=e@example.invalid", "--output=json"},
-		"username+frames":      {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--username=u", "--secret-frames=-", "--output=json"},
-		"update username":      {exe, "pass", "items", "update", "--secret-frames=-", "--username=u", "--output=json", "--", "S-1/L-1"},
-		"update email":         {exe, "pass", "items", "update", "--email=e", "--secret-frames=-", "--output=json", "--", "S-1/L-1"},
+		"username+secret":      {exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=T", "--username=u", "--secret-file=password=-", "--output=json"},
+		"update username":      {exe, "pass", "items", "update", "--secret-file=password=-", "--username=u", "--output=json", "--", "S-1/L-1"},
+		"update email":         {exe, "pass", "items", "update", "--email=e", "--secret-file=password=-", "--output=json", "--", "S-1/L-1"},
 		"wrong verb":           with(3, "delete"),
 	}
 	for name, argv := range bad {
@@ -229,10 +211,10 @@ func TestTheBuildersRefuseWhatTheProfileWouldRefuse(t *testing.T) {
 	for name, call := range map[string]func() ([]string, error){
 		"slash in share": func() ([]string, error) { return community.BuildGetArgv(exe, "S/1", "L-1") },
 		"empty item":     func() ([]string, error) { return community.BuildGetArgv(exe, "S-1", "") },
-		"nul in title":   func() ([]string, error) { return community.BuildCreateArgv(exe, "login", "S-1", "T\x00", false) },
-		"card":           func() ([]string, error) { return community.BuildCreateArgv(exe, "card", "S-1", "T", false) },
-		"newline":        func() ([]string, error) { return community.BuildCreateArgv(exe, "login", "S-1", "T\nx", false) },
-		"empty title":    func() ([]string, error) { return community.BuildCreateArgv(exe, "login", "S-1", "", false) },
+		"nul in title":   func() ([]string, error) { return community.BuildCreateArgv(exe, "login", "S-1", "T\x00", "") },
+		"card":           func() ([]string, error) { return community.BuildCreateArgv(exe, "card", "S-1", "T", "") },
+		"newline":        func() ([]string, error) { return community.BuildCreateArgv(exe, "login", "S-1", "T\nx", "") },
+		"empty title":    func() ([]string, error) { return community.BuildCreateArgv(exe, "login", "S-1", "", "") },
 		"bad prefix": func() ([]string, error) {
 			return community.BuildAliasCreateArgv(exe, "S-1", "A B", "me@example.invalid", "T")
 		},
@@ -252,21 +234,22 @@ func spec(argv []string, stdin []byte) contract.ProcessSpec {
 	return contract.ProcessSpec{Argv: argv, SessionDirectory: "/syn/d1", StdoutLimit: 1 << 20, StderrLimit: 1 << 16, Stdin: stdin}
 }
 
-func TestStdinIsAllowedOnlyForTheShapesThatNameTheFramesFlagAndIsBounded(t *testing.T) {
-	withFrames, _ := community.BuildUpdateArgv(exe, "S-1", "L-1")
+func TestStdinIsAllowedOnlyForTheShapesThatNameAValueAndIsExactlyThatValueAndOneLineFeed(t *testing.T) {
+	withValue, _ := community.BuildUpdateArgv(exe, "S-1", "L-1", "password")
 	without, _ := community.BuildGetArgv(exe, "S-1", "L-1")
-	noFrames, _ := community.BuildCreateArgv(exe, "note", "S-1", "T", false)
+	noValue, _ := community.BuildCreateArgv(exe, "note", "S-1", "T", "")
 	p := community.PROFILE
 	for name, c := range map[string]struct {
 		argv  []string
 		stdin []byte
 		want  bool
 	}{
-		"frames with data": {withFrames, []byte("x"), true}, "frames empty": {withFrames, nil, false},
-		"frames too long":   {withFrames, bytes.Repeat([]byte("x"), community.MaxFrameBytes+1), false},
-		"frames at the max": {withFrames, bytes.Repeat([]byte("x"), community.MaxFrameBytes), true},
-		"get with data":     {without, []byte("x"), false}, "get empty": {without, nil, true},
-		"create no frames empty": {noFrames, nil, true}, "create no frames data": {noFrames, []byte("x"), false},
+		"value with data": {withValue, []byte("x\n"), true}, "value empty": {withValue, nil, false}, "line feed only": {withValue, []byte("\n"), false},
+		"no line feed":     {withValue, []byte("x"), false},
+		"value too long":   {withValue, append(bytes.Repeat([]byte("x"), community.MaxStdinBytes), '\n'), false},
+		"value at the max": {withValue, append(bytes.Repeat([]byte("x"), community.MaxValueBytes), '\n'), true},
+		"get with data":    {without, []byte("x\n"), false}, "get empty": {without, nil, true},
+		"create no value empty": {noValue, nil, true}, "create no value data": {noValue, []byte("x\n"), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := p.StdinFits(spec(c.argv, c.stdin), exe); got != c.want {
@@ -294,21 +277,6 @@ func TestTheChildEnvironmentIsTheSessionDirectoryAndFixedConstantsOnly(t *testin
 		if _, ok := env[k]; !ok {
 			t.Fatalf("missing %s", k)
 		}
-	}
-}
-
-func TestTheMaximumFramesInputEncodesWhole(t *testing.T) {
-	size := community.MaxFrameBytes - len(community.FrameHeader) - len("note:") - 7 - 2
-	data, err := community.EncodeFrames(map[string]string{"note": strings.Repeat("a", size)})
-	if err != nil || len(data) != community.MaxFrameBytes {
-		t.Fatalf("%v %d", err, len(data))
-	}
-	up, _ := community.BuildUpdateArgv(exe, "S-1", "N-1")
-	if !community.PROFILE.StdinFits(spec(up, data), exe) {
-		t.Fatal("the profile refuses the maximum frames")
-	}
-	if _, err := community.EncodeFrames(map[string]string{"note": strings.Repeat("a", size+1)}); err == nil {
-		t.Fatal("one byte more was accepted")
 	}
 }
 

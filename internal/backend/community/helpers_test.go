@@ -82,8 +82,8 @@ func (g *rig) note(id string) contract.PortResult {
 func (g *rig) create(kind, ttl string, f map[string]string) contract.PortResult {
 	return g.do("create", selector("create."+kind), title(ttl), fields(f))
 }
-func (g *rig) update(kind, id string, f map[string]string) contract.PortResult {
-	return g.do("update", selector("update."+kind), item(id), fields(f))
+func (g *rig) update(kind, id string, f map[string]string, more ...opt) contract.PortResult {
+	return g.do("update", append([]opt{selector("update." + kind), item(id), fields(f)}, more...)...)
 }
 
 func exit(code int, stdout, stderr string, contained bool) contract.ProcessOutcome {
@@ -154,13 +154,22 @@ func (g *rig) checkNoSecretInArgv(secrets ...string) {
 			}
 		}
 		for _, a := range c.Argv {
-			for _, p := range []string{"--password", "--note=", "--secret-file", "--username", "--email"} {
+			for _, p := range []string{"--password", "--note=", "--username", "--email"} {
 				if strings.HasPrefix(a, p) {
 					g.t.Fatalf("argv carries %s", a)
 				}
 			}
+			if strings.HasPrefix(a, "--secret-file") && !listedSecretFlag[a] {
+				g.t.Fatalf("argv names a field that is not listed: %s", a)
+			}
+		}
+		if n := len(fakecli.SecretFiles(c.Argv)); n > 1 {
+			g.t.Fatalf("a call carries %d values: %q", n, c.Argv)
 		}
 	}
 }
+
+var listedSecretFlag = map[string]bool{"--secret-file=password=-": true, "--secret-file=username=-": true, "--secret-file=email=-": true,
+	"--secret-file=note=-": true}
 
 func str(doc fakecli.Doc, k string) string { s, _ := doc[k].(string); return s }

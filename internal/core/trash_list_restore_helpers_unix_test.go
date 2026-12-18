@@ -32,6 +32,8 @@ func gbRow(item string, over map[string]any) map[string]any {
 	for k, v := range over {
 		doc[k] = v
 	}
+	share, _ := doc["share_id"].(string)
+	doc["id"] = share + "/" + item
 	return doc
 }
 
