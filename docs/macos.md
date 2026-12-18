@@ -32,7 +32,7 @@ mkdir -p ~/.local/opt && tar -xzf proton-pass-mcp_<version>_darwin_arm64.tar.gz 
 export PPM_DIR="$HOME/.local/opt/proton-pass-mcp_<version>_darwin_arm64"
 ```
 
-The folder holds `proton-pass-mcp`, `backend/proton` (the pinned backend, a fork of `proton-cli`), `LICENSE`, `README.md`,
+The folder holds `proton-pass-mcp`, `backend/proton` (the pinned backend, `proton-cli`), `LICENSE`, `README.md`,
 `THIRD_PARTY_NOTICES` and `docs/`.
 
 **Gatekeeper.** The server and the backend are not signed or notarized. A file that a browser downloaded carries the quarantine attribute,

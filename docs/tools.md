@@ -99,17 +99,17 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
     two updates, `trash` for `trash_item` and `trash_restore`. `trash_list` needs `trash` and `titles` (it shows titles). Each flag is independent: none
     needs `search`, `read` or another flag. A vault without the permission is refused with `scope_denied` before the backend is started.
   - **The values you give are seen by the model.** The values in `fields` are tool arguments, so the model sees them: there is no way to give a
-    value the model cannot see (use the Proton Pass app for that). They go to the backend only on its standard input, as `secret-frames` (never in
-    its arguments, its environment or a file), and appear in no result and no audit line. The **title** of a create is the entry's name, not a secret;
+    value the model cannot see (use the Proton Pass app for that). They go to the backend only on its standard input, one value per backend call as `--secret-file FIELD=-` (never in
+    its arguments, its environment or a file), and appear in no result and no audit line. A value that is only white space, or that ends in a lone carriage return, is refused before the backend starts (the backend would refuse the first and drop the second). The **title** of a create is the entry's name, not a secret;
     with the community backend it is the `--name=` argument of the backend process, so other local processes can read it (on Linux without `hidepid` on `/proc`, the default, the argv of any process is readable by every local user). The title is not
     written to the audit log.
-  - **An update changes only the fields it names.** One frame per named field is sent and nothing for the others, so they keep their values. The
+  - **An update changes only the fields it names.** One backend call per named field is made (in the order `password`, `username`, `email`) and nothing is sent for the others, so they keep their values. A create with several values is a create with the first one and an update of the new item for each other one, so a write of several values is **not atomic**: if a call fails, the receipt says `change` `partial` (or `unknown`), `fields` (each field `written`, `not_written` or `uncertain`) and, when the item exists, its `item_id`. The
     title cannot be changed. (That the real backend then keeps the other fields is not shown offline; it is a live check of its own.)
   - **The trash is recoverable.** `trash_item` moves one item to the vault's trash and `trash_restore` brings it back; `trash_list` returns `id`,
     `type` and `title` of each trashed item and `complete` (false: the list may be missing items). Both act on exactly one `SHARE/ITEM`
     reference: the backend is never given a vault filter, a bare item id with a vault, `--all` or a limit (the backend would trash every
     item of a vault for a bare id with a vault filter). There is no tool to delete for good, to empty the trash or to create a vault.
-  - **Result.** A receipt: `outcome`, `code`, `next_action` and, for a write, `change` (`made`, `none` or `unknown`), and for a create the new `item_id` and
+  - **Result.** A receipt: `outcome`, `code`, `next_action` and, for a write, `change` (`made`, `none`, `unknown` or `partial`), and for a create the new `item_id` and
     `vault` when the backend named it. Codes: `none` (done), `scope_denied`, `invalid_request` (bad arguments, an empty `fields` of an update),
     `permission_denied`, `session_unavailable` (the backend is not signed in or its session ended: run `proton-pass-mcp login`), `upstream_unavailable` (nothing was started or the backend could not run),
     `session_directory_refused` (the session directory is not private: wrong owner, mode other than `0700`, on Windows a DACL that gives another principal access, a grant inherited from a parent folder included, or a loose backend directory in it; `next_action` is `fix_permissions`),
@@ -119,7 +119,7 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
     happened; look with `search` before trying again, nothing is retried), `capability_disabled`, `resource_limit`, `audit_unavailable`.
     The audit line holds tool, vault, item id (for a create, the new id), outcome and code: never a value or a title.
     If that line cannot be written the answer is `audit_unavailable`, and for a write it still carries `change` (and, for a create, `item_id` and `vault`),
-    because the write has already happened. An empty value cannot be written by an update (the backend's frame format has no empty value): it is refused.
+    because the write has already happened. An empty value cannot be written by an update (the backend refuses a blank value): it is refused.
 
 - Alias tools: `create_alias(vault, title, mailbox?, prefix?)`, `list_aliases(vault)`, `list_mailboxes(vault)`, `disable_alias(vault, item_id)`,
   `enable_alias(vault, item_id)`, `create_alias_contact(vault, item_id, email)`, `list_alias_contacts(vault, item_id)` and

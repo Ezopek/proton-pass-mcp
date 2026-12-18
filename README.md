@@ -13,7 +13,7 @@ browser, without showing them to the model unless you allow it.
 
 This is a community project. It is not affiliated with or endorsed by Proton AG. It is a thin layer over
 [`proton-cli`](https://github.com/roman-16/proton-cli), a separate community command line by roman-16 under the MIT licence, which does the
-talking to Proton. The server runs one pinned fork release of it (`v5.6.0-ezop.2`); see [docs/COMMUNITY-BACKEND.md](docs/COMMUNITY-BACKEND.md)
+talking to Proton. The server runs one pinned release of it (`v5.8.1`); see [docs/COMMUNITY-BACKEND.md](docs/COMMUNITY-BACKEND.md)
 and [docs/backend.md](docs/backend.md).
 
 ## Security properties

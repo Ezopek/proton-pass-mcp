@@ -33,7 +33,7 @@ your user profile**:
 Expand-Archive .\proton-pass-mcp_<version>_windows_amd64.zip -DestinationPath "$env:LOCALAPPDATA\Programs"
 ```
 
-The directory holds `proton-pass-mcp.exe`, `backend\proton.exe` (the pinned backend, a fork of `proton-cli`; the server runs it only when its
+The directory holds `proton-pass-mcp.exe`, `backend\proton.exe` (the pinned backend, `proton-cli`; the server runs it only when its
 SHA-256 equals the pin in the program), `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES` and `docs\`. Below, `<dir>` stands for it.
 
 ## 4. Sign in

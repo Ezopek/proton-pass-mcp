@@ -1,7 +1,7 @@
 # Installing on Linux
 
 The server is released as one archive per platform. The Linux archive, `proton-pass-mcp_<version>_linux_amd64.tar.gz`, holds one directory of
-the same name with the server, the pinned backend (`proton-cli`, a fork release, hash-pinned in the server), `LICENSE`, `README.md`,
+the same name with the server, the pinned backend (`proton-cli`, an upstream release, hash-pinned in the server), `LICENSE`, `README.md`,
 `THIRD_PARTY_NOTICES` and `docs/`:
 
 ```text

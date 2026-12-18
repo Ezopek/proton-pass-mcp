@@ -73,7 +73,7 @@ func set(names ...string) map[string]bool {
 // There are no error classes, so every failed write start is an unproved write.
 func CommunityContract() *contract.Contract {
 	return &contract.Contract{
-		ID:           "community-proton-cli-v5.8.1-v1",
+		ID:           "community-proton-cli-v5.8.1-v3",
 		SessionTypes: set("user"),
 		HostPin:      CommunityHost,
 		PlatformPin:  contract.PlatformPin(),

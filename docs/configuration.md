@@ -10,7 +10,7 @@ value could hand over a code that expires while it is being typed. The upper bou
 A value outside the range, or one that is not a whole number, stops the server at start with an error message.
 
 **Configuration.** One JSON file, by default `~/.config/proton-pass-mcp/config.json` (create it mode 0600 in a 0700 directory). It uses
-the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli` fork
+the core's schema; see `examples/config.example.json`. It names the backend binary (`session.executable`, the pinned `proton-cli`
 release), the backend session (`session.directory`) and, per vault, the permissions `search`, `titles`, `read`, `create`, `update`,
 `trash`, `fill`, `fill_otp`, `fill_formless` and `fill_www`. Every permission is off unless the file turns it on; `fill_otp`, `fill_formless` and `fill_www` take effect only together with `fill`, and `status` reports each as an operation (`fill.otp`, `fill.formless`, `fill.www`) of the vault.
 The alias tools use `create`, `update` and `titles`; there is no key of their own, and any other key still refuses the whole file.

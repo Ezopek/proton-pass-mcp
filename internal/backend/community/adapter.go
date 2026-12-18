@@ -376,7 +376,7 @@ func ended(out contract.ProcessOutcome, spec contract.ProcessSpec, k *contract.C
 			res.Completion, res.ErrorClass = contract.QualifiedError, id
 		}
 	case stdinNeeded && !out.StdinWritten:
-		res = failed(contract.Exited, out.Contained, outN, errN) // exit 0 with part of the frames never handed over proves nothing
+		res = failed(contract.Exited, out.Contained, outN, errN) // exit 0 with part of the value never handed over proves nothing
 	default:
 		return nil
 	}

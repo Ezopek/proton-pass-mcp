@@ -35,7 +35,7 @@ func TestThePinIsTheLinuxBinaryHashOfTheLock(t *testing.T) {
 
 func TestTheContractIsExactlyTheOneObserved(t *testing.T) {
 	c := CommunityContract()
-	if c.ID != "community-proton-cli-v5.8.1-v1" || !c.RestrictionsProved || len(c.ErrorClasses) != 1 {
+	if c.ID != "community-proton-cli-v5.8.1-v3" || !c.RestrictionsProved || len(c.ErrorClasses) != 1 {
 		t.Errorf("%+v", c)
 	}
 	if c.PlatformPin != contract.PlatformPin() || !reflect.DeepEqual(c.SessionTypes, map[string]bool{"user": true}) {
