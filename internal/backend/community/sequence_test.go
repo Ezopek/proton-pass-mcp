@@ -45,7 +45,7 @@ func TestEveryRefusedValueVectorStartsNoProcessAndTheMessageNamesTheFieldNotTheV
 		t.Run(name, func(t *testing.T) {
 			g := newRig(t)
 			res := g.update("login", "L-1", map[string]string{"login.username": user, "login.password": value})
-			if !isNotStarted(res) || len(g.cli.Calls) != 0 {
+			if !isNotStarted(res) || len(g.cli.Calls) != 0 || res.Completion != contract.InvalidValue {
 				t.Fatalf("%+v", res)
 			}
 			noLeak(t, res, pw, user)

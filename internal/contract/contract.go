@@ -24,6 +24,7 @@ const (
 	QualifiedError   = "qualified_error"
 	Unclassified     = "unclassified"
 	Unresolved       = "unresolved"     // a well-formed item of another type
+	InvalidValue     = "invalid_value"  // a write value the backend would refuse or misread; nothing was started
 	ScopeMismatch    = "scope_mismatch" // the returned item is not the requested one
 )
 

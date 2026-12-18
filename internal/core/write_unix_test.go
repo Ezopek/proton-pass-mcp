@@ -806,3 +806,16 @@ func TestAMultiValueCreateWhoseFirstCallProvesNoChangeKeepsThatTripleAndTellsThe
 		t.Fatalf("%v", receipt)
 	}
 }
+
+func TestAValueTheBackendWouldRefuseOrMisreadIsAnInvalidRequestAndNothingRuns(t *testing.T) {
+	for name, v := range map[string]string{"white space": " \t\n", "lone CR": "secret\r"} {
+		t.Run(name, func(t *testing.T) {
+			r := gbWriteRig(t, nil)
+			receipt := gbCreateLogin(r, map[string]any{"fields": map[string]any{"login.password": v}})
+			wantTriple(t, receipt, core.InvalidRequest)
+			gbEqual(t, receipt["change"], "none")
+			gbKeys(t, receipt, gbWriteKeys...) // no new key: not the field, not the value
+			gbEqual(t, len(r.cli.Calls), 0)
+		})
+	}
+}
