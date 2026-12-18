@@ -25,6 +25,9 @@ function (plan) {/*CODE_RULES*/
   seen.forEach(function (el) {
     if (!dirty(el)) return;
     setter.call(el, "");
+    // a field the page has already taken out of the document (a single-page sign-in replaces its form with the next step) is emptied
+    // without events: its listeners are still attached and would hand the page's app the old form's data as if the user had typed it
+    if (!el.isConnected) { el.removeAttribute("value"); cleared++; return; }
     el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     el.removeAttribute("value");
