@@ -274,7 +274,7 @@ func (s *server) handler(name string) sdk.ToolHandler {
 		if !s.logCall(name, vault, rcpt["outcome"], rcpt["code"], more) {
 			failed := s.receipt(name, [3]string{"unavailable", "audit_unavailable", "contact_operator"})
 			if _, has := rcpt["change"]; has { // a write must still tell the caller what it did
-				for _, k := range []string{"change", "item_id", "vault", "binding"} {
+				for _, k := range []string{"change", "item_id", "vault", "binding", "fields"} {
 					if v, has := rcpt[k]; has {
 						failed[k] = v
 					}

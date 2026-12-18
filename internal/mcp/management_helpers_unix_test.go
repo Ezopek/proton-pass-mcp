@@ -130,3 +130,30 @@ func with(base map[string]any, over map[string]any) map[string]any {
 	}
 	return m
 }
+
+// valueOf is the one value a backend call carries on its stdin, by field name; a call that carries more than one, or one anywhere
+// but the stdin (a flag that is not `--secret-file=NAME=-`), fails the test.
+func valueOf(t *testing.T, c fakecli.Call) map[string]string {
+	t.Helper()
+	files := fakecli.SecretFiles(c.Argv)
+	if len(files) != 1 {
+		t.Fatalf("a call carries %d values: %q", len(files), c.Argv)
+	}
+	name, ok := strings.CutSuffix(files[0], "=-")
+	value, read := fakecli.ReadSecret(c.Stdin)
+	if !ok || !read || string(c.Stdin) != value+"\n" {
+		t.Fatalf("stdin is not one value and its line feed: %q", c.Argv)
+	}
+	return map[string]string{name: value}
+}
+
+// callsOf are the recorded calls of a verb, in order.
+func (r *toolsRig) callsOf(verb string) []fakecli.Call {
+	var out []fakecli.Call
+	for _, c := range r.cli.Calls {
+		if fakecli.Verb(c.Argv) == verb {
+			out = append(out, c)
+		}
+	}
+	return out
+}

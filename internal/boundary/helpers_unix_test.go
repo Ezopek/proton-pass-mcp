@@ -101,11 +101,11 @@ func scripted(doc any, exit int, extra ...map[string]any) map[string]any {
 	return sc
 }
 
-var vaultsDoc = map[string]any{"vaults": []any{map[string]any{"share_id": "S-1", "vault_id": "V-1", "name": "Synthetic", "owner": true,
+var vaultsDoc = map[string]any{"vaults": []any{map[string]any{"id": "S-1", "vault_id": "V-1", "name": "Synthetic", "owner": true,
 	"shared": false, "members": 1, "hidden": false}}, "count": 1}
 
 func itemDoc(kind, id string, extra map[string]any) map[string]any {
-	doc := map[string]any{"share_id": "S-1", "item_id": id, "revision": 1, "state": 1, "type": kind, "name": "Synthetic", "urls": nil,
+	doc := map[string]any{"id": "S-1/" + id, "share_id": "S-1", "item_id": id, "revision": 1, "state": 1, "type": kind, "name": "Synthetic", "urls": nil,
 		"identity": nil, "alias_mailboxes": nil, "fields": nil, "passkeys": nil, "attachments": nil}
 	for k, v := range extra {
 		doc[k] = v

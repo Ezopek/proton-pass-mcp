@@ -34,9 +34,9 @@ func TestBothOperationsAreBoundByTheCommunityContractOnlyAndItsIdentityIsUnchang
 			t.Fatalf("%s is not an operation of the core", name)
 		}
 	}
-	gbEqual(t, k.ID, "community-proton-cli-v5.6.0-ezop.2-v3")
+	gbEqual(t, k.ID, "community-proton-cli-v5.8.1-v1")
 	gbEqual(t, k.CoveredStates, map[string]bool{"active": true})
-	gbEqual(t, live.CommunityBackend, "community-proton-cli-v5.6.0-ezop.2")
+	gbEqual(t, live.CommunityBackend, "community-proton-cli-v5.8.1")
 }
 
 func TestNoPermanentDeletionOperationExists(t *testing.T) {
@@ -453,7 +453,7 @@ func TestTheTargetMustBeTheTrashedItemAskedForBeforeAnythingIsRestored(t *testin
 	wantTriple(t, gbRestore(r, "T-4", nil), core.UpstreamUnavailable)
 	gbVerbs(t, r.cli, "vaults", "get")
 	r.cli.Calls = nil
-	r.cli.Vaults[0]["share_id"] = "S-9" // the configured pair does not exist
+	r.cli.Vaults[0]["id"] = "S-9" // the configured pair does not exist
 	receipt := gbRestore(r, "T-1", nil)
 	wantTriple(t, receipt, core.UpstreamUnavailable)
 	gbEqual(t, receipt["change"], "none")

@@ -3,6 +3,7 @@
 package core_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Ezopek/proton-pass-mcp/internal/backend/community/fakecli"
@@ -74,7 +75,7 @@ func gbWriteRefused(t *testing.T, r *rig, receipt core.Receipt, want core.Triple
 	gbNoCalls(t, r.cli)
 }
 
-// gbFramesOf is the stdin of the n-th recorded write.
+// gbFramesOf is the one value the n-th recorded write carries, by field name (empty when the call carries none).
 func gbFramesOf(t *testing.T, r *rig, n int) map[string]string {
 	t.Helper()
 	w := r.cli.Writes()
@@ -84,21 +85,26 @@ func gbFramesOf(t *testing.T, r *rig, n int) map[string]string {
 	if n >= len(w) {
 		t.Fatalf("%d writes", len(w))
 	}
-	if len(w[n].Stdin) == 0 {
+	files := fakecli.SecretFiles(w[n].Argv)
+	if len(files) == 0 {
+		if len(w[n].Stdin) != 0 {
+			t.Fatalf("stdin without a value flag: %q", w[n].Argv)
+		}
 		return map[string]string{}
 	}
-	frames := fakecli.ReadFrames(w[n].Stdin)
-	if frames == nil {
-		t.Fatalf("the stdin of write %d is not frames: %q", n, w[n].Stdin)
+	value, ok := fakecli.ReadSecret(w[n].Stdin)
+	name, named := strings.CutSuffix(files[0], "=-")
+	if len(files) != 1 || !ok || !named || string(w[n].Stdin) != value+"\n" {
+		t.Fatalf("write %d does not carry exactly one value and its line feed on stdin: %q", n, w[n].Argv)
 	}
-	return frames
+	return map[string]string{name: value}
 }
 
-// gbWriteArgv is the argv of a create the adapter sends.
-func gbWriteArgv(kind, share, title string, frames bool) []string {
+// gbWriteArgv is the argv of a create the adapter sends; field is the one value it carries on stdin ("" for none).
+func gbWriteArgv(kind, share, title, field string) []string {
 	argv := []string{exe, "pass", "items", "create", "--type=" + kind, "--vault=" + share, "--name=" + title}
-	if frames {
-		argv = append(argv, "--secret-frames=-")
+	if field != "" {
+		argv = append(argv, "--secret-file="+field+"=-")
 	}
 	return append(argv, "--output=json")
 }
@@ -128,4 +134,14 @@ type gbRaiser struct {
 func (p *gbRaiser) Execute(req contract.PortRequest) contract.PortResult {
 	p.reqs = append(p.reqs, req)
 	panic(p.value)
+}
+
+// gbArgvOnly is every recorded argv, without any stdin.
+func gbArgvOnly(cli *fakecli.Fake) string {
+	var b strings.Builder
+	for _, c := range cli.Calls {
+		b.WriteString(strings.Join(c.Argv, " "))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }

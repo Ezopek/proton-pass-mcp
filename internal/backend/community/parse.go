@@ -197,7 +197,7 @@ func totalIs(doc obj, n int) bool {
 // --- vaults -------------------------------------------------------------------------------------
 
 var (
-	vaultRequired = []string{"share_id", "vault_id", "name", "owner", "shared", "members", "hidden"}
+	vaultRequired = []string{"id", "vault_id", "name", "owner", "shared", "members", "hidden"}
 	vaultOptional = []string{"description", "address_id", "icon", "color"}
 )
 
@@ -210,7 +210,7 @@ func ParseVaultBinding(stdout []byte, req *contract.PortRequest) (bound bool, er
 	for _, r := range rows {
 		row := rowObj(r)
 		within(row, vaultRequired, vaultOptional)
-		for _, n := range []string{"share_id", "vault_id", "name"} {
+		for _, n := range []string{"id", "vault_id", "name"} {
 			check(isStr(row.Values[n]))
 		}
 		for _, n := range []string{"owner", "shared", "hidden"} {
@@ -222,7 +222,7 @@ func ParseVaultBinding(stdout []byte, req *contract.PortRequest) (bound bool, er
 				check(isStr(v))
 			}
 		}
-		if row.Values["share_id"] == req.ShareID {
+		if row.Values["id"] == req.ShareID {
 			mine = append(mine, row)
 		}
 	}
@@ -232,7 +232,7 @@ func ParseVaultBinding(stdout []byte, req *contract.PortRequest) (bound bool, er
 // --- listings -----------------------------------------------------------------------------------
 
 var (
-	rowRequired = []string{"share_id", "item_id", "revision", "state", "type"}
+	rowRequired = []string{"id", "share_id", "item_id", "revision", "state", "type"}
 	rowOptional = []string{"create_time", "modify_time", "last_use_time", "name", "username", "email", "urls", "folder_id", "folder",
 		"shares", "access", "alias", "alias_status", "risk", "reuse_group", "excluded"}
 	itemOptional = append(append([]string{}, rowOptional...), "note", "password", "totp", "holder", "number", "expiry", "cvv", "pin",
@@ -261,6 +261,7 @@ func row(r any, req *contract.PortRequest, c *contract.Contract, rich bool) cont
 	row := rowObj(r)
 	within(row, rowRequired, rowOptional)
 	check(refText(row.Values["share_id"]) && refText(row.Values["item_id"]) && isInt(row.Values["revision"]))
+	checkPairID(row)
 	state := stateOf(row.Values["state"], c)
 	typeName, ok := asStr(row.Values["type"])
 	check(ok)
@@ -291,6 +292,12 @@ func row(r any, req *contract.PortRequest, c *contract.Contract, rich bool) cont
 		}
 	}
 	return rec
+}
+
+// checkPairID: the item's `id` is its share id and item id joined by a slash, as the backend prints it.
+func checkPairID(o obj) {
+	id, ok := asStr(o.Values["id"])
+	check(ok && id == o.Values["share_id"].(string)+"/"+o.Values["item_id"].(string))
 }
 
 func urlList(o obj) []string {
@@ -345,6 +352,7 @@ func parseItem(stdout []byte, req *contract.PortRequest) obj {
 	doc := loadJSON(stdout)
 	within(doc, rowRequired, itemOptional)
 	check(refText(doc.Values["share_id"]) && refText(doc.Values["item_id"]) && isStr(doc.Values["type"]) && isInt(doc.Values["state"]))
+	checkPairID(doc)
 	for _, n := range []string{"password", "note"} {
 		if v, ok := get(doc, n); ok {
 			check(isStr(v))

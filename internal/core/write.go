@@ -55,7 +55,45 @@ func (c *Core) write(operation string, req *request, snap config.Snapshot, k *co
 		// the share nor the vault of that id, so the binding is labelled as the request's, not as provider-proved.
 		extra["item_id"], extra["vault"], extra["binding"] = *res.ItemID, req.vault, "requested"
 	}
+	if res != nil && res.FieldStates != nil && triple != OK {
+		if t, ch := partialWrite(res, creating, req, extra); ch == "partial" {
+			triple, change = t, ch
+			extra["change"] = change
+		}
+	}
 	return c.receipt(operation, triple, extra), nil
+}
+
+// partialWrite is the receipt of a write that took several backend calls and did not complete: each field as written, not written
+// or uncertain (never a value), the item's id when the item exists, and change "partial" when anything is known to have been written (else the triple and change stay what the failed call proved).
+func partialWrite(res *contract.PortResult, creating bool, req *request, extra Receipt) (Triple, string) {
+	fields := make(map[string]any, len(res.FieldStates))
+	written := false
+	for selector, state := range res.FieldStates {
+		switch state {
+		case contract.FieldWritten:
+			written = true
+		case contract.FieldNotWritten:
+		default:
+			state = contract.FieldUncertain
+		}
+		fields[selector] = state
+	}
+	extra["fields"] = fields
+	id := req.itemID
+	if creating && res.ItemID != nil && opaqueID(*res.ItemID) {
+		id, written = *res.ItemID, true
+	}
+	if id != "" {
+		extra["item_id"], extra["vault"] = id, req.vault
+		if creating {
+			extra["binding"] = "requested"
+		}
+	}
+	if written {
+		return UncertainWrite, "partial"
+	}
+	return Triple{}, ""
 }
 
 // dispatchWrite is the one write-capable port call. From here the port has been called. Only a valid result that says dispatch

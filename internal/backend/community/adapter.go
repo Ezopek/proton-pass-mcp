@@ -26,9 +26,9 @@ var (
 		"contact_create": {"alias.contact_create"},
 		"mailbox_set":    {"alias.set_mailbox"},
 	}
-	// core selector -> frame name
-	createFrames = []struct{ selector, frame string }{{"login.username", "username"}, {"login.email", "email"},
-		{"login.password", "password"}, {"note.body", "note"}}
+	// the fields of a write, in the order they are written, by core selector
+	writeFields = []struct{ selector, field string }{{"login.password", "password"}, {"login.username", "username"},
+		{"login.email", "email"}, {"note.body", "note"}}
 	loginSelectors = map[string]bool{"login.username": true, "login.email": true, "login.password": true, "login.totp": true}
 )
 
@@ -87,8 +87,9 @@ func (a *Adapter) Execute(req contract.PortRequest) contract.PortResult {
 type plan struct {
 	main      []string
 	preflight []string
-	stdin     []byte
-	kind      string // "" = none
+	creating  bool         // a create or update: the calls are built from title, kind and fields, one value each
+	fields    []fieldValue // in the order they are written; the values leave this struct only on a call's stdin
+	kind      string       // "" = none
 	key       string
 	state     int // 0 = none
 	prefix    string
@@ -255,6 +256,25 @@ func planAlias(r *contract.PortRequest) (*plan, error) {
 	return &p, err
 }
 
+// fieldValue is one value of a write: its core selector, the backend's name for it and the value itself.
+type fieldValue struct{ selector, name, value string }
+
+// orderedFields checks every value that is given (an empty one counts as given only when keepEmpty) and returns them in write order.
+func orderedFields(fields map[string]string, keepEmpty bool) ([]fieldValue, error) {
+	var out []fieldValue
+	for _, wf := range writeFields {
+		v, ok := fields[wf.selector]
+		if !ok || (v == "" && !keepEmpty) {
+			continue
+		}
+		if err := CheckValue(wf.field, v); err != nil {
+			return nil, err
+		}
+		out = append(out, fieldValue{wf.selector, wf.field, v})
+	}
+	return out, nil
+}
+
 func planCreate(r *contract.PortRequest) (*plan, error) {
 	bad := errors.New("refused")
 	kind := map[string]string{"create.login": "login", "create.note": "note"}[sel(r)]
@@ -270,23 +290,18 @@ func planCreate(r *contract.PortRequest) (*plan, error) {
 			return nil, bad
 		}
 	}
-	frames := map[string]string{} // an empty value is "not given"
-	for _, cf := range createFrames {
-		if v := r.Fields[cf.selector]; v != "" {
-			frames[cf.frame] = v
-		}
-	}
-	argv, err := BuildCreateArgv(r.Executable, kind, r.ShareID, *r.Title, len(frames) > 0)
+	fields, err := orderedFields(r.Fields, false) // an empty value is "not given"
 	if err != nil {
 		return nil, err
 	}
-	p := &plan{main: argv, kind: kind}
-	if len(frames) > 0 {
-		if p.stdin, err = EncodeFrames(frames); err != nil {
-			return nil, err
-		}
+	name := ""
+	if len(fields) > 0 {
+		name = fields[0].name
 	}
-	return p, nil
+	if _, err := BuildCreateArgv(r.Executable, kind, r.ShareID, *r.Title, name); err != nil { // the title must fit its token
+		return nil, err
+	}
+	return &plan{creating: true, kind: kind, fields: fields}, nil
 }
 
 func planUpdate(r *contract.PortRequest) (*plan, error) {
@@ -301,30 +316,26 @@ func planUpdate(r *contract.PortRequest) (*plan, error) {
 	if kind == "" || !r.Contract.Operations[sel(r)] || len(r.Fields) == 0 || r.ItemID == nil {
 		return nil, bad
 	}
-	frames := map[string]string{}
-	for sl, v := range r.Fields {
+	for sl := range r.Fields {
 		if !contains(allowed, sl) {
 			return nil, bad
 		}
-		for _, cf := range createFrames {
-			if cf.selector == sl {
-				frames[cf.frame] = v
-			}
-		}
 	}
-	stdin, err := EncodeFrames(frames)
+	fields, err := orderedFields(r.Fields, true) // an empty value of an update is refused by CheckValue
 	if err != nil {
 		return nil, err
 	}
-	main, err := BuildUpdateArgv(r.Executable, r.ShareID, *r.ItemID)
-	if err != nil {
+	if _, err := BuildUpdateArgv(r.Executable, r.ShareID, *r.ItemID, fields[0].name); err != nil {
 		return nil, err
 	}
 	pre, err := BuildGetArgv(r.Executable, r.ShareID, *r.ItemID)
-	return &plan{main: main, stdin: stdin, kind: kind, preflight: pre}, err
+	return &plan{kind: kind, fields: fields, preflight: pre}, err
 }
 
-var errNotOutcome = errors.New("not a process outcome")
+var (
+	errNotOutcome = errors.New("not a process outcome")
+	errBudget     = errors.New("budget gone")
+)
 
 // run starts one process within the deadline. A runner that panics or returns an impossible
 // outcome is an error; the caller decides what that means for the step it was running.
@@ -385,6 +396,147 @@ func errorClass(out contract.ProcessOutcome, k *contract.Contract) *string {
 	return nil
 }
 
+// write runs a create or an update: one backend call per value, each carrying that one value on its stdin. A create with values
+// is `items create` with the first value, then `items update` of the new item for each other one; an update is one `items update`
+// per value. One deadline covers the whole sequence. A sequence that does not complete reports each field as written, not written
+// or uncertain (and the new item's id), and no value.
+func (a *Adapter) write(r *contract.PortRequest, p *plan, deadline time.Time) contract.PortResult {
+	calls := len(p.fields)
+	if p.creating && calls == 0 {
+		calls = 1
+	}
+	var states map[string]string
+	if len(p.fields) > 1 {
+		states = make(map[string]string, len(p.fields))
+		for _, f := range p.fields {
+			states[f.selector] = contract.FieldNotWritten
+		}
+	}
+	itemID := ""
+	if r.ItemID != nil {
+		itemID = *r.ItemID
+	}
+	var last contract.ProcessOutcome
+	for i := 0; i < calls; i++ {
+		var f *fieldValue
+		if i < len(p.fields) {
+			f = &p.fields[i]
+		}
+		create := p.creating && i == 0
+		var (
+			argv  []string
+			stdin []byte
+			err   error
+			name  string
+		)
+		if f != nil {
+			name, stdin = f.name, SecretStdin(f.value)
+		}
+		if create {
+			argv, err = BuildCreateArgv(r.Executable, p.kind, r.ShareID, *r.Title, name)
+		} else {
+			argv, err = BuildUpdateArgv(r.Executable, r.ShareID, itemID, name)
+		}
+		if err != nil {
+			return a.stopped(failed(contract.SpawnFailed, false, 0, 0), i, states, itemID, p.creating)
+		}
+		out, _, state, res := a.call(r, argv, deadline, stdin)
+		if res == nil {
+			action, want := "updated", itemID
+			if create {
+				action, want = "created", ""
+			}
+			st, id := ParseMutation(out.Stdout, action, r.ShareID, want)
+			if st != MutationID { // only the producer's own result object, matching the request, proves the write
+				u := failed(contract.Exited, out.Contained, len(out.Stdout), len(out.Stderr))
+				res, state = &u, contract.FieldUncertain
+			} else if create {
+				itemID = id
+			}
+		}
+		if res != nil {
+			if f != nil && states != nil {
+				states[f.selector] = state
+			}
+			return a.stopped(*res, i, states, itemID, p.creating)
+		}
+		if f != nil && states != nil {
+			states[f.selector] = contract.FieldWritten
+		}
+		last = out
+	}
+	res := contract.PortResult{Completion: contract.QualifiedSuccess, Termination: contract.Exited, Contained: last.Contained,
+		ConsumedStdout: len(last.Stdout), ConsumedStderr: len(last.Stderr), Dispatch: contract.Started}
+	if p.creating {
+		res.ItemID = &itemID
+	}
+	return res
+}
+
+// stopped is the result of a sequence that ended at call number i: res as the failing call ended, with the field states of a
+// sequence of several calls and, for a create whose item exists, its id.
+func (a *Adapter) stopped(res contract.PortResult, i int, states map[string]string, itemID string, creating bool) contract.PortResult {
+	res.Dispatch = contract.Started
+	if i > 0 && res.Termination == contract.SpawnFailed {
+		res.Termination = contract.Timeout // an earlier call may have written: never "not started"
+	}
+	res.FieldStates = states
+	if creating && itemID != "" {
+		res.ItemID = &itemID
+	}
+	return res
+}
+
+// call runs one write call. A nil result means the call exited 0 within its limits and proved nothing more yet; otherwise it is the
+// failure and state is what that proves about the call's field: not written when the backend's own error class proves no change,
+// uncertain for anything else that started the process, and not written when the budget was gone before it started.
+func (a *Adapter) call(r *contract.PortRequest, argv []string, deadline time.Time, stdin []byte) (out contract.ProcessOutcome,
+	spec contract.ProcessSpec, state string, res *contract.PortResult) {
+	gone := func() (contract.ProcessOutcome, contract.ProcessSpec, string, *contract.PortResult) {
+		f := failed(contract.SpawnFailed, false, 0, 0)
+		return out, spec, contract.FieldNotWritten, &f
+	}
+	if time.Until(deadline) <= 0 {
+		return gone()
+	}
+	var err error
+	func() {
+		defer func() {
+			if v := recover(); v != nil {
+				if _, ok := v.(stop); !ok {
+					panic(v)
+				}
+				err = errBudget
+			}
+		}()
+		out, spec, err = a.run(r, argv, r.StdoutBudget, deadline, stdin)
+	}()
+	if err == errBudget {
+		return gone()
+	}
+	if err != nil { // a runner that panicked or returned an impossible outcome: the call may have run
+		f := failed(contract.Timeout, false, 0, 0)
+		return out, spec, contract.FieldUncertain, &f
+	}
+	if early := ended(out, spec, r.Contract, len(stdin) > 0); early != nil {
+		state = contract.FieldUncertain
+		if early.Termination == contract.SpawnFailed || (early.ErrorClass != nil && provesNoChange(r.Contract, *early.ErrorClass)) {
+			state = contract.FieldNotWritten
+		}
+		return out, spec, state, early
+	}
+	return out, spec, contract.FieldWritten, nil
+}
+
+func provesNoChange(k *contract.Contract, id string) bool {
+	for _, ec := range k.ErrorClasses {
+		if ec.ClassID == id {
+			return ec.ProvesNoChange
+		}
+	}
+	return false
+}
+
 func (a *Adapter) execute(r *contract.PortRequest) (res contract.PortResult) {
 	writing := writeRoles[r.Role]
 	p, err := a.plan(r)
@@ -403,6 +555,9 @@ func (a *Adapter) execute(r *contract.PortRequest) (res contract.PortResult) {
 	}()
 	if pre := a.before(r, p, deadline, writing); pre != nil {
 		return *pre
+	}
+	if p.main == nil {
+		return a.write(r, p, deadline)
 	}
 	return a.main(r, p, deadline, writing)
 }
@@ -451,11 +606,11 @@ func (a *Adapter) main(r *contract.PortRequest, p *plan, deadline time.Time, wri
 			}
 		}
 	}()
-	out, spec, err := a.run(r, p.main, r.StdoutBudget, deadline, p.stdin)
+	out, spec, err := a.run(r, p.main, r.StdoutBudget, deadline, nil)
 	if err != nil {
 		return lost()
 	}
-	if early := ended(out, spec, r.Contract, len(p.stdin) > 0); early != nil {
+	if early := ended(out, spec, r.Contract, false); early != nil {
 		return *early
 	}
 	return parse(r, p, out)
@@ -565,15 +720,11 @@ func parse(r *contract.PortRequest, p *plan, out contract.ProcessOutcome) contra
 		res.Value, res.ItemID = AliasCreated{Address: address}, &id
 	default:
 		itemID := ""
-		if r.Role != "create" && r.ItemID != nil {
+		if r.ItemID != nil {
 			itemID = *r.ItemID
 		}
-		state, id := ParseMutation(out.Stdout, mutationActions[r.Role], r.ShareID, itemID)
-		if state != MutationID { // only the producer's own result object, matching the request, proves the write
-			return unproved()
-		}
-		if r.Role == "create" {
-			res.ItemID = &id
+		if state, _ := ParseMutation(out.Stdout, mutationActions[r.Role], r.ShareID, itemID); state != MutationID {
+			return unproved() // only the producer's own result object, matching the request, proves the write
 		}
 	}
 	if err != nil {

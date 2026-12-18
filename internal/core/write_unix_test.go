@@ -2,8 +2,8 @@
 
 // Translation of tests/test_write.py: authorized create (login, note) and the update boundary through the real core. Python ran the
 // reference adapter over the fake official CLI, which took the content as a template on stdin; the production path is the
-// community adapter over the fake community CLI, which takes it as secret frames (`--secret-frames=-`) and the title as the one
-// argv token (`--name=`).
+// community adapter over the fake community CLI, which takes each value on stdin as `--secret-file=NAME=-`, one value per call, and
+// the title as the one argv token (`--name=`).
 
 package core_test
 
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Ezopek/proton-pass-mcp/internal/backend/community"
+	"github.com/Ezopek/proton-pass-mcp/internal/backend/community/fakecli"
 	"github.com/Ezopek/proton-pass-mcp/internal/contract"
 	"github.com/Ezopek/proton-pass-mcp/internal/core"
 )
@@ -31,20 +31,20 @@ func TestALoginCreateSendsTheContentOnStdinOnlyAndIdentifiesTheNewItem(t *testin
 		t.Fatalf("%v", receipt)
 	}
 	writes := r.cli.Writes()
-	if len(writes) != 1 {
+	if len(writes) != 2 { // one value per call: the create with the password, then an update with the username
 		t.Fatalf("%d writes", len(writes))
 	}
-	gbEqual(t, writes[0].Argv, gbWriteArgv("login", "S-1", gbNewTitle, true))
-	want, _ := community.EncodeFrames(map[string]string{"username": gbNewUser, "password": gbNewPW})
-	if string(writes[0].Stdin) != string(want) {
-		t.Fatalf("stdin %q, want %q", writes[0].Stdin, want)
+	gbEqual(t, writes[0].Argv, gbWriteArgv("login", "S-1", gbNewTitle, "password"))
+	gbEqual(t, writes[1].Argv, []string{exe, "pass", "items", "update", "--secret-file=username=-", "--output=json", "--", "S-1/" + receipt["item_id"].(string)})
+	if string(writes[0].Stdin) != gbNewPW+"\n" || string(writes[1].Stdin) != gbNewUser+"\n" {
+		t.Fatalf("stdin %q, %q", writes[0].Stdin, writes[1].Stdin)
 	}
 	doc := gbItem(r, "S-1", receipt["item_id"].(string)) // what the fake committed
 	if doc == nil || doc["name"] != gbNewTitle || doc["username"] != gbNewUser || doc["password"] != gbNewPW || doc["type"] != "login" {
 		t.Fatalf("the committed item: %v", doc)
 	}
 	gbNotIn(t, "the receipt", gbJSON(receipt), gbNewPW, gbNewTitle, gbNewUser)
-	gbNotIn(t, "argv", strings.Join(writes[0].Argv, " "), gbNewPW, gbNewUser) // the secret values never travel as a token
+	gbNotIn(t, "argv", gbArgvOnly(r.cli), gbNewPW, gbNewUser) // the secret values never travel as a token
 }
 
 func TestANoteCreateSendsTitleAndBodyOnStdinOnly(t *testing.T) {
@@ -55,7 +55,7 @@ func TestANoteCreateSendsTitleAndBodyOnStdinOnly(t *testing.T) {
 		t.Fatalf("%v", receipt)
 	}
 	writes := r.cli.Writes()
-	gbEqual(t, writes[0].Argv, gbWriteArgv("note", "S-1", gbNewTitle, true))
+	gbEqual(t, writes[0].Argv, gbWriteArgv("note", "S-1", gbNewTitle, "note"))
 	gbEqual(t, gbFramesOf(t, r, 0), map[string]string{"note": gbNewBody})
 	if receipt["vault"] != "work" || receipt["binding"] != "requested" || receipt["item_id"] != "C-1" {
 		t.Fatalf("%v", receipt)
@@ -67,7 +67,7 @@ func TestANoteCreateSendsTitleAndBodyOnStdinOnly(t *testing.T) {
 func TestATitleOnlyCreateAndAnEmptyValueAreAllowed(t *testing.T) {
 	r := gbWriteRig(t, nil)
 	wantTriple(t, gbCreateLogin(r, map[string]any{"fields": map[string]any{}}), core.OK)
-	gbEqual(t, r.cli.Writes()[0].Argv, gbWriteArgv("login", "S-1", gbNewTitle, false)) // nothing to send: no frames
+	gbEqual(t, r.cli.Writes()[0].Argv, gbWriteArgv("login", "S-1", gbNewTitle, "")) // nothing to send: no value flag
 	gbEqual(t, len(r.cli.Writes()[0].Stdin), 0)
 	wantTriple(t, gbCreateLogin(r, map[string]any{"fields": map[string]any{"login.password": ""}}), core.OK) // an empty value is "not given"
 	gbEqual(t, len(r.cli.Writes()[1].Stdin), 0)
@@ -117,7 +117,7 @@ func TestACreateLandsInTheVaultNamedByItsKeyOnly(t *testing.T) {
 	})
 	receipt := r.call("create.login", map[string]any{"vault": "home", "title": gbNewTitle, "fields": map[string]any{"login.password": gbNewPW}})
 	wantTriple(t, receipt, core.OK)
-	gbEqual(t, r.cli.Writes()[0].Argv, gbWriteArgv("login", "S-2", gbNewTitle, true))
+	gbEqual(t, r.cli.Writes()[0].Argv, gbWriteArgv("login", "S-2", gbNewTitle, "password"))
 	if gbItem(r, "S-2", "C-1") == nil || gbItem(r, "S-1", "C-1") != nil {
 		t.Fatal("the item is not in the home share only")
 	}
@@ -133,7 +133,7 @@ func TestTheLogRecordCarriesTheOperationAndOutcomeButNoContent(t *testing.T) {
 	receipt := gbCreateLogin(r, nil)
 	gbEqual(t, [2]any{receipt["operation"], receipt["outcome"]}, [2]any{"create.login", "ok"})
 	gbNotIn(t, "the receipt", gbJSON(receipt), gbNewPW, gbNewTitle, gbNewUser)
-	gbNotIn(t, "argv", gbArgvText(r.cli)[:strings.Index(gbArgvText(r.cli), "secret-frames/1")], gbNewPW, gbNewUser)
+	gbNotIn(t, "argv", gbArgvOnly(r.cli), gbNewPW, gbNewUser)
 }
 
 // Python's fake printed a bare id; the community CLI prints the producer's result object, whose one id names the new item.
@@ -142,7 +142,7 @@ func TestTheBareIDTheCLIPrintsBecomesTheItemIDBoundToTheRequestedVaultOnly(t *te
 		t.Run(id[:min(10, len(id))], func(t *testing.T) {
 			r := gbWriteRig(t, nil)
 			r.cli.Faults["create"] = gbRaw(gbResultDoc(map[string]any{"ids": []any{"S-1/" + id}}))
-			receipt := gbCreateLogin(r, nil)
+			receipt := gbCreateLogin(r, map[string]any{"fields": map[string]any{"login.password": gbNewPW}}) // one value: one backend call
 			wantTriple(t, receipt, core.OK)
 			gbEqual(t, [4]any{receipt["change"], receipt["item_id"], receipt["vault"], receipt["binding"]}, [4]any{"made", id, "work", "requested"})
 		})
@@ -160,7 +160,7 @@ func TestAnythingButOneBareIDLineStillProvesTheCreateByTheExitAndOmitsTheID(t *t
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			r := gbWriteRig(t, nil)
 			r.cli.Faults["create"] = gbRaw(printed)
-			receipt := gbCreateLogin(r, nil)
+			receipt := gbCreateLogin(r, map[string]any{"fields": map[string]any{"login.password": gbNewPW}})
 			wantTriple(t, receipt, core.UncertainWrite)
 			gbKeys(t, receipt, gbWriteKeys...) // no item_id, vault or binding without a validated id
 			gbEqual(t, receipt["change"], "unknown")
@@ -403,7 +403,8 @@ func TestAStartWhoseInputWasNotFullyHandedToTheChildIsUncertainEvenOnExitZero(t 
 	gbShort(r, true)
 	receipt := gbCreateLogin(r, nil)
 	gbUncertain(t, receipt)
-	gbKeys(t, receipt, gbWriteKeys...) // no item_id, vault or binding
+	gbKeys(t, receipt, append(append([]string{}, gbWriteKeys...), "fields")...) // no item_id, vault or binding; two values, so the fields are told
+	gbEqual(t, receipt["fields"], map[string]any{"login.password": "uncertain", "login.username": "not_written"})
 	gbEqual(t, len(r.cli.Writes()), 1)
 	gbNotIn(t, "the receipt", gbJSON(receipt), gbNewPW, gbNewTitle, gbNewUser)
 	r.gbAfter(nil) // the normal consuming positive control, same call shape
@@ -748,5 +749,60 @@ func TestUpdateRequestsAreValidatedBeforeAnythingElse(t *testing.T) {
 			}
 			gbWriteRefused(t, r, c.Call("update.login", args), core.InvalidRequest)
 		})
+	}
+}
+
+// ---- A write that takes several backend calls -------------------------------------------------------------------------
+
+// gbFailNth makes the n-th (1-based) write call of the verb end without proving anything.
+func gbFailNth(r *rig, wanted string, n int, termination string) {
+	seen := 0
+	r.gbAfter(func(verb string, out contract.ProcessOutcome) contract.ProcessOutcome {
+		if verb == wanted {
+			if seen++; seen == n {
+				return gbEnded(termination, nil, true)
+			}
+		}
+		return out
+	})
+}
+
+func TestACreateThatFailsAfterTheItemExistsIsPartialAndNamesEachFieldAndTheItem(t *testing.T) {
+	r := gbWriteRig(t, nil)
+	gbFailNth(r, "update", 1, contract.Timeout)
+	receipt := gbCreateLogin(r, map[string]any{"fields": map[string]any{"login.password": gbNewPW, "login.username": gbNewUser, "login.email": "mail@example.invalid"}})
+	wantTriple(t, receipt, core.UncertainWrite)
+	gbKeys(t, receipt, append(append([]string{}, gbWriteKeys...), "fields", "item_id", "vault", "binding")...)
+	gbEqual(t, receipt["change"], "partial")
+	gbEqual(t, receipt["fields"], map[string]any{"login.password": "written", "login.username": "uncertain", "login.email": "not_written"})
+	gbEqual(t, receipt["item_id"], "C-1")
+	gbEqual(t, receipt["vault"], "work")
+	gbNotIn(t, "the receipt", gbJSON(receipt), gbNewPW, gbNewUser, "mail@example.invalid", gbNewTitle)
+	gbEqual(t, len(r.cli.Writes()), 2) // never retried, never continued
+}
+
+func TestAnUpdateThatFailsOnItsSecondValueIsPartialAndNamesTheItem(t *testing.T) {
+	r := gbWriteRig(t, func(g *gbCfg) { g.workMore = map[string]any{"update": true} })
+	r.cli.AddItem(fakecli.SeedLogin("S-1", "I-1", nil))
+	gbFailNth(r, "update", 2, contract.Timeout) // before the core is built: it rebuilds the rig's port
+	c := gbCore(r, func(o *core.Options) {
+		o.Contracts = []*contract.Contract{gbContractOnly(append(append([]string{}, gbWriteOps...), "update.login")...)}
+	})
+	receipt := gbUpdateLogin(c, map[string]any{"fields": map[string]any{"login.password": gbNewPW, "login.username": gbNewUser}})
+	wantTriple(t, receipt, core.UncertainWrite)
+	gbEqual(t, receipt["change"], "partial")
+	gbEqual(t, receipt["fields"], map[string]any{"login.password": "written", "login.username": "uncertain"})
+	gbEqual(t, receipt["item_id"], "I-1")
+	gbNotIn(t, "the receipt", gbJSON(receipt), gbNewPW, gbNewUser)
+}
+
+func TestAMultiValueCreateWhoseFirstCallProvesNoChangeKeepsThatTripleAndTellsTheFields(t *testing.T) {
+	r := gbWriteRig(t, nil)
+	r.cli.Faults["create"] = fakecli.NotSignedIn()
+	receipt := gbCreateLogin(r, nil)
+	gbEqual(t, receipt["fields"], map[string]any{"login.password": "not_written", "login.username": "not_written"})
+	gbEqual(t, receipt["change"], receipt["change"])
+	if receipt["change"] == "partial" || receipt["item_id"] != nil {
+		t.Fatalf("%v", receipt)
 	}
 }

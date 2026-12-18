@@ -259,7 +259,7 @@ func TestTheListingCarriesTitlesAndAliasFactsAndTheFillListingTheSnapshot(t *tes
 
 func TestAVaultMappingMismatchStopsDiscoveryBeforeAnyListing(t *testing.T) {
 	g := newRig(t)
-	g.cli.Vaults[0]["share_id"] = "S-9"
+	g.cli.Vaults[0]["id"] = "S-9"
 	res := g.do("discovery")
 	if res.Completion != contract.ScopeMismatch || len(res.Records) != 0 {
 		t.Fatalf("%+v", res)
@@ -283,37 +283,66 @@ func TestARowOfAnotherShareIsReportedAsItIsAndTrashedItemsAreNotInvented(t *test
 
 // -- creates --------------------------------------------------------------------------------------------------
 
+// valuesOf is the one value a write call carries, by field name (none for a call without a `--secret-file`); the call must carry at
+// most one value, always on stdin.
+func valuesOf(t *testing.T, c fakecli.Call) map[string]string {
+	t.Helper()
+	files := fakecli.SecretFiles(c.Argv)
+	out := map[string]string{}
+	if len(files) == 0 {
+		if len(c.Stdin) != 0 {
+			t.Fatalf("stdin without a value flag: %q", c.Argv)
+		}
+		return out
+	}
+	name, ok := strings.CutSuffix(files[0], "=-")
+	v, read := fakecli.ReadSecret(c.Stdin)
+	if len(files) != 1 || !ok || !read || string(c.Stdin) != v+"\n" {
+		t.Fatalf("not one value and exactly its line feed on stdin: %q", c.Argv)
+	}
+	out[name] = v
+	return out
+}
+
 func writeOnce(t *testing.T, g *rig) (fakecli.Call, map[string]string) {
 	t.Helper()
 	w := g.cli.Writes()
 	if len(w) != 1 {
 		t.Fatalf("%d writes", len(w))
 	}
-	return w[0], fakecli.ReadFrames(w[0].Stdin)
+	return w[0], valuesOf(t, w[0])
 }
 
-func TestALoginCreateSendsPasswordAndUsernameOnStdinAsExactFramesAndReturnsTheId(t *testing.T) {
+// writeVerbs are the verbs of the write calls, in order.
+func writeVerbs(g *rig) []string {
+	var out []string
+	for _, w := range g.cli.Writes() {
+		out = append(out, fakecli.Verb(w.Argv))
+	}
+	return out
+}
+
+func TestALoginCreateWithTwoValuesIsACreateWithThePasswordThenAnUpdateWithTheUsernameAndReturnsTheId(t *testing.T) {
 	g := newRig(t)
 	res := g.create("login", "New login", map[string]string{"login.username": "u@example.invalid", "login.password": trickyPassword})
-	if !isOK(res) || res.ItemID == nil || *res.ItemID != "C-1" || res.Dispatch != contract.Started {
+	if !isOK(res) || res.ItemID == nil || *res.ItemID != "C-1" || res.Dispatch != contract.Started || res.FieldStates != nil {
 		t.Fatalf("%+v", res)
 	}
-	w, frames := writeOnce(t, g)
-	if len(frames) != 2 || frames["password"] != trickyPassword || frames["username"] != "u@example.invalid" {
-		t.Fatalf("%q", frames)
+	w := g.cli.Writes()
+	if len(w) != 2 {
+		t.Fatalf("%d writes", len(w))
 	}
-	found := false
-	for _, a := range w.Argv {
-		found = found || a == "--name=New login"
-		if strings.HasPrefix(a, "--username") {
-			t.Fatal("the username is an argv token")
-		}
+	eqStrings(t, writeVerbs(g), []string{"create", "update"})
+	eqStrings(t, w[0].Argv, []string{exe, "pass", "items", "create", "--type=login", "--vault=S-1", "--name=New login", "--secret-file=password=-", "--output=json"})
+	eqStrings(t, w[1].Argv, []string{exe, "pass", "items", "update", "--secret-file=username=-", "--output=json", "--", "S-1/C-1"})
+	if v := valuesOf(t, w[0]); len(v) != 1 || v["password"] != trickyPassword {
+		t.Fatalf("%q", v)
 	}
-	if !found {
-		t.Fatalf("%q", w.Argv)
+	if v := valuesOf(t, w[1]); len(v) != 1 || v["username"] != "u@example.invalid" {
+		t.Fatalf("%q", v)
 	}
 	stored := g.cli.Items[fakecli.Ref{"S-1", "C-1"}]
-	if stored["password"] != trickyPassword || stored["name"] != "New login" || stored["type"] != "login" {
+	if stored["password"] != trickyPassword || stored["username"] != "u@example.invalid" || stored["name"] != "New login" || stored["type"] != "login" {
 		t.Fatalf("%v", stored)
 	}
 	g.checkNoSecretInArgv(trickyPassword)
@@ -340,7 +369,7 @@ func TestACreateWithoutSecretValuesSendsNoStdinAtAll(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	w, _ := writeOnce(t, g)
-	if len(w.Stdin) != 0 || contains(w.Argv, "--secret-frames=-") {
+	if len(w.Stdin) != 0 || len(fakecli.SecretFiles(w.Argv)) != 0 {
 		t.Fatalf("%q %q", w.Argv, w.Stdin)
 	}
 }
@@ -433,7 +462,7 @@ func TestAnExplicitlyEmptyCreateValueIsTheSameItemAsAnAbsentOneAndNothingIsDropp
 			t.Fatalf("%v", stored)
 		}
 		w, _ := writeOnce(t, g)
-		if len(w.Stdin) != 0 || contains(w.Argv, "--secret-frames=-") {
+		if len(w.Stdin) != 0 || len(fakecli.SecretFiles(w.Argv)) != 0 {
 			t.Fatalf("%q", w.Argv)
 		}
 	}
@@ -443,18 +472,20 @@ func TestAnExplicitlyEmptyCreateValueIsTheSameItemAsAnAbsentOneAndNothingIsDropp
 	}
 }
 
-func TestAWhitespaceOnlySecretIsNotEmptyAndIsSentExactly(t *testing.T) {
-	g := newRig(t)
-	if res := g.create("login", "T", map[string]string{"login.password": " \n\t"}); !isOK(res) {
-		t.Fatalf("%+v", res)
-	}
-	_, frames := writeOnce(t, g)
-	if len(frames) != 1 || frames["password"] != " \n\t" {
-		t.Fatalf("%q", frames)
-	}
-	res := g.create("note", "T", map[string]string{"note.body": "\n"})
-	if g.cli.Items[fakecli.Ref{"S-1", *res.ItemID}]["note"] != "\n" {
-		t.Fatal("the note was trimmed")
+func TestAWhitespaceOnlyValueOrOneEndingInALoneCarriageReturnIsRefusedBeforeAnyProcess(t *testing.T) {
+	for name, v := range map[string]string{"spaces": "   ", "line feed": "\n", "tab": " \n\t", "lone CR": "secret\r", "NBSP": "\u00a0"} {
+		for _, kind := range []string{"login", "note"} {
+			g := newRig(t)
+			sel := "login.password"
+			if kind == "note" {
+				sel = "note.body"
+			}
+			res := g.create(kind, "T", map[string]string{sel: v})
+			if !isNotStarted(res) || len(g.cli.Calls) != 0 {
+				t.Fatalf("%s %s: %+v", name, kind, res)
+			}
+			noLeak(t, res, v)
+		}
 	}
 }
 
@@ -553,7 +584,8 @@ func TestWhatTheBackendDoesNotEditIsRefusedBeforeAnyProcessStarts(t *testing.T) 
 		kind, id string
 		fields   map[string]string
 	}{
-		"empty password": {"login", "L-1", map[string]string{"login.password": ""}}, "empty note": {"note", "N-1", map[string]string{"note.body": ""}},
+		"empty password": {"login", "L-1", map[string]string{"login.password": ""}}, "blank password": {"login", "L-1", map[string]string{"login.password": " \t"}},
+		"lone CR note": {"note", "N-1", map[string]string{"note.body": "x\r"}}, "empty note": {"note", "N-1", map[string]string{"note.body": ""}},
 		"totp":                  {"login", "L-1", map[string]string{"login.password": pw, "login.totp": "x"}},
 		"invalid utf-8":         {"login", "L-1", map[string]string{"login.password": pw + "\xed\xa0\x80"}},
 		"login field on a note": {"note", "N-1", map[string]string{"login.username": "u"}},

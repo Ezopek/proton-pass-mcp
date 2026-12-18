@@ -253,7 +253,7 @@ func dscEveryState(f *fakecli.Fake, share string) contract.ProcessOutcome {
 	rows := []map[string]any{}
 	for _, ref := range refs {
 		doc := f.Items[ref]
-		row := map[string]any{"share_id": ref[0], "item_id": ref[1], "revision": doc["revision"], "state": doc["state"], "type": doc["type"]}
+		row := map[string]any{"id": ref[0] + "/" + ref[1], "share_id": ref[0], "item_id": ref[1], "revision": doc["revision"], "state": doc["state"], "type": doc["type"]}
 		if name, ok := doc["name"]; ok {
 			row["name"] = name
 		}
@@ -279,9 +279,14 @@ func dscJSONOut(v any) contract.ProcessOutcome {
 
 // dscRow is one row of a listing as the CLI prints it (a login named t, active); over replaces keys.
 func dscRow(id, share string, over map[string]any) map[string]any {
-	row := map[string]any{"share_id": share, "item_id": id, "revision": 3, "state": 1, "type": "login", "name": "t"}
+	row := map[string]any{"id": share + "/" + id, "share_id": share, "item_id": id, "revision": 3, "state": 1, "type": "login", "name": "t"}
 	for k, v := range over {
 		row[k] = v
+	}
+	if _, set := over["id"]; !set { // a row that names another share or item is that row's id, as the backend prints it
+		share, _ := row["share_id"].(string)
+		item, _ := row["item_id"].(string)
+		row["id"] = share + "/" + item
 	}
 	return row
 }
