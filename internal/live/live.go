@@ -1,5 +1,5 @@
 // Package live is the host boundary of the core: the evidence-bound capability contract of the
-// community backend (the fork release v5.6.0-ezop.2), the pin of its binary, and the lazy port that
+// community backend (the upstream release v5.8.1), the pin of its binary, and the lazy port that
 // builds one runner and one adapter per (executable, session directory) and hands the core's requests
 // to the adapter.
 //
@@ -22,15 +22,15 @@ import (
 )
 
 // CommunityBackend is the one setting value that binds the community contract and port.
-const CommunityBackend = "community-proton-cli-v5.6.0-ezop.2"
+const CommunityBackend = "community-proton-cli-v5.8.1"
 
 // WarningText is the one fixed, valueless warning for a setting that was not applied.
 const WarningText = "live_backend not applied"
 
 // CommunityPin is the SHA-256 of the raw linux/amd64 release asset `proton-cli_linux_amd64`, from the
-// verification record of the fork release. It is the same value as the lock's binary hash for that
+// release's checksums.txt. It is the same value as the lock's binary hash for that
 // platform (a test checks it); it is not the digest of the archive.
-const CommunityPin = "178f848cbefde5721798607d7431f22b7460c16884abe31db9536b8f9dc43746"
+const CommunityPin = "84f208e5c978e30bb2c39f1bd4d5a350615cedfd37f16bc466eb66c340c3c3aa"
 
 // PlatformPin is the binary hash for this process's platform: the constant for Linux, the lock's value
 // for another one. A platform with no pin gets an empty one, which no runner accepts.
@@ -46,7 +46,7 @@ func PlatformPin() string {
 }
 
 // CommunityHost is the host identity `proton --version` reports.
-var CommunityHost = contract.HostIdentity{Product: "proton-cli", Version: "5.6.0-ezop.2"}
+var CommunityHost = contract.HostIdentity{Product: "proton-cli", Version: "5.8.1"}
 
 // PinFor returns the binary hash the lock pins for a platform ("os/arch").
 func PinFor(platform string) (string, error) {
@@ -73,7 +73,7 @@ func set(names ...string) map[string]bool {
 // There are no error classes, so every failed write start is an unproved write.
 func CommunityContract() *contract.Contract {
 	return &contract.Contract{
-		ID:           "community-proton-cli-v5.6.0-ezop.2-v3",
+		ID:           "community-proton-cli-v5.8.1-v1",
 		SessionTypes: set("user"),
 		HostPin:      CommunityHost,
 		PlatformPin:  contract.PlatformPin(),
@@ -85,7 +85,7 @@ func CommunityContract() *contract.Contract {
 		StateMap:           map[string]string{"Active": "active", "Trashed": "trashed"},
 		CoveredStates:      set("active"),
 		RestrictionsProved: true,
-		// the backend's answer with no saved session (the same for every `pass` command, checked on v5.6.0-ezop.2)
+		// the backend's answer with no saved session (the same for every `pass` command, checked on v5.8.1)
 		ErrorClasses: []contract.ErrorClass{{ClassID: "not_signed_in", Category: "session", ExitCode: 2, ProvesNoChange: true,
 			StderrExact: []byte("Error: You are not signed in.\nTry:   proton account login\n")}},
 	}

@@ -44,20 +44,20 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "fork=$(jq -er '.repo' backend.lock.json)"
+            echo "repo=$(jq -er '.repo' backend.lock.json)"
             echo "tag=$(jq -er '.tag' backend.lock.json)"
             echo "sha256=$(jq -er '.platforms["linux/amd64"].binary_sha256' backend.lock.json)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Download the pinned binary and check its SHA-256
         env:
-          FORK: ${{ steps.pin.outputs.fork }}
+          REPO: ${{ steps.pin.outputs.repo }}
           TAG: ${{ steps.pin.outputs.tag }}
           SHA256: ${{ steps.pin.outputs.sha256 }}
         run: |
           set -euo pipefail
           dir=$(mktemp -d "$RUNNER_TEMP/pinned.XXXXXX")
-          gh release download "$TAG" --repo "$FORK" --pattern proton-cli_linux_amd64 --dir "$dir" < /dev/null
+          gh release download "$TAG" --repo "$REPO" --pattern proton-cli_linux_amd64 --dir "$dir" < /dev/null
           echo "$SHA256  $dir/proton-cli_linux_amd64" | sha256sum --check -
           echo "BINARY=$dir/proton-cli_linux_amd64" >> "$GITHUB_ENV"
 
@@ -68,12 +68,12 @@ jobs:
           go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" \
             -mode=binary -format json "$BINARY" > "$RUNNER_TEMP/govulncheck.json"
 
-      - name: Read the latest upstream release (not a draft or pre-release)
+      - name: Read the latest release of the pinned repository (not a draft or pre-release)
         env:
-          UPSTREAM: roman-16/proton-cli
+          REPO: ${{ steps.pin.outputs.repo }}
         run: |
           set -euo pipefail
-          gh api "repos/$UPSTREAM/releases/latest" > "$RUNNER_TEMP/release.json"
+          gh api "repos/$REPO/releases/latest" > "$RUNNER_TEMP/release.json"
           jq -er '.tag_name | select(. != "")' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/latest-tag"
           jq -er '.html_url | select(. != "")' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/latest-url"
 
@@ -93,8 +93,8 @@ jobs:
           open=false
           rm -f "$RUNNER_TEMP/comment.md"
           [ -s "$RUNNER_TEMP/issue-number" ] && open=true
-          # The latest upstream release is compared with the upstream base of the pinned fork tag (v5.6.0-ezop.2 -> v5.6.0).
-          pinned=$(jq -er '.tag | sub("-ezop\\.[0-9]+$"; "")' backend.lock.json)
+          # The latest upstream release is compared with the pinned tag.
+          pinned=$(jq -er '.tag' backend.lock.json)
           go run ./tools/backendwatch \
             --pinned-tag "$pinned" \
             --latest-tag "$(cat "$RUNNER_TEMP/latest-tag")" \
