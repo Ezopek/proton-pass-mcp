@@ -111,6 +111,9 @@ func (c *Core) dispatchWrite(pr *contract.PortRequest, k *contract.Contract) (re
 // writeTriple is (triple, change). An outcome is proved only by the write process itself exiting within its limits.
 func writeTriple(res *contract.PortResult, pr *contract.PortRequest, k *contract.Contract) (Triple, string) {
 	if res.Dispatch == contract.NotStarted {
+		if res.Completion == contract.InvalidValue {
+			return InvalidRequest, "none" // a value the backend would refuse or misread: the request is wrong, retrying it cannot work
+		}
 		return UpstreamUnavailable, "none"
 	}
 	over := res.ConsumedStdout > pr.StdoutBudget || res.ConsumedStderr > pr.StderrBudget

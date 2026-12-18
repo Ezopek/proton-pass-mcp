@@ -541,7 +541,12 @@ func (a *Adapter) execute(r *contract.PortRequest) (res contract.PortResult) {
 	writing := writeRoles[r.Role]
 	p, err := a.plan(r)
 	if err != nil {
-		return failed(contract.SpawnFailed, false, 0, 0)
+		res := failed(contract.SpawnFailed, false, 0, 0)
+		var ev *ErrValue
+		if errors.As(err, &ev) { // the error names the field; the result carries no text
+			res.Completion = contract.InvalidValue
+		}
+		return res
 	}
 	deadline := time.Now().Add(r.Remaining)
 	defer func() { // a stop panic is the one way a step ends the whole operation

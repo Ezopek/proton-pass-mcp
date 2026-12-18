@@ -72,7 +72,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
 - update login / note: vault check, then an `items get` of the target (identity and type must fit), then one `items update --secret-file=FIELD=-`
   per field named, in the same fixed order: any non-empty subset of `login.password`, `login.username`, `login.email` for a login, or `note.body`
   for a note. Everything else on the item is left to the CLI's update, which edits only the named fields.
-- **Value rules**, applied before any backend process starts (the refusal names the field, never the value): a value that is only white space
+- **Value rules**, applied before any backend process starts (the internal error names the field, never the value; the receipt is `invalid_request`, `change` `none`): a value that is only white space
   (the backend's own rule, Go's `strings.TrimSpace`; an empty value of an update included) is refused, and so is a value that ends in a lone carriage
   return (the backend drops one `\r` together with the line feed that ends stdin, so the value would be stored without it), a value that is not valid UTF-8 and one longer than 1 MiB - 1 byte
   (the value and its line feed fill the runner's 1 MiB stdin limit). A value that ends in `\r\n` or `\n` is sent whole: the backend removes only the last line feed. An empty
