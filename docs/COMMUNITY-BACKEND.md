@@ -1,29 +1,29 @@
-# Community proton-cli backend (pinned release v5.8.1, contract v3)
+# Community proton-cli backend (pinned release v5.10.1, contract v3)
 
 The adopted backend, behind the same Core, permissions and receipts. Three kinds of evidence are kept apart in this document: the
 **source reading** of the release and the **offline tests** (fake CLIs; these describe what the code is built to do), the account-free
 checks of the released binary (2026-12-17, "Observed checks"), and the **live observations** against the dedicated Proton
-development account ("Live observations": 2026-11-16 for the earlier fork release v5.1.0-ezop.3, 2026-11-29 and 2026-12-17 for the earlier fork releases v5.6.0-ezop.1 and v5.6.0-ezop.2; the run for this release, v5.8.1, is the acceptance run sheet of the pull request that pinned it, and is not recorded here until it is run). Statements marked "source" below were written before the live runs and were not all rewritten;
+development account ("Live observations": 2026-11-16 for the earlier fork release v5.1.0-ezop.3, 2026-11-29 and 2026-12-17 for the earlier fork releases v5.6.0-ezop.1 and v5.6.0-ezop.2; the run for this release, v5.10.1, is the acceptance run sheet of the pull request that pinned it, and is not recorded here until it is run). Statements marked "source" below were written before the live runs and were not all rewritten;
 the live sections say which of them a run confirmed, and for which release. The MCP server (see the [README](../README.md)) uses this backend and no other. The community CLI is used because the official `pass-cli` (2.5.1 to 2.8.1) accepts new values for item updates only in argv, which would put secrets on the command line; every permission stays off until the configuration file turns it on.
 The server has twenty-one tools (see [tools.md](tools.md)): the Core's operations below are what they run, one to one, except `run_with_secret` (a read followed by a command) and `login` (the browser fill, which uses the three `fill` steps).
 The live observations below were made on a dedicated Proton development account with synthetic data, never on a personal account.
 
 ## What it drives
 
-The community `proton pass ...` CLI, upstream release **`v5.8.1`** of roman-16/proton-cli (tag commit
-`a63b31df0bb86b1fdac2ff036eb12911abc652d9`, built with go1.27.5 and `golang.org/x/net` v0.65.0), on the four locked platforms. Until `v0.2.1` the server ran
+The community `proton pass ...` CLI, upstream release **`v5.10.1`** of roman-16/proton-cli (tag commit
+`0636a884a7e92cfc85e053ec6c9560349414b83d`, built with go1.27.5 and `golang.org/x/net` v0.65.0), on the four locked platforms. Until `v0.2.1` the server ran
 a fork of it (`Ezopek/proton-cli`, `v5.6.0-ezop.2`); the fork is no longer used, and the sections below that describe it are history. The release is identified
 by `backend.lock.json` (repository, tag, and per platform the archive and executable SHA-256) and by one code constant, `live.CommunityPin`: the SHA-256 of the
-executable of linux/amd64, `84f208e5c978e30bb2c39f1bd4d5a350615cedfd37f16bc466eb66c340c3c3aa` (equal to the lock's value, and to the line `proton-cli_linux_amd64` of
-the release's `checksums.txt`). Provenance of the pin: the four archive and four executable hashes were checked on 2026-12-18 against upstream's
+executable of linux/amd64, `ec514b6b7c21a914c6aac585732d619cd0b51796a79fb76283d67a948254c49b` (equal to the lock's value, and to the line `proton-cli_linux_amd64` of
+the release's `checksums.txt`). Provenance of the pin: the four archive and four executable hashes were checked on 2026-12-21 against upstream's
 `checksums.txt` (the three `tar.gz` archives, the `zip` and the raw executables of linux and darwin and the Windows `.exe` listed there) and against the archives downloaded into new empty directories
 (the executables extracted from them have the hashes of the lock; the Windows archive also holds a launcher, `proton-cli.exe`, which the lock never names). Upstream's
 signature of `checksums.txt` (`checksums.txt.sig`) is **not** checked, by the operator's decision (2026-12-18): the hashes in the lock, reviewed in the pull request that
-pinned them, are the main protection, and a hash that does not match makes the server refuse to run the file. The pin is NOT the digest of the `.tar.gz` archive (`5a4c820da0bbb69233a057a8c3acc52ffa5110ed3950d35b4d0f7dd0cbfc311b`).
+pinned them, are the main protection, and a hash that does not match makes the server refuse to run the file. The pin is NOT the digest of the `.tar.gz` archive (`8f99873cc97515a0edbe05bb619b91f985e6a39123a89315df8ef4795dbe88d8`).
 
 ## Enabling
 
-The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.8.1`. There is no server option or configuration key that selects another
+The server always builds its core for this backend: the server calls `live.BuildCore` with the setting `live.CommunityBackend`, which is `community-proton-cli-v5.10.1`. There is no server option or configuration key that selects another
 backend or that names the binary by a hash. The configuration file (`--config`, default `~/.config/proton-pass-mcp/config.json`) names the
 executable in `session.executable`; a missing or invalid file fails closed (`capability_disabled`) and every permission is off until the file
 turns it on. Every call checks the
@@ -45,7 +45,7 @@ operator has already logged in (the server never logs in; the CLI writes its own
   contract. `coverage.complete` is true, and `not_found` / unique `found` are real, only when the
   answer is NOT marked partial: no `has_more`, no `limited`, no non-zero `skipped`, and a `total` equal to the rows. **An answer with no rows and
   none of those marks is a complete empty listing** (the earlier contract v2, for the unpinned scratch build, called every empty answer unknown; that is history). Reason
-  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, tag `a63b31d`; re-read for v5.8.1 in "Contract review of v5.8.1" below): a vault whose share keys or
+  it is safe with this pinned producer (`service/pass/items.go` `itemsFull`, tag `a63b31d`; re-read for v5.10.1 in "Contract review of v5.10.1" below): a vault whose share keys or
   item pages cannot be read is no longer left out silently; it is counted in `skipped` (kind vault, which hides), and `skipped` is omitted from the
   envelope only when zero. So an unreadable vault is a non-zero `skipped`, hence `incomplete/coverage_unknown` with the rows seen still shown.
   A malformed envelope is refused (`schema_mismatch`), and a row of another share is a scope failure (`scope_denied`), empty or not.
@@ -198,6 +198,56 @@ operator has already logged in (the server never logs in; the CLI writes its own
   `upstream_unavailable`, with one exception: the backend's "not signed in" answer (exit 2, `Error: You are not signed in.`) is
   `session_unavailable` on every tool.
 - Not shown (updated 2026-11-16): the live run above showed a real create, read, update, trash and restore. Still not shown: consent-policy prompts of the CLI, non-ASCII ids, session renewal, or any other CLI build.
+
+## Contract review of v5.10.1 (written in the pin pull request, 2026-12-21)
+
+What was compared: the source of upstream tag `v5.10.1` (commit `0636a884a7e92cfc85e053ec6c9560349414b83d`), its `CHANGELOG.md` for `5.9.0`, `5.10.0` and `5.10.1`, and the
+binary of the tag (next section), against what this server relies on and against the review of v5.8.1 below, which still holds for everything not named here.
+Source reading, not an account: the live run of this release is the acceptance run sheet. Line numbers are those of the tag.
+
+- **Release and hashes.** `checksums.txt` of the release lists the archives `proton-cli_5.10.1_{darwin_amd64,darwin_arm64,linux_amd64}.tar.gz`,
+  `proton-cli_5.10.1_windows_amd64.zip` and the raw executables; the lock's eight hashes equal it and the downloaded archives (each in its own new, empty directory; the executables extracted from the archives have the hashes of the lock).
+  Upstream's signature of `checksums.txt` is not checked (see "What it drives").
+- **Listing completeness, JSON shapes, flags.** The changelog of `5.9.0` to `5.10.1` names no change to the shapes of `vaults list`, `items list`, `items get`, `trash list`, `settings mailboxes list`, `aliases` or
+  the write results (`action`, `count`, `dry_run`, `kind`, `ids`, `name`, `type`, `alias`), and none to `--limit`, `--vault` or the listing envelope; the parsers and the completeness rule of "Coverage (contract v3)" are unchanged.
+  `items create --help` and `items update --help` of the binary list the same flags as for v5.8.1.
+- **`--secret-file`.** Unchanged: `NAME=FILE`, `-` is stdin, one trailing line feed dropped, a blank value refused, at most one field reading stdin (the binary refuses two `=-` with exit 1). The server only ever passes `--secret-file=NAME=-`
+  (`internal/backend/community/argv.go`, `SecretFlag`), never a path.
+- **Sign-in.** No change in the changelog. `account login`/`account logout` are read again through `--help` (below); `account logout` has one new refusal, item 3.
+
+The five upstream changes, each checked against the source at the tag:
+
+1. **Exit `9` instead of `5` (breaking): does not change the server, covered by a test.** `errs.ExitUnconfirmed = 9` (`internal/errs/errs.go:41`), returned by `proton.unconfirmed` (`internal/proton/errors.go:55`, applied at `internal/proton/client.go:386`) for a non-repeatable request whose network error was reached or whose HTTP status is 5xx. The server's one error class is exit `2` with the exact "not signed in" text (`live.CommunityContract`, `ErrorClasses`); every other exit code, `5` and `9` alike, is `failed` and the write is reported as uncertain, never as `change: none` and never as done, and is never retried (`internal/backend/community/adapter.go`, `ended`). Test: `internal/backend/community/exit9_test.go` runs exit `9` for create, update, trash, restore, alias create, alias enable and disable, contact create and the alias mailbox change, and asserts an uncertain result and exactly one write call.
+2. **Confirmation policy also asks for `send`, `reply`, `forward` and every `create` (breaking): no server call can stop at a prompt.** The server sets `PROTON_NO_INPUT=1` (`internal/backend/community/argv.go`, `Environment`; `internal/ui/prompt.go:31`, `CanPrompt`), so a command that would ask is refused at once with exit 1 and a "needs confirmation" text (`internal/cli/kit/consent.go:82`, `internal/cli/kit/invoke.go:335`), before it writes; it never waits. The child's environment has no `PROTON_CONFIRM` (read at `internal/config/config.go:466`) and no `PROTON_CONFIG` (`internal/config/config.go:137`); a policy can only come from a file the operator wrote in the session directory, and then the result is an uncertain write, once (test: `TestARefusalToAskUnderAConfirmationPolicyIsAnUncertainCreateCalledOnce`). The server does not pass `--yes` and has no reason to.
+3. **`items list --risk compromised` exit 5; sign-out refuses while another run indexes: neither touches the server.** The server never passes `--risk` (its parser only knows `risk` as a field name of a row, `internal/backend/community/parse.go`). The sign-out refusal is `Forget` in `internal/app/app.go:299` (exit 4, "Another run is indexing for this profile."); the server runs `account logout` only from `proton-pass-mcp logout`, which runs the backend on the operator's terminal (`internal/interactive`, `runBackend`), so the refusal is shown to the operator there and is no tool answer; the pass commands the server runs do not index (indexing is mail, drive and calendar, `internal/service/*/index.go`).
+4. **Downloaded and exported files get the folder's default permissions: does not affect the server.** The change is `localfile.fresh` (`internal/localfile/mode_unix.go:25-46`, mode of a new file in that folder, 0o644 by default), used by downloads and exports (`internal/cli/pass/export.go`). The server never runs `pass export`, a download or any command that writes a file (`ArgvAllowed` in `internal/backend/community/argv.go` admits only the listed pass verbs), and `--secret-file` is only read from stdin (`=-`), never from a path.
+5. **`drive sync`, `--upload-limit`/`--download-limit` (also config keys), `drive sync watch` fix: nothing new from the environment, isolation unchanged.** `drive sync` is Drive and not in the server's verb list. The limits are flags and config keys (`internal/config/config.go:343`, `resolveLimit`) and `internal/bandwidth` reads no environment variable; the only variables the tag reads for configuration are `PROTON_CONFIG`, `PROTON_PROFILE`, `PROTON_LOG_LEVEL`, `PROTON_CONFIRM`, `PROTON_API_URL` and `PROTON_VERIFIED`, none of which the server's child has (the environment is exactly the session variables and four constants, `TestTheChildEnvironmentIsTheSessionDirectoryAndFixedConstantsOnly`). A config file in the session directory could cap a transfer; a pass call moves no file, so it changes nothing.
+
+What the upgrade adds that the server can use (the product rule of 2026-12-11): nothing in the 5.9.0 to 5.10.1 changelog is about Pass items, vaults, aliases or `--secret-file`. The exit `9` signal is useful but not used: the server's contract has one error class, and giving an uncertain write a separate outcome would change an output shape, so it is not built (see the pull request).
+
+## Observed checks of the released binary v5.10.1 (2026-12-21, no account)
+
+Binary: the executable of the archive `proton-cli_5.10.1_linux_amd64.tar.gz` of release `v5.10.1`, downloaded into a new empty directory and extracted into another; SHA-256
+`ec514b6b7c21a914c6aac585732d619cd0b51796a79fb76283d67a948254c49b` = the lock = `checksums.txt` = `live.CommunityPin`. Run with an empty temporary `HOME` and `XDG_CONFIG_HOME`, `PROTON_NO_INPUT=1`,
+`PROTON_NO_LOG=1`, `PROTON_NO_UPDATE_CHECK=1` and stdin from `/dev/null` or one synthetic line. Observed, with the binary's own words:
+
+| Command | Observed |
+|---|---|
+| `go version -m` | `go1.27.5`; `golang.org/x/net v0.65.0`; module `github.com/roman-16/proton-cli v1.11.1-0.20261220163531-0636a884a7e9`; `-X github.com/roman-16/proton-cli/internal/cli.version=5.10.1` |
+| `proton version` | `Version: 5.10.1`, `Go: go1.27.5`, `Platform: linux/amd64`, `Revision: 0636a884a7e9` (the version string is what `live.CommunityHost` carries) |
+| `pass items create --help`, `pass items update --help` | list `--secret-file stringArray` ("Read a secret field from a file, as NAME=FILE; - is stdin (repeatable)"); `update` also lists `--mailbox stringArray` |
+| `proton --help` | the global flags now include `--confirm` (env `PROTON_CONFIRM`), `--download-limit`, `--upload-limit`, `--no-input` (env `PROTON_NO_INPUT`) and `-y, --yes` |
+| `pass items create --type=note --vault=S-1 --name=T --secret-file=note=- --output=json`, `pass items update --secret-file=password=- --output=json -- S-1/L-1` (one synthetic line on stdin) | the shapes parse; no session: exit 2, stdout empty, stderr `Error: You are not signed in.` / `Try:   proton account login` |
+| `pass items update --secret-file=password=- --secret-file=username=- --output=json -- S-1/L-1` | exit 1: `--secret-file password=- and --secret-file username=- both read standard input, which can only be read once.` |
+| `pass vaults list`, `pass items list --vault=S-1 --limit=0`, `pass trash list --vault=S-1`, `pass settings mailboxes list --limit=0` (each with `--output=json`) | no session: exit 2, stdout empty, the same two stderr lines (the contract's one error class matches exactly them) |
+| `account logout --help` | "Sign out, ending the session at Proton and removing it from this machine"; `--local` keeps the session valid at Proton; `--all` |
+
+`govulncheck -mode=binary` was not run for this review; the weekly check (below) runs it against the pinned binary and opens an issue on a finding.
+They show nothing about any JSON the binary prints for an account.
+
+## History: the review of the earlier pinned release v5.8.1
+
+The two sections below are dated history of the release pinned until this one; they say nothing about `v5.10.1`.
 
 ## Contract review of v5.8.1 (written in the pin pull request, 2026-12-18)
 
@@ -423,7 +473,7 @@ those two docs are not changed in this release.
 
 The workflow `.github/workflows/backend-watch.yml` runs every Monday and on request (`workflow_dispatch`); it has no pull request or push
 trigger. It reads the pinned repository, release and the SHA-256 of the Linux binary from `backend.lock.json`, downloads the asset `proton-cli_linux_amd64` of that release with the default `GITHUB_TOKEN` and stops, scanning
-nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the pinned tag (above `v5.8.1`) with the latest release of the pinned repository; "newer" means a higher version. The decision code is
+nothing, when its SHA-256 is not the pin. It then runs `govulncheck -mode=binary` on the verified binary and compares the pinned tag (above `v5.10.1`) with the latest release of the pinned repository; "newer" means a higher version. The decision code is
 `tools/backendwatch`, tested by its own Go tests.
 
 It reports through one issue of this repository with the fixed title "Pinned backend: newer release or known vulnerability" (no label). When
@@ -442,7 +492,7 @@ A new binary is never accepted by an operator-supplied hash. A new release needs
 archive and executable hashes of the four platforms in `backend.lock.json`, taken from the release's `checksums.txt` and the downloaded archives (each in its own new, empty directory;
 upstream's `checksums.txt.sig` is not checked, the lock is the protection); replaces `live.CommunityPin`, the backend value, the host
 identity and the contract id; and **reviews the contract** (listing completeness, flags, JSON shapes, the `--secret-file` rules, sign-in) against that release in a section like
-"Contract review of v5.8.1" above, with the account-free checks of its binary, and updates these documents. Until that merges, the server refuses any other file.
+"Contract review of v5.10.1" above, with the account-free checks of its binary, and updates these documents. Until that merges, the server refuses any other file.
 
 ## Offline and live boundary
 
