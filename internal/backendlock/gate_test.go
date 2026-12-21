@@ -597,7 +597,7 @@ func TestTheEmbeddedLockIsUsableByTheGate(t *testing.T) {
 	g := Gate{Lock: lock, Platform: "linux/amd64", Probe: probe}
 	r := check(t, g, writeBinary(t, goodBinary)) // not the real binary
 	wantFail(t, r, ReasonChecksumMismatch)
-	if r.ExpectedSHA256 != lock.Platforms["linux/amd64"].BinarySHA256 || r.ExpectedVersion != "5.8.1" {
+	if r.ExpectedSHA256 != lock.Platforms["linux/amd64"].BinarySHA256 || r.ExpectedVersion != "5.10.1" {
 		t.Fatalf("expectation from the embedded lock: %+v", r)
 	}
 	if len(probe.paths) != 0 {
