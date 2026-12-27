@@ -1351,3 +1351,24 @@ func TestTheButtonWordsAreEnglishOnlyAndWholeWords(t *testing.T) {
 		t.Error("words are compared whole")
 	}
 }
+
+func TestTheInspectionHasASecondPassForACodeStepOverTheOldSignInForm(t *testing.T) {
+	js := fill.InspectJS
+	for _, word := range []string{"inert", `"aria-hidden") === "true"`, "dialog:modal", `"aria-modal") === "true"`, "elementFromPoint", "label.control === el",
+		"function attempt(skip)", "again.otp && (again.one || again.formless)"} {
+		if !strings.Contains(js, word) {
+			t.Errorf("the inspection lacks %q", word)
+		}
+	}
+	// the "behind the dialog" predicate is used only inside the branch that runs after a first result of neither one form nor no form
+	branch := strings.Index(js, "if (res.found.length && !res.one && !(res.formless && res.found.length > 0))")
+	if branch < 0 || strings.Count(js, "visible(el) && behind(el, open)") != 1 || strings.Index(js, "visible(el) && behind(el, open)") < branch {
+		t.Error("the second pass is not behind the condition of a refusal")
+	}
+	// the write and the final check are the same scripts: only the inspection changed
+	for _, name := range []string{"inert", "elementFromPoint"} {
+		if strings.Contains(fill.WriteJS, name) || strings.Contains(fill.ClearJS, name) {
+			t.Errorf("%s leaked into the write or the final check", name)
+		}
+	}
+}

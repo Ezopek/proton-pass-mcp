@@ -19,7 +19,10 @@
 //     inspection reads location.origin of the top document, finds the username, password and code fields and returns the origin, which
 //     fields exist, whether they all sit in one <form> that has requestSubmit and whether that form's action has the page's origin, or
 //     whether none of them has a form owner (formless), nothing else. Another origin than the requested one, or an action on another
-//     origin: origin_changed, nothing written, no secret asked for. Fields partly in a form: form_not_submittable.
+//     origin: origin_changed, nothing written, no secret asked for. Fields partly in a form, or in several forms: form_not_submittable,
+//     except when the page puts the old fields behind a code step: if the first search ends neither in one form nor in no form, the
+//     search runs once more without the fields that are inert, aria-hidden, outside an open modal or covered at their centre; that
+//     result stands only when it holds the code field and has one of the two accepted shapes, else the first result and its refusal stand.
 //  5. core.Call("fill", ...) with that origin: it selects the login (exact origin), checks the snapshot and returns the secrets to this
 //     process only. It refuses before anything is typed, so a form is never filled in part.
 //  6. One Runtime.callFunctionOn in the same isolated world context writes the values and submits the form. The script itself checks

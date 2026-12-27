@@ -16,7 +16,9 @@ function (nonce) {/*CODE_RULES*//*DOM*/
       if (all[i].shadowRoot) walk(all[i].shadowRoot);
     }
   })(document);
-  var vis = inputs.filter(visible);
+  // one whole field search over the visible fields that are not in skip; the second pass of the code-step rule below runs it again
+  function attempt(skip) {
+  var vis = inputs.filter(function (el) { return skip.indexOf(el) < 0 && visible(el); });
   function ac(el) { return acOf(el); }
   var coded = vis.filter(hasCodeHint);
   // a username-only step: a text/email field whose name or id has a whole token that says identifier, and that is no search field
@@ -68,7 +70,7 @@ function (nonce) {/*CODE_RULES*//*DOM*/
   function flush() { if (run.length) runs.push(run); run = []; }
   inputs.forEach(function (el) {
     if (el.type === "hidden") return;
-    var ok = visible(el) && later(el) && boxMember(el);
+    var ok = skip.indexOf(el) < 0 && visible(el) && later(el) && boxMember(el);
     if (ok && run.length && ownerOf(run[0]) !== ownerOf(el)) flush();
     if (ok) run.push(el); else flush();
   });
@@ -151,20 +153,68 @@ function (nonce) {/*CODE_RULES*//*DOM*/
     formless = every.every(noOwner);  // an owned login field beside secret fields without owner: a page half in a form
     if (formless && hit && every.every(function (el) { return inside(hit.region, el); })) button = hit.button;
   }
-  st.els = { username: user, password: pass, otp: otp };
-  st.boxes = boxes;
-  st.formless = formless;
-  st.button = button;
   // submittable: every field found is in one <form> that can requestSubmit (an identifier-only step is its single field)
   var found = [user, pass].concat(boxes || [otp]).filter(Boolean);
   var form = found.length ? ownerOf(found[0]) : null;
   var one = !!form && typeof form.requestSubmit === "function" && found.every(function (el) { return ownerOf(el) === form; });
+  return { user: user, pass: pass, otp: otp, boxes: boxes, button: button, found: found, form: form, one: one, formless: formless };
+  }
+  // a page whose code step opens over the old sign-in form: the first search found fields but neither one form nor no form. Then the fields
+  // the page itself puts behind the dialog (inert, aria-hidden, outside an open modal, or covered at their centre) are left out and the
+  // search runs once more. Its result stands only when it has the code field and a shape accepted today.
+  function modals() {
+    var out = [];
+    (function walk(root) {
+      var all = root.querySelectorAll("*");
+      for (var i = 0; i < all.length; i++) {
+        var m = false;
+        try { m = all[i].matches("dialog:modal"); } catch (e) { m = false; }
+        if (m || (all[i].getAttribute("aria-modal") === "true" && all[i].getClientRects().length > 0)) out.push(all[i]);
+        if (all[i].shadowRoot) walk(all[i].shadowRoot);
+      }
+    })(document);
+    return out;
+  }
+  function topAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    while (el && el.shadowRoot) {
+      var inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
+    return el;
+  }
+  function behind(el, open) {
+    for (var n = el; n; n = up(n)) {
+      if (n.nodeType === 1 && (n.hasAttribute("inert") || n.getAttribute("aria-hidden") === "true")) return true;
+    }
+    if (open.some(function (m) { return !inside(m, el); })) return true;
+    var r = el.getClientRects()[0], x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;  // no evidence outside the window
+    var top = topAt(x, y);
+    if (top === el) return false;
+    var label = top && top.closest ? top.closest("label") : null;
+    return !(label && label.control === el);
+  }
+  var res = attempt([]);
+  if (res.found.length && !res.one && !(res.formless && res.found.length > 0)) {
+    var open = modals(), skip = inputs.filter(function (el) { return visible(el) && behind(el, open); });
+    if (skip.length) {
+      var again = attempt(skip);
+      if (again.otp && (again.one || again.formless)) res = again;
+    }
+  }
+  st.els = { username: res.user, password: res.pass, otp: res.otp };
+  st.boxes = res.boxes;
+  st.formless = res.formless;
+  st.button = res.button;
   // the form's target must have the page's origin: the prototype getter (not form.action, which a field named "action" shadows) gives the resolved URL
   var same = true;
+  var form = res.form;
   if (form) {
     try { same = new URL(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form)).origin === location.origin; }
     catch (e) { same = false; }
   }
-  return { origin: location.origin, fields: { username: !!user, password: !!pass, otp: !!otp }, form: one, action: same,
-           formless: formless && found.length > 0 };
+  return { origin: location.origin, fields: { username: !!res.user, password: !!res.pass, otp: !!res.otp }, form: res.one, action: same,
+           formless: res.formless && res.found.length > 0 };
 }
