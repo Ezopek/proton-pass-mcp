@@ -16,6 +16,14 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   The tab is the only open page whose main document has that origin; several give `ambiguous_tab` (close the extra tabs; the tool asks the
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
   refused as `origin_changed` and nothing is written.
+  **How the form is submitted.** After the values are typed, the form's only submit button is clicked (a `button` of type `submit`, or with no type,
+  or an `input` of type `submit` or `image`, also one bound with `form=`; a control with a word such as `resend`, `cancel` or `google` is not counted,
+  in any language, and no sign-in word is needed), because some pages react to the click alone. A button that is not yet enabled is waited for up
+  to 1 s. With none or several such buttons, or when the button's `formaction` goes to another origin, the form is submitted with `requestSubmit()`.
+  Either way, a native submission that the page did not cancel is stopped when it goes to another origin (`origin_changed`) or is a GET that would
+  put the password or the code into the URL (`form_not_submittable`). These two can therefore come **after** the values were typed: the password
+  and code fields were then cleared, and nothing was sent. `ok` still means filled and submitted, not signed in; `submitted` says only that the
+  click or `requestSubmit()` was done.
   **The `www` twin (`fill_www`).** Off by default. In a vault with `fill` and `fill_www` on, when no login in any vault with `fill` has exactly the page's
   origin, a login saved for its twin is used: the same scheme and port, with `www.` taken off the host or put in front of it (`https://example.com`
   and `https://www.example.com`; one `www` label only, never `www2.` or `m.`; an IP address has no twin). The exact origin always wins, and
