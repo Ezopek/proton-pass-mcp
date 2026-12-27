@@ -5,9 +5,8 @@ import (
 	"strings"
 )
 
-// The page scripts are copied unchanged from the Python server's browser_fill.py (the same text, so that the page sees the same
-// code in both servers) and assembled the way that module does: the code-field rules are pasted into the inspection and the final
-// check, the DOM helpers into the inspection and the write script.
+// The page scripts are plain JavaScript files in js/, embedded as they are. They are assembled here: the code-field rules are pasted into
+// the inspection and the final check, the DOM helpers into the inspection and the write script.
 //
 //go:embed js/*.js
 var scripts embed.FS
