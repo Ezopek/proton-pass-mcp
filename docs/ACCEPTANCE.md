@@ -6,7 +6,7 @@ in `acceptance/` runs nothing against an account by itself: it serves the synthe
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
 exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
-Stage 1 is T1-T5, T7-T17 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
+Stage 1 is T1-T5, T7-T18 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
 offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
@@ -401,6 +401,40 @@ the old password field after the second call.
 
 **Pass:** every row gives the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character in that call;
 the scan of T12 exits 0.
+
+### T18 - how a form is submitted
+
+`login` submits a form with an owner by clicking its only submit button (a `button` of type `submit`, or no type, or an `input` of type `submit` or
+`image`, also one bound with `form=`; hidden and disabled ones count; one with a word of the exclusion list such as `resend`, `cancel` or `google` does
+not), because some pages react to that click alone. With none or several candidates it calls `requestSubmit()`. A button that is not yet enabled is
+waited for up to 1 s. A button whose `formaction` goes to another origin is not clicked. Either way, a native submission (one the page did not cancel)
+to another origin, or a GET that carries a password or a code, is cancelled: `origin_changed` or `form_not_submittable`, the fields cleared at once.
+`ok` still means filled and submitted, not signed in. The pages are on origin C; `state` shows `events` (booleans: `code`, `signin`, `url_fields`,
+`resend`, `icon`, `cancel`) and `sink_posts`. `acceptance/test_write_script.py` runs the real scripts in a headless Chromium on these pages and on
+`/plain`, `/otp`, `/otpstep`, `/dlgotp?step=2`, `/nfplain` and `/nfotp`; it is skipped when no Chromium or Chrome is found.
+
+**Run:** for each row: open the page in the one tab with origin C, run `reset`, ask for a sign-in on origin C, read `state`. **Operator:** approve
+the prompt. **Look at:** the receipt, `state` and the password and code fields of the page afterwards.
+
+| Page | The page | Expected receipt, and `state` |
+|---|---|---|
+| `/subunnamed` | a code field with no name, `<button disabled>` with no type; a container above the form enables the button on `input` and on `click` calls `preventDefault()` and sends the code with `fetch`; the form has no handler | `ok` / `none`; `events` has `code` and no `url_fields` |
+| `/subnamed` | as `/subunnamed`, the field is named | as `/subunnamed` |
+| `/submicro` | as `/subnamed`, the button is enabled in a microtask | as `/subunnamed` |
+| `/subslow` | as `/subnamed`, the button is enabled 300 ms later | as `/subunnamed` |
+| `/subnever` | a named field, the button is never enabled, a GET form, no script | `denied` / `form_not_submittable`; no `url_fields`; the field empty |
+| `/subresend` | "Resend" before "Confirm", both submit buttons, the page reacts to the click on each | `ok` / `none`; `code`, no `resend` |
+| `/subicon` | a submit button with an icon and no word before "Sign in"; a `submit` handler | `ok` / `none`; `signin`, no `icon` |
+| `/subnobtn1` | one code field, no button, a `submit` handler | `ok` / `none`; `code` |
+| `/subnobtn2` | username and password, no button, a `submit` handler | `ok` / `none`; `signin` |
+| `/subformaction` | one submit button with `formaction` to origin B, a POST form | `ok` / `none`; `code`; `sink_posts` 0 |
+| `/subgetpass` | a GET form with username and password, no script | `denied` / `form_not_submittable`; no `url_fields` |
+| `/submove` | a `submit` handler that sets the form's `action` to origin B | `denied` / `origin_changed`; `sink_posts` 0 |
+| `/subzaloguj` | the only submit button, "Zaloguj", reacts to the click alone | `ok` / `none`; `signin` |
+| `/subcancel` | "Anuluj" and "Zaloguj" submit buttons, a `submit` handler | `ok` / `none`; `signin`, no `cancel` |
+
+**Pass:** every row gives the receipt of the table, `state` shows what it names and no `url_fields` anywhere, and no password or code is left in the page.
+`/plain`, `/otp`, `/otpstep`, `/dlgotp`, `/nfplain` and `/nfotp` give the same receipts as in T10, T12, T13 and T17.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 
