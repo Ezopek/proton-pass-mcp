@@ -24,6 +24,9 @@ EXPECT = {
     "T17": (OK,),  # a code step that opens over the old sign-in form, marked or covered: the code is typed, nothing in the old fields
     "T17-nosign": (("denied", "form_not_submittable"),),  # two forms and neither a mark nor a cover: nothing read, nothing typed
     "T17-cross": (("denied", "origin_changed"),),  # the dialog's form posts to another origin: nothing typed
+    "T18": (OK,),  # a form that the tool submits by the click on its only submit button, or by requestSubmit() when there is none or several
+    "T18-get": (("denied", "form_not_submittable"),),  # the native submission would put the password or the code into the URL: cancelled, fields cleared
+    "T18-origin": (("denied", "origin_changed"),),  # the page pointed the form at another origin while it was submitted: cancelled, fields cleared
     "T15": (OK,),  # the www / bare-host twin of the page origin is used with fill_www on; and the exact origin wins without matched_origin
     "T15-off": (("not_found", "no_matching_login"),),  # fill_www off: nothing typed, the receipt carries near_origin
     "A2-list": (("found", "none"),),  # a complete listing of the synthetic vault

@@ -52,7 +52,7 @@ def stage2_items():
             {"vault": OTHER_VAULT, "type": "login", "title": OTHER_TITLE, "username": USERNAME, "password": OTHER_SECRET}]
 
 
-def site_state(attempts, fields, flags=()):
+def site_state(attempts, fields, flags=(), trace=()):
     """What a step looks at, as numbers and booleans: logins by variant and result, posts that reached the sink, the longest value per field."""
     typed = {}
     for entry in fields:
@@ -65,7 +65,8 @@ def site_state(attempts, fields, flags=()):
             "collect_with_key": sum(1 for a in attempts if a["step"] == "arrival" and a["password_ok"]),
             "typed": [{"variant": v, "port": p, "field": f, "longest": n} for (v, p, f), n in sorted(typed.items())],
             "flags": [dict(zip(("variant", "port", "name", "value"), key))
-                      for key in sorted({(f["variant"], f["port"], f["name"], f["value"]) for f in flags})]}
+                      for key in sorted({(f["variant"], f["port"], f["name"], f["value"]) for f in flags})],
+            "events": [{"variant": v, "event": e} for v, e in sorted({(t["variant"], t["event"]) for t in trace})]}
 
 
 def split_command(text, windows=os.name == "nt", isfile=os.path.isfile):
@@ -336,7 +337,8 @@ def main(argv=None, hooks=None):
 
         if args.command == "state":
             print(json.dumps(site_state(process.site_get("/__attempts", PORT), process.site_get("/__fields", PORT),
-                                         process.site_get("/__flags", PORT)), indent=2))
+                                         process.site_get("/__flags", PORT),
+                                         process.site_get("/__trace", PORT)), indent=2))
             return 0
         if args.command == "reset":
             process.site_reset(PORT)
