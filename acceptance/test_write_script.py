@@ -29,8 +29,10 @@ SUBMITTED = {
     "/subzaloguj": (OK, ["signin"]),  # no sign-in word is needed: the only submit button
     "/subcancel": (OK, ["signin"]),  # two candidates: requestSubmit(), "Anuluj" is not clicked
     # refused: the native submission is cancelled
+    "/subrerender": (OK, ["code"]),  # the button is replaced in a microtask after the input: the click is in the same turn as the choice
     "/subnever": (("blocked", "get"), []),
     "/subgetpass": (("blocked", "get"), []),
+    "/subshadow": (("blocked", "get"), []),  # a form in a shadow root: its submit event is watched from the root
     "/submove": (("blocked", "origin"), []),
 }
 # the pages that already worked: the same result as before

@@ -311,7 +311,7 @@ class Site:
         for value in form.values():
             if totp.verify(KEY, value, self.now(), self.window):
                 code = True
-        by_code = variant in ("subunnamed", "subnamed", "submicro", "subslow", "subnever", "subresend", "subnobtn1", "subformaction")
+        by_code = variant in ("subunnamed", "subnamed", "submicro", "subslow", "subnever", "subresend", "subnobtn1", "subformaction", "subrerender")
         ok = code is True if by_code else user and password
         if ok:
             self.trace.append({"variant": variant, "event": "code" if by_code else "signin"})

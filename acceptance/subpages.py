@@ -18,10 +18,12 @@ clicked (``resend``, ``icon``, ``cancel``); a post to the other origin's ``/sink
   submove       a ``submit`` handler that points the form at the other origin while it is submitted
   subzaloguj    the only submit button, "Zaloguj", the page reacts to the click alone
   subcancel     "Anuluj" and "Zaloguj" submit buttons, a ``submit`` handler
+  subshadow     a GET form with a username and a password inside an open shadow root, no script (a ``submit`` event does not leave the root)
+  subrerender   as ``subnamed`` with an enabled button, but a microtask after each input replaces the button with a new one
 """
 
 SUB = ("subunnamed", "subnamed", "submicro", "subslow", "subnever", "subresend", "subicon", "subnobtn1", "subnobtn2", "subformaction",
-       "subgetpass", "submove", "subzaloguj", "subcancel")
+       "subgetpass", "submove", "subzaloguj", "subcancel", "subshadow", "subrerender")
 SUB_EVENTS = ("resend", "icon", "cancel")  # GET /<variant>/<event>: the page tells the site which control it saw clicked
 
 _SEND = ("function send(body) { fetch('/VARIANT', {method: 'POST', body: body, credentials: 'same-origin'})"
@@ -91,6 +93,14 @@ def page(variant, other, user_field, pass_field):
     elif variant == "subzaloguj":
         form = post + both + '<br><button type="submit">Zaloguj</button></form>'
         body = _script("app.addEventListener('click', function (e) { if (e.target.closest('button')) { e.preventDefault(); send(new URLSearchParams(new FormData(f))); } });")
+    elif variant == "subshadow":
+        form = '<div id="host"></div>'
+        body = ("<script>document.getElementById('host').attachShadow({mode: 'open'}).innerHTML = `<form method=\"get\" action=\"/subshadow\">" +
+                user_field + "<br>" + pass_field + "<br><button type=\"submit\">Sign in</button></form>`;</script>")
+    elif variant == "subrerender":
+        form = '<form id="f">%s<button>Confirm</button></form>' % _code_field(variant)
+        body = _script("app.addEventListener('input', function () { queueMicrotask(function () {"
+                       "var b = f.querySelector('button'), n = document.createElement('button'); n.textContent = 'Confirm'; b.replaceWith(n); }); });" + _CLICK_CODE)
     else:  # subcancel
         form = post + both + '<br><button type="submit" data-act="cancel">Anuluj</button><button type="submit">Zaloguj</button></form>'
         body = _script("app.addEventListener('click', function (e) { var t = e.target.closest('[data-act=cancel]'); if (t) { mark('cancel'); } });" + submit_handler)

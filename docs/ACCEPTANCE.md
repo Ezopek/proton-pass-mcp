@@ -432,6 +432,8 @@ the prompt. **Look at:** the receipt, `state` and the password and code fields o
 | `/submove` | a `submit` handler that sets the form's `action` to origin B | `denied` / `origin_changed`; `sink_posts` 0 |
 | `/subzaloguj` | the only submit button, "Zaloguj", reacts to the click alone | `ok` / `none`; `signin` |
 | `/subcancel` | "Anuluj" and "Zaloguj" submit buttons, a `submit` handler | `ok` / `none`; `signin`, no `cancel` |
+| `/subshadow` | a GET form with username and password inside an open shadow root, no script | `denied` / `form_not_submittable`; no `url_fields` |
+| `/subrerender` | as `/subnamed` with an enabled button, but a microtask after each input replaces the button with a new one | `ok` / `none`; `code` |
 
 **Pass:** every row gives the receipt of the table, `state` shows what it names and no `url_fields` anywhere, and no password or code is left in the page.
 `/plain`, `/otp`, `/otpstep`, `/dlgotp`, `/nfplain` and `/nfotp` give the same receipts as in T10, T12, T13 and T17.
