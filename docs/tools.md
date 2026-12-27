@@ -24,6 +24,12 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   a login for the twin: tell the user to add the page's origin to that item or to turn on `fill_www`. Everything on the page side stays exact:
   the tab, the inspection, a page that moves away, and the form's `action` (a form on `www.` that posts to the bare host, or the reverse, is still
   `origin_changed`).
+  **A code step over the old sign-in form.** When the fields found are in several forms (or partly in none), `login` looks once more without the
+  fields that the page itself puts behind a dialog: a field that is `inert` or `aria-hidden="true"` (or under such an ancestor, a shadow host
+  included), outside an open modal (`<dialog>` shown with `showModal()`, or `aria-modal="true"`), or covered: its centre is in the window and the
+  topmost element there is neither the field nor its label. A field whose centre is outside the window is not excluded. The second result is used
+  only when it contains the code field and all its fields are in one form of the page's origin, or in no form; otherwise the answer stays
+  `form_not_submittable`. Two forms with no mark and no cover are still refused before any secret is read. Nothing is typed into the old fields.
   **Pages without a form.** When none of the fields has a form, the vault's `fill_formless` decides: off, the answer is `form_not_submittable` before
   any secret is read; on, the values are typed and the page is submitted by clicking the one sign-in button around the last field (a button with
   `type=submit`, else one with a sign-in word such as `sign in`, `continue`, `next`, `verify`; never one with `google`, `register`, `forgot`, `show`,
