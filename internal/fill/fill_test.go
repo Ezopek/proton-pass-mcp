@@ -1414,8 +1414,8 @@ func TestTheWriteCallAwaitsThePromiseOfTheScriptAndALostAnswerIsStillUnknown(t *
 
 func TestTheWriteScriptClicksTheOnlySubmitButtonUnderOneGuardAndTheExclusionsAreShared(t *testing.T) {
 	w := fill.WriteJS
-	for _, want := range []string{"!excluded(el)", `window.addEventListener("submit", guard, false)`, `window.removeEventListener("submit", guard, false)`,
-		"button.click()", "form.requestSubmit()", "Date.now() + 1000", "pause(50)"} {
+	for _, want := range []string{"!excluded(el)", `watch.addEventListener("submit", guard, false)`, `watch.removeEventListener("submit", guard, false)`,
+		"button.click()", "form.requestSubmit()", "Date.now() + 1000", "pause(50)", "form.getRootNode()"} {
 		if !strings.Contains(w, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -1423,7 +1423,7 @@ func TestTheWriteScriptClicksTheOnlySubmitButtonUnderOneGuardAndTheExclusionsAre
 	if strings.Contains(fill.InspectJS, "var EXCLUDED") != strings.Contains(w, "var EXCLUDED") {
 		t.Error("both scripts take the list from the shared part")
 	}
-	if strings.Index(w, `window.addEventListener("submit"`) > strings.Index(w, "button.click()") {
+	if strings.Index(w, `watch.addEventListener("submit"`) > strings.Index(w, "button.click()") {
 		t.Error("the listener is added before the click")
 	}
 }

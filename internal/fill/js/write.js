@@ -58,18 +58,10 @@ async function (plan) {/*DOM*/
   }
   function clickable(el) { return visible(el) && el.getAttribute("aria-disabled") !== "true"; }
   function pause(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
-  // the one button to click: the only candidate once it can be clicked (waited for up to 1 s, recounted each time); null: requestSubmit() instead;
-  // false: the form or the origin changed while waiting
-  async function only() {
-    var until = Date.now() + 1000;
-    for (;;) {
-      var list = candidates();
-      if (list.length !== 1) return null;
-      if (clickable(list[0])) return list[0];
-      if (Date.now() >= until) return null;
-      await pause(50);
-      if (location.origin !== plan.origin || !whole()) return false;
-    }
+  // the only candidate if it can be clicked now; null: none or several (requestSubmit() instead); undefined: the only one, not clickable yet
+  function look() {
+    var list = candidates();
+    return list.length !== 1 ? null : clickable(list[0]) ? list[0] : undefined;
   }
   // the origin that a form target (a resolved URL) has; a target that does not parse has none
   function originOf(url) { try { return new URL(url).origin; } catch (e) { return null; } }
@@ -93,11 +85,13 @@ async function (plan) {/*DOM*/
         originOf(Object.getOwnPropertyDescriptor(button.localName === "input" ? HTMLInputElement.prototype : HTMLButtonElement.prototype, "formAction").get.call(button)) !== location.origin) {
       button = null;
     }
-    window.addEventListener("submit", guard, false);
+    // submit does not cross a shadow root: a form in one is watched from its root
+    var root = form.getRootNode(), watch = root.nodeType === 11 ? root : window;
+    watch.addEventListener("submit", guard, false);
     try {
       if (button) button.click(); else form.requestSubmit();
     } finally {
-      window.removeEventListener("submit", guard, false);
+      watch.removeEventListener("submit", guard, false);
     }
     return reason;
   }
@@ -105,8 +99,14 @@ async function (plan) {/*DOM*/
   if (filled.length === kinds.length && whole()) {
     if (!formless) {
       // the form's only submit button is clicked (a page may react to the click alone), else requestSubmit()
-      var button = await only();
-      if (button === false) return { code: "action", filled: filled };  // the form or the origin changed while the button was awaited
+      // no await when the button is ready: a page may re-render in a microtask, and the click must be in the same turn as the choice
+      var button = look(), until = Date.now() + 1000;
+      while (button === undefined) {
+        if (Date.now() >= until) { button = null; break; }
+        await pause(50);
+        if (location.origin !== plan.origin || !whole()) return { code: "action", filled: filled };  // the form or the origin changed while waiting
+        button = look();
+      }
       var reason = send(button, filled.indexOf("password") >= 0 || filled.indexOf("otp") >= 0);
       if (reason) return { code: "blocked", reason: reason };
       submitted = true;
