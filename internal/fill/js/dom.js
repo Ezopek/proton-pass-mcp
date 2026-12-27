@@ -26,3 +26,22 @@
   }
   // a button of the page that may submit it: it has no owner form, is shown and enabled
   function usable(el) { return visible(el) && el.getAttribute("aria-disabled") !== "true" && ownerOf(el) === null; }
+  var EXCLUDED = ["google", "apple", "facebook", "microsoft", "github", "sso", "passkey", "register", "signup", "create", "forgot", "reset", "cancel",
+                  "back", "show", "hide", "toggle", "resend", "send", "pay", "buy", "order", "delete", "remove"];
+  // whole words of the attributes and the text of a control (never a substring); "sign in" and "log in" also as one word
+  function wordsOf(el) {
+    var parts = [];
+    ["id", "name", "class", "aria-label", "title", "value"].forEach(function (a) {
+      var v = el.getAttribute(a);
+      if (v) parts.push(v.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"));
+    });
+    parts.push(el.textContent || "");
+    var words = parts.join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean), out = words.slice();
+    for (var i = 0; i + 1 < words.length; i++) {
+      if ((words[i] === "sign" || words[i] === "log") && (words[i + 1] === "in" || words[i + 1] === "on")) out.push(words[i] + words[i + 1]);
+    }
+    return out;
+  }
+  function inList(list) { return function (w) { return list.indexOf(w) >= 0; }; }
+  // a control with a word of the exclusion list (Google, register, show, cancel, ...): never the button that signs in, whatever its type
+  function excluded(el) { return wordsOf(el).some(inList(EXCLUDED)); }

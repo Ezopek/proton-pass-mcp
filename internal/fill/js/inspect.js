@@ -101,23 +101,6 @@ function (nonce) {/*CODE_RULES*//*DOM*/
   // submits is the one in the area R around the last of them, and the login field of a password step is the one in R (no R: a named one)
   function noOwner(el) { return ownerOf(el) === null; }
   var WORDS = ["login", "signin", "logon", "submit", "continue", "next", "verify", "confirm"];
-  var EXCLUDED = ["google", "apple", "facebook", "microsoft", "github", "sso", "passkey", "register", "signup", "create", "forgot", "reset", "cancel",
-                  "back", "show", "hide", "toggle", "resend", "send", "pay", "buy", "order", "delete", "remove"];
-  // whole words of the attributes and the text of a control (never a substring); "sign in" and "log in" also as one word
-  function wordsOf(el) {
-    var parts = [];
-    ["id", "name", "class", "aria-label", "title", "value"].forEach(function (a) {
-      var v = el.getAttribute(a);
-      if (v) parts.push(v.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"));
-    });
-    parts.push(el.textContent || "");
-    var words = parts.join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean), out = words.slice();
-    for (var i = 0; i + 1 < words.length; i++) {
-      if ((words[i] === "sign" || words[i] === "log") && (words[i + 1] === "in" || words[i + 1] === "on")) out.push(words[i] + words[i + 1]);
-    }
-    return out;
-  }
-  function inList(list) { return function (w) { return list.indexOf(w) >= 0; }; }
   // from the anchor up, ancestor by ancestor (a shadow host counts), the first level with exactly one candidate after the anchor: an explicit
   // type=submit one, else one with a sign-in word; a control with an excluded word never counts. Two or more at a level end the search.
   function findButton(anchor) {
@@ -125,7 +108,7 @@ function (nonce) {/*CODE_RULES*//*DOM*/
       if (level.nodeType !== 1) continue;
       // a control with an excluded word (Google, register, show, ...) is no candidate, whatever its type
       var cands = controls.filter(function (c) {
-        return inside(level, c) && usable(c) && after(anchor, c) && !wordsOf(c).some(inList(EXCLUDED));
+        return inside(level, c) && usable(c) && after(anchor, c) && !excluded(c);
       });
       var submits = cands.filter(function (c) { return (c.getAttribute("type") || "").toLowerCase() === "submit"; });
       if (submits.length === 1) return { button: submits[0], region: level };
