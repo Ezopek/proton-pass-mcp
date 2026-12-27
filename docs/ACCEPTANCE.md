@@ -6,7 +6,7 @@ in `acceptance/` runs nothing against an account by itself: it serves the synthe
 test configuration, searches files for the synthetic markers, reads the server's audit log, makes single tool calls for the steps that need
 exact arguments, starts the client for the probe of A5, drives the parallel run of A7 and runs the scripted steps of stages 3 and 4. Its offline tests are part of the gate.
 
-Stage 1 is T1-T5, T7-T16 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
+Stage 1 is T1-T5, T7-T17 and A7 (T6, the logout, does not exist: the tool set has no logout); stage 2 is A2-A6 and R1, in section 5 (A1, the
 offline suite with a fake backend, is the gate itself, and A7 is not repeated); stage 3 is B1 and B2, in section 6 (B3 is covered by the tests that section names); stage 4 is C1, C2, C4 and C5, in section 7 (C3 is covered by the tests that section names). Every step has three parts:
 **Run** (what to do), **Look at** (what to read) and **Pass** (what counts as a pass). A step that does not pass is a finding to report
 with its numbers, not something to repeat until it does.
@@ -373,6 +373,34 @@ The SDK of v1.9.0 and later echoes an integer id above 9007199254740992 exactly;
    `{"jsonrpc":"2.0","id":9007199254740993,"method":"tools/list"}`, for example with `printf '...\n' | proton-pass-mcp --config F --audit-log A`.
 2. **Look at:** the `id` of each reply.
 3. **Pass:** both replies carry `"id":9007199254740993`, digit for digit.
+
+### T17 - a code step that opens over the old sign-in form
+
+Some sites open the code step in a dialog with its own form while the old form (e-mail filled, password empty) stays in the page. When the first
+inspection finds fields in several forms, `login` searches again without the fields the page puts behind the dialog (`inert`, `aria-hidden`, outside
+an open modal, or covered at their centre) and keeps that result only when it holds the code field in one form of the page's own origin, or in no
+form. Every page here is on origin C (the saved login with the code seed); the window is at least 1200x800 and the page is not scrolled. Each page
+starts at step 1 (e-mail and password); the first call types them and the page opens the code step; the second call is the one that is judged.
+`acceptance/test_inspect_script.py` runs the real page script in a headless Chromium on these pages with `?step=2` (the code step already open);
+it is skipped when no Chromium or Chrome is found.
+
+**Run:** for each row: open the page in the one tab with origin C, run `reset`, ask for a sign-in on origin C (the first call), then again (the
+second call), and read `state` after each. **Operator:** approve each prompt. On `/dlgnosign` and `/dlgnews` there is one call.
+**Look at:** each receipt; `state` (`typed`, `sink_posts`, the accepted logins) after the first and after the second call; for `/dlgkeep` the length of
+the old password field after the second call.
+
+| Page | The page | Expected receipt, and `state` |
+|---|---|---|
+| `/dlgotp` | step 1: e-mail and password; then a full-window overlay and a `role="dialog"` with its own form and the code field (`autocomplete=one-time-code`, button disabled until typed), placed before the old form in the document; the old form stays, no mark | first call `ok` / `none` with `username` and `password` in `filled`; second `ok` / `none` with `otp` alone in `filled`; one accepted login; `typed` shows no character in the old fields during the second call |
+| `/dlgmarks` | as `/dlgotp`, but the old form is under `aria-hidden="true"` and there is no overlay | as `/dlgotp` |
+| `/dlgnative` | as `/dlgotp` with a native `<dialog>` opened by `showModal()` | as `/dlgotp` |
+| `/dlgkeep` | as `/dlgotp`, but the page keeps the password in the old field | second call `ok` / `none`; one accepted login; the old password field empty after the final check |
+| `/dlgnosign` | two forms side by side (the old one and one with a code field), no overlay, no mark | `denied` / `form_not_submittable`; nothing typed |
+| `/dlgcross` | as `/dlgotp`, but the dialog's form posts to the `/sink` of origin B | second call `denied` / `origin_changed`; `sink_posts` 0; nothing typed in the second call |
+| `/dlgnews` | a newsletter modal (`aria-modal="true"`, overlay, own form with an e-mail field) over an ordinary sign-in | as `/plain`: `ok` / `none` with `username` and `password` in `filled`; one accepted login |
+
+**Pass:** every row gives the receipt of the table; where it says "nothing typed", `state` shows no field that ever held a character in that call;
+the scan of T12 exits 0.
 
 ## 4. A7 - two parallel logins from two sessions, one backend session
 
