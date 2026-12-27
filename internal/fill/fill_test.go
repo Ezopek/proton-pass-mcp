@@ -1331,7 +1331,7 @@ func TestTheWriteScriptChecksForAnOwnerBeforeEachFieldAndBeforeTheClick(t *testi
 
 func TestAnExcludedWordRemovesAControlBeforeTheExplicitSubmitRule(t *testing.T) {
 	find := fill.InspectJS[strings.Index(fill.InspectJS, "function findButton"):]
-	if strings.Index(find, "!wordsOf(c).some(inList(EXCLUDED))") > strings.Index(find, `=== "submit"`) {
+	if strings.Index(find, "!excluded(c)") > strings.Index(find, `=== "submit"`) {
 		t.Error("order")
 	}
 }
@@ -1370,5 +1370,60 @@ func TestTheInspectionHasASecondPassForACodeStepOverTheOldSignInForm(t *testing.
 		if strings.Contains(fill.WriteJS, name) || strings.Contains(fill.ClearJS, name) {
 			t.Errorf("%s leaked into the write or the final check", name)
 		}
+	}
+}
+
+func TestABlockedSubmissionIsTheRightRefusalWithoutFilledOrSubmittedAndTheCheckDoesNotWait(t *testing.T) {
+	for reason, want := range map[string]fill.Triple{"origin": fill.OriginChanged, "get": fill.FormNotSubmittable, "other": fill.OriginChanged} {
+		h := newHarness(t)
+		h.capture.WriteReply = func(p *cdptest.Page, _ map[string]any) map[string]any {
+			p.DOM = map[string]string{"password": pw} // typed, then the native submission was cancelled
+			return map[string]any{"code": "blocked", "reason": reason}
+		}
+		r := h.tool(nil)
+		h.expect(r, want)
+		for _, key := range []string{"filled", "submitted"} {
+			if _, ok := r[key]; ok {
+				t.Errorf("%s: %s in a refusal", reason, key)
+			}
+		}
+		if len(h.capture.Scripts("clear")) != 1 || len(h.sleeps) != 0 || len(h.page.DOM) != 0 || h.page.Submits != 0 {
+			t.Errorf("%s: cleared at once, no wait: clears %d, sleeps %d, dom %v", reason, len(h.capture.Scripts("clear")), len(h.sleeps), h.page.DOM)
+		}
+	}
+}
+
+func TestTheWriteCallAwaitsThePromiseOfTheScriptAndALostAnswerIsStillUnknown(t *testing.T) {
+	h := newHarness(t)
+	h.page.OnSubmit = func(p *cdptest.Page) { p.Navigate(origin) }
+	h.expect(h.tool(nil), fill.OK)
+	for _, kind := range []string{"inspect", "write", "clear"} {
+		for _, params := range h.capture.Scripts(kind) {
+			if params["awaitPromise"] != true || params["returnByValue"] != true {
+				t.Errorf("%s: awaitPromise %v", kind, params["awaitPromise"])
+			}
+		}
+	}
+	if !strings.HasPrefix(fill.WriteJS, "async function (plan)") {
+		t.Error("the write script is asynchronous")
+	}
+	lost := newHarness(t)
+	lost.capture.Errors["write"] = errors.New("Execution context was destroyed")
+	lost.expect(lost.tool(nil), fill.Uncertain)
+}
+
+func TestTheWriteScriptClicksTheOnlySubmitButtonUnderOneGuardAndTheExclusionsAreShared(t *testing.T) {
+	w := fill.WriteJS
+	for _, want := range []string{"!excluded(el)", `window.addEventListener("submit", guard, false)`, `window.removeEventListener("submit", guard, false)`,
+		"button.click()", "form.requestSubmit()", "Date.now() + 1000", "pause(50)"} {
+		if !strings.Contains(w, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(fill.InspectJS, "var EXCLUDED") != strings.Contains(w, "var EXCLUDED") {
+		t.Error("both scripts take the list from the shared part")
+	}
+	if strings.Index(w, `window.addEventListener("submit"`) > strings.Index(w, "button.click()") {
+		t.Error("the listener is added before the click")
 	}
 }
