@@ -272,7 +272,7 @@ func (p *page) open() error {
 func (p *page) run(script string, argument any, timeout time.Duration) (map[string]any, error) {
 	reply, err := p.call("Runtime.callFunctionOn", map[string]any{
 		"functionDeclaration": script, "executionContextId": p.contextID, "arguments": []any{map[string]any{"value": argument}},
-		"returnByValue": true, "awaitPromise": false}, timeout)
+		"returnByValue": true, "awaitPromise": true}, timeout)
 	if err != nil {
 		return nil, err
 	}
@@ -379,6 +379,13 @@ func (p *page) write(plan map[string]any) wrote {
 	done, err := p.run(WriteJS, plan, WriteTimeout)
 	if err != nil {
 		return uncertain
+	}
+	if done["code"] == "blocked" { // the page's own native submission would have left the origin or put a value into the URL: cancelled, nothing was sent
+		verdict := &OriginChanged
+		if done["reason"] == "get" {
+			verdict = &FormNotSubmittable
+		}
+		return wrote{verdict: verdict, submitted: ptr(false), touched: true} // not submitted: the check clears at once, no wait for a navigation
 	}
 	if done["code"] != "ok" {
 		code, _ := done["code"].(string)

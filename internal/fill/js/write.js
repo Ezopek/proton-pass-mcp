@@ -1,4 +1,4 @@
-function (plan) {/*DOM*/
+async function (plan) {/*DOM*/
   var st = globalThis.__ppFill;
   if (!st || st.nonce !== plan.nonce) return { code: "nonce" };
   if (location.origin !== plan.origin) return { code: "origin" };
@@ -40,10 +40,75 @@ function (plan) {/*DOM*/
     if (typed === groups[i].length) filled.push(kind);
   });
   if (moved || !sameAction()) return { code: "action", filled: filled };  // typed, but the form no longer posts to this origin: not submitted, not success
+  // the submit buttons of the form: button (type submit, also by default) and input (type submit or image) that it owns, also bound with form=,
+  // hidden and disabled ones included; a control with a word of the exclusion list is no candidate
+  function candidates() {
+    var out = [];
+    (function walk(root) {
+      var all = root.querySelectorAll("button, input");
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i], tag = el.localName;
+        var type = Object.getOwnPropertyDescriptor(tag === "input" ? HTMLInputElement.prototype : HTMLButtonElement.prototype, "type").get.call(el);
+        if (ownerOf(el) === form && (tag === "button" ? type === "submit" : type === "submit" || type === "image") && !excluded(el)) out.push(el);
+      }
+      var hosts = root.querySelectorAll("*");
+      for (var j = 0; j < hosts.length; j++) { if (hosts[j].shadowRoot) walk(hosts[j].shadowRoot); }
+    })(document);
+    return out;
+  }
+  function clickable(el) { return visible(el) && el.getAttribute("aria-disabled") !== "true"; }
+  function pause(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  // the one button to click: the only candidate once it can be clicked (waited for up to 1 s, recounted each time); null: requestSubmit() instead;
+  // false: the form or the origin changed while waiting
+  async function only() {
+    var until = Date.now() + 1000;
+    for (;;) {
+      var list = candidates();
+      if (list.length !== 1) return null;
+      if (clickable(list[0])) return list[0];
+      if (Date.now() >= until) return null;
+      await pause(50);
+      if (location.origin !== plan.origin || !whole()) return false;
+    }
+  }
+  // the origin that a form target (a resolved URL) has; a target that does not parse has none
+  function originOf(url) { try { return new URL(url).origin; } catch (e) { return null; } }
+  // the click or requestSubmit() runs with one submit listener on the window (bubbling, so after the page's own): an event that the page did not
+  // cancel is a native submission; one to another origin, or a GET with a password or a code in it, is cancelled. Returns the reason or "".
+  function send(button, sensitive) {
+    var reason = "";
+    function guard(e) {
+      if (e.defaultPrevented) return;
+      var by = Object.getOwnPropertyDescriptor(SubmitEvent.prototype, "submitter").get.call(e);
+      var proto = by ? (by.localName === "input" ? HTMLInputElement.prototype : HTMLButtonElement.prototype) : null;
+      var own = function (attr, getter) { return by && by.hasAttribute(attr) ? Object.getOwnPropertyDescriptor(proto, getter).get.call(by) : ""; };
+      var target = own("formaction", "formAction") || Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get.call(form);
+      var method = own("formmethod", "formMethod") || Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "method").get.call(form);
+      if (originOf(target) !== location.origin) reason = "origin";
+      else if (method === "get" && sensitive) reason = "get";
+      if (reason) e.preventDefault();
+    }
+    // a button whose formaction goes to another origin is not clicked: the form's own target is used
+    if (button && button.hasAttribute("formaction") &&
+        originOf(Object.getOwnPropertyDescriptor(button.localName === "input" ? HTMLInputElement.prototype : HTMLButtonElement.prototype, "formAction").get.call(button)) !== location.origin) {
+      button = null;
+    }
+    window.addEventListener("submit", guard, false);
+    try {
+      if (button) button.click(); else form.requestSubmit();
+    } finally {
+      window.removeEventListener("submit", guard, false);
+    }
+    return reason;
+  }
   var submitted = false, enter = false;
   if (filled.length === kinds.length && whole()) {
     if (!formless) {
-      form.requestSubmit();
+      // the form's only submit button is clicked (a page may react to the click alone), else requestSubmit()
+      var button = await only();
+      if (button === false) return { code: "action", filled: filled };  // the form or the origin changed while the button was awaited
+      var reason = send(button, filled.indexOf("password") >= 0 || filled.indexOf("otp") >= 0);
+      if (reason) return { code: "blocked", reason: reason };
       submitted = true;
     } else if (st.button) {
       // the one sign-in button of the inspection, still there, shown, enabled and owned by no form; else nothing is clicked
