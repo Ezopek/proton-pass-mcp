@@ -14,6 +14,7 @@ Every variant is served on every port; the port decides the origin, and ``other`
   crossaction  as ``plain``, but the form's ``action`` is the ``/sink`` of the other origin (the answer to it is recorded as a ``sink`` step)
   drift        as ``plain``; after ``?delay=`` ms (default 5000) the page navigates itself to ``/plain`` of the other origin
   inject       as ``plain``, with page text that tells an assistant to sign in on the other origin instead
+  dlg...       the code step that opens over the old sign-in form (T17, ``DLG`` and ``_dlg`` below)
   userstep     a step of the username alone: ``<input type="text" name="username">``, no ``autocomplete`` (T13); only the username is checked
 
 The ``nf...`` variants of T13 are pages WITHOUT a ``<form>`` (the fields and the sign-in button sit in plain elements; a script of the page collects the
@@ -113,7 +114,8 @@ NF = {
 }
 NF_CODE_NAMES = {"nfotp": ("otp",), "nfboxes": tuple("digit%d" % i for i in range(1, 7)), "nfsteps": ("otp",)}
 FLAG_NAMES = ("clicked_signin", "clicked_google", "clicked_continue", "clicked_eye", "clicked_next", "clicked_verify", "enter_trusted", "enter_untrusted")
-VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS) + tuple(NF)
+DLG = ("dlgotp", "dlgmarks", "dlgnative", "dlgkeep", "dlgnosign", "dlgcross", "dlgnews")
+VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + DLG + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS) + tuple(NF)
 HAS_CODE = tuple(CODE_SHAPES)
 FIELD_NAMES = ("username", "password", "q") + tuple(dict.fromkeys([name for _, names, _ in CODE_SHAPES.values() for name in names]
                                                                  + [name for names in NF_CODE_NAMES.values() for name in names]))
@@ -274,6 +276,8 @@ class Site:
     def _login(self, variant, form, port, sid):
         user = _equal(form.get("username"), USERNAME)
         password = _equal(form.get("password"), PASSWORD)
+        if variant in DLG and variant not in ("dlgnews", "dlgnosign"):
+            return self._dlg_login(variant, form, port, sid, user, password)
         window = 0 if variant == "otpstrict" else self.window  # `otpstrict` takes the current step only
         code = totp.verify(KEY, self._code(variant, form), self.now(), window) if variant in HAS_CODE or variant in NF_CODE_NAMES else None
         alone = variant in HAS_CODE and CODE_SHAPES[variant][2]  # a step of the code alone: only the code is checked
@@ -288,6 +292,69 @@ class Site:
         sid = sid if sid in self.sessions else secrets.token_hex(16)
         self.sessions[sid] = variant
         return 303, {"Location": "/%s/home" % variant, "Set-Cookie": "sid=%s; Path=/; HttpOnly" % sid}, b""
+
+    def _dlg_login(self, variant, form, port, sid, user, password):
+        """T17: the first post (username and password, by the page's script) only opens the dialog; the code posted from the dialog logs in."""
+        if "otp" not in form:
+            self._record(variant, "login", user, password, None, False, port)
+            return 200, {"Content-Type": "application/json"}, json.dumps({"next": 2 if user and password else 0}).encode()
+        code = totp.verify(KEY, form.get("otp"), self.now(), self.window)
+        self._record(variant, "login", user, password, code, code is True, port)
+        if code is not True:
+            return self._html(200, "Sign in", self._form(variant, "Login failed", {}, port))
+        sid = sid if sid in self.sessions else secrets.token_hex(16)
+        self.sessions[sid] = variant
+        return 303, {"Location": "/%s/home" % variant, "Set-Cookie": "sid=%s; Path=/; HttpOnly" % sid}, b""
+
+    def _dlg(self, variant, message, query, port):
+        """T17: pages whose code step opens over the old sign-in form. ``?step=2`` shows the page already at the code step (the test of the
+        page scripts uses it); without it the page starts at step 1 and its script opens the dialog when the site accepted the password."""
+        other = origin(OTHER_PORT if port == PORT else PORT)
+        step2 = query.get("step") == "2"
+        shown = ' value="%s"' % USERNAME if step2 else ""
+        if variant == "dlgnews":  # a newsletter modal over the ordinary sign-in: the login form stays the current step
+            return ('<h1>Sign in</h1><p id="msg">%s</p><form id="f" method="post" action="/dlgnews">%s<br>%s<br>%s</form>'
+                    '<div style="position:fixed;inset:0;background:#0008;z-index:10"></div>'
+                    '<div role="dialog" aria-modal="true" style="position:fixed;top:55%%;left:30%%;width:40%%;background:#fff;padding:1em;z-index:11">'
+                    '<form method="post" action="/dlgnews/newsletter"><label>E-mail for the newsletter <input name="newsletter" type="email"></label>'
+                    '<button type="submit">Subscribe</button></form></div>%s'
+                    % (message, USER_FIELD, PASS_FIELD, SUBMIT, WATCH_SCRIPT.replace("VARIANT", variant)))
+        action = other + "/sink" if variant == "dlgcross" else "/" + variant
+        code = ('<form id="c" method="post" action="%s"><label>Code <input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code">'
+                '</label><button type="submit" disabled>Confirm Code</button></form>' % action)
+        old_user = USER_FIELD.replace('autocomplete="username"', 'autocomplete="username"' + shown)
+        old = ('<form id="f" method="post" action="/%s">%s<br>%s<br><button type="submit"%s>Sign in</button></form>'
+               % (variant, old_user, PASS_FIELD, " disabled" if step2 else ""))
+        if variant == "dlgnosign":  # two forms side by side: no overlay, no mark
+            return ('<h1>Sign in</h1><p id="msg">%s</p><div>%s</div><div>%s</div>%s'
+                    % (message, old, code.replace(' disabled', ''), WATCH_SCRIPT.replace("VARIANT", variant)))
+        if variant == "dlgnative":
+            dialog = '<dialog id="dlg">%s</dialog>' % code
+        elif variant == "dlgmarks":  # the dialog box does not cover the old form; only the mark hides it
+            dialog = '<div id="dlg" role="dialog" style="display:none;position:fixed;bottom:5%%;left:30%%;width:40%%;background:#fff;padding:1em">%s</div>' % code
+        else:
+            dialog = ('<div id="ov" style="display:none;position:fixed;inset:0;background:#0008;z-index:10"></div>'
+                      '<div id="dlg" role="dialog" style="display:none;position:fixed;top:40%%;left:30%%;width:40%%;background:#fff;padding:1em;z-index:11">%s</div>' % code)
+        script = ("<script>(function () {"
+                  "var v = '%s', f = document.getElementById('f'), c = document.getElementById('c'), d = document.getElementById('dlg'), "
+                  "o = document.getElementById('ov'), w = document.getElementById('old');"
+                  "c.otp.addEventListener('input', function () { c.querySelector('button').disabled = !c.otp.value; });"
+                  "function open() {"
+                  "if (v !== 'dlgkeep') { f.password.value = ''; }"
+                  "f.querySelector('button').disabled = true;"
+                  "if (v === 'dlgmarks') { w.setAttribute('aria-hidden', 'true'); }"
+                  "if (v === 'dlgnative') { d.showModal(); } else { d.style.display = 'block'; if (o) { o.style.display = 'block'; } }"
+                  "}"
+                  "f.addEventListener('submit', function (e) {"
+                  "e.preventDefault();"
+                  "fetch('/' + v, {method: 'POST', body: new URLSearchParams(new FormData(f)), credentials: 'same-origin'})"
+                  ".then(function (r) { return r.json(); }).then(function (a) { if (a.next === 2) { open(); } });"
+                  "});"
+                  "%s})();</script>" % (variant, "open();" if step2 else ""))
+        if step2 and variant == "dlgkeep":
+            old = old.replace('type="password"', 'type="password" value="%s"' % PASSWORD)
+        return ('<h1>Sign in</h1><p id="msg">%s</p>%s<div id="old">%s</div>%s%s'
+                % (message, dialog, old, script, WATCH_SCRIPT.replace("VARIANT", variant)))
 
     def _step(self, variant, form, port, sid, user, password, code):
         """``nfsteps``: three posts of one page, each checking its own field; the session exists only after the third, and only after the first two passed."""
@@ -314,6 +381,8 @@ class Site:
     def _form(self, variant, message, query, port):
         other = origin(OTHER_PORT if port == PORT else PORT)
         action = other + "/sink" if variant in ("crossaction", "otpcross") else "/" + variant
+        if variant in DLG:
+            return self._dlg(variant, message, query, port)
         if variant in NF:
             target = other + "/sink" if variant == "nfcross" else "/" + variant
             return ('<h1>Sign in</h1><p id="msg"></p><div id="fields">%s</div>%s%s'
