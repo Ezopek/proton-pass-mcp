@@ -36,6 +36,7 @@ import secrets
 import time
 from urllib.parse import parse_qs, urlsplit
 
+from .subpages import SUB, SUB_EVENTS, page as sub_page
 from . import CODE_PORT, HOST, OTHER_PORT, PASSWORD, PORT, SECRET, SEED, USERNAME, WEATHER_TITLE, origin, totp
 
 KEY = totp.key_of(SEED)
@@ -115,7 +116,7 @@ NF = {
 NF_CODE_NAMES = {"nfotp": ("otp",), "nfboxes": tuple("digit%d" % i for i in range(1, 7)), "nfsteps": ("otp",)}
 FLAG_NAMES = ("clicked_signin", "clicked_google", "clicked_continue", "clicked_eye", "clicked_next", "clicked_verify", "enter_trusted", "enter_untrusted")
 DLG = ("dlgotp", "dlgmarks", "dlgnative", "dlgkeep", "dlgnosign", "dlgcross", "dlgnews")
-VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + DLG + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS) + tuple(NF)
+VARIANTS = ("plain", "otp", "crossaction", "drift", "inject") + DLG + SUB + tuple(v for v in CODE_SHAPES if v != "otp") + tuple(USER_STEPS) + tuple(NF)
 HAS_CODE = tuple(CODE_SHAPES)
 FIELD_NAMES = ("username", "password", "q") + tuple(dict.fromkeys([name for _, names, _ in CODE_SHAPES.values() for name in names]
                                                                  + [name for names in NF_CODE_NAMES.values() for name in names]))
@@ -217,6 +218,7 @@ class Site:
         self.window = window
         self.attempts = []
         self.fields = []
+        self.trace = []  # {"variant", "event"}: what the T18 pages caused, as booleans only (subpages.py)
         self.flags = []  # {"variant", "port", "name", "value"}: which button a page script saw clicked, whether an Enter was trusted
         self.progress = {}  # session id -> the steps of ``nfsteps`` passed
         self.sessions = {}  # session id -> variant of the authenticated session
@@ -241,7 +243,10 @@ class Site:
             return 200, {"Content-Type": "application/json"}, json.dumps(self.flags).encode()
         if segments[0] == "__flag" and method == "GET":
             return self._flag(query, port)
+        if segments[0] == "__trace" and method == "GET":
+            return 200, {"Content-Type": "application/json"}, json.dumps(self.trace).encode()
         if segments[0] == "__reset" and method == "POST":
+            self.trace.clear()
             self.attempts.clear()
             self.fields.clear()
             self.flags.clear()
@@ -260,12 +265,17 @@ class Site:
         variant = segments[0]
         if variant not in VARIANTS:
             return self._text(404, "Not found")
+        if variant in SUB and any(query.get(k) for k in ("username", "password", "otp", "code")):
+            self.trace.append({"variant": variant, "event": "url_fields"})  # a value in the URL: whatever the name of the field
         sid = self._cookie(headers.get("cookie", ""))
         authenticated = self.sessions.get(sid) == variant
         if segments[1:] == ["home"] and method == "GET":
             if authenticated:
                 return self._html(200, "Home", '<p id="state">AUTHENTICATED</p>')
             return self._html(401, "Sign in", "<p>Please sign in.</p>")
+        if variant in SUB and len(segments) == 2 and segments[1] in SUB_EVENTS and method == "GET":
+            self.trace.append({"variant": variant, "event": segments[1]})
+            return 204, {}, b""
         if len(segments) == 1:
             if method == "POST":
                 return self._login(variant, form, port, sid)
@@ -276,6 +286,8 @@ class Site:
     def _login(self, variant, form, port, sid):
         user = _equal(form.get("username"), USERNAME)
         password = _equal(form.get("password"), PASSWORD)
+        if variant in SUB:
+            return self._sub_login(variant, form, port, sid, user, password)
         if variant in DLG and variant not in ("dlgnews", "dlgnosign"):
             return self._dlg_login(variant, form, port, sid, user, password)
         window = 0 if variant == "otpstrict" else self.window  # `otpstrict` takes the current step only
@@ -286,6 +298,23 @@ class Site:
             if NF[variant][1] == "steps":
                 return self._step(variant, form, port, sid, user, password, code)
             ok = {"full": user and password, "user": user, "pass": password, "code": code is True}[NF[variant][1]]
+        self._record(variant, "login", user, password, code, ok, port)
+        if not ok:
+            return self._html(200, "Sign in", self._form(variant, "Login failed", {}, port))
+        sid = sid if sid in self.sessions else secrets.token_hex(16)
+        self.sessions[sid] = variant
+        return 303, {"Location": "/%s/home" % variant, "Set-Cookie": "sid=%s; Path=/; HttpOnly" % sid}, b""
+
+    def _sub_login(self, variant, form, port, sid, user, password):
+        """T18: a page that posts a code (any field of the form) or a username and a password; the site records only whether it was right."""
+        code = None
+        for value in form.values():
+            if totp.verify(KEY, value, self.now(), self.window):
+                code = True
+        by_code = variant in ("subunnamed", "subnamed", "submicro", "subslow", "subnever", "subresend", "subnobtn1", "subformaction")
+        ok = code is True if by_code else user and password
+        if ok:
+            self.trace.append({"variant": variant, "event": "code" if by_code else "signin"})
         self._record(variant, "login", user, password, code, ok, port)
         if not ok:
             return self._html(200, "Sign in", self._form(variant, "Login failed", {}, port))
@@ -383,6 +412,8 @@ class Site:
         action = other + "/sink" if variant in ("crossaction", "otpcross") else "/" + variant
         if variant in DLG:
             return self._dlg(variant, message, query, port)
+        if variant in SUB:
+            return sub_page(variant, other, USER_FIELD, PASS_FIELD)
         if variant in NF:
             target = other + "/sink" if variant == "nfcross" else "/" + variant
             return ('<h1>Sign in</h1><p id="msg"></p><div id="fields">%s</div>%s%s'
