@@ -34,7 +34,8 @@
 //     or non-empty read-back is cleanup_unverified, never ok. The write is never repeated: nothing is typed or submitted a second time.
 //     The check keeps real time: sleeps and the time spent in browser calls both count, and it ends at CheckLimit (30 s), the fixed upper
 //     limit of the whole check. A browser call that times out (a page that is busy after the sign-in) is tried again while that time
-//     lasts: the wait for the document, the new world, the clearing and the read-back all go on. When the limit ends without a completed
+//     lasts: the wait for the document, the new world, the clearing and the read-back all go on. A new document that is still loading
+//     when SubmitWait has passed is read again until it is ready or CheckLimit ends. When the limit ends without a completed
 //     read-back of the current document, the result is cleanup_unverified. Any other error of a call ends the check at once.
 //
 // The result holds fixed words, the candidates of an ambiguity and booleans. Never a password, username, code, seed, URL or tab detail;
@@ -479,6 +480,7 @@ func (p *page) write(plan map[string]any) wrote {
 // clean is the final check: true only when a read-back of the current top-level document found no password or code value in it.
 // wait says that a form was, or may have been, submitted, so the page gets up to SubmitWait to leave the document. One clearing, no
 // retry of the write. The time is real: sleeps and calls count, and a browser call that times out is tried again until CheckLimit.
+// The wait to leave the old document is SubmitWait; a new document that is still loading is read again until it is ready or CheckLimit ends.
 func (p *page) clean(nonce string, sleep func(time.Duration), wait bool) bool {
 	p.sleep, p.checking, p.spent, p.started = sleep, true, 0, time.Now()
 	defer func() { p.checking = false }()
@@ -516,7 +518,7 @@ func (p *page) clean(nonce string, sleep func(time.Duration), wait bool) bool {
 			return false
 		}
 		ready := done["ready"] == true
-		if ready || p.elapsed() >= SubmitWait {
+		if ready { // a document that is still loading is read again, past SubmitWait, until CheckLimit
 			left, isNum := done["left"].(float64)
 			return done["code"] == "ok" && ready && isNum && left == 0
 		}

@@ -501,17 +501,36 @@ func TestAValueThatComesBackAfterTheClearingIsCleanupUnverified(t *testing.T) {
 	h.assertUnverified(h.tool(nil), both())
 }
 
-func TestANewDocumentStillBeingParsedIsNotVerified(t *testing.T) {
+func TestANewDocumentThatNeverGetsReadyIsReadUntilCheckLimitAndIsNotVerified(t *testing.T) {
 	h := newHarness(t)
 	h.page.OnSubmit = func(p *cdptest.Page) { p.Navigate(""); p.Ready = false }
 	h.assertUnverified(h.tool(nil), both())
-	if len(h.sleeps) != int(fill.SubmitWait/fill.Poll) {
-		t.Errorf("sleeps %d", len(h.sleeps))
-	}
+	var total time.Duration
 	for _, d := range h.sleeps {
-		if d != fill.Poll {
+		if d > fill.Poll {
 			t.Errorf("sleep %v", d)
 		}
+		total += d
+	}
+	if total <= fill.SubmitWait || total > fill.CheckLimit { // past SubmitWait, never past the limit
+		t.Errorf("slept %v, the limit is %v", total, fill.CheckLimit)
+	}
+}
+
+func TestANewDocumentThatGetsReadyAfterSubmitWaitButBeforeCheckLimitIsOk(t *testing.T) {
+	h := newHarness(t)
+	h.page.OnSubmit = func(p *cdptest.Page) { p.Navigate(""); p.Ready = false }
+	var clock time.Duration
+	h.sleep = func(d time.Duration) {
+		h.sleeps = append(h.sleeps, d)
+		clock += d
+		if clock >= fill.SubmitWait+5*time.Second {
+			h.page.Ready = true
+		}
+	}
+	h.expect(h.tool(nil), fill.OK)
+	if clock <= fill.SubmitWait || clock >= fill.CheckLimit {
+		t.Errorf("waited %v", clock)
 	}
 }
 
