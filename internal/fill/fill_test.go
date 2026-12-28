@@ -90,8 +90,8 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	oldWait, oldPoll := fill.SubmitWait, fill.Poll
-	t.Cleanup(func() { fill.SubmitWait, fill.Poll = oldWait, oldPoll })
+	oldWait, oldPoll, oldLimit := fill.SubmitWait, fill.Poll, fill.CheckLimit
+	t.Cleanup(func() { fill.SubmitWait, fill.Poll, fill.CheckLimit = oldWait, oldPoll, oldLimit })
 	h := &harness{t: t, page: cdptest.NewPage(origin), core: &scriptedCore{status: enabledStatus(), missing: map[string]bool{}}}
 	h.capture = cdptest.NewCapture(h.page)
 	h.sleep = func(d time.Duration) { h.sleeps = append(h.sleeps, d) }
@@ -1426,4 +1426,96 @@ func TestTheWriteScriptClicksTheOnlySubmitButtonUnderOneGuardAndTheExclusionsAre
 	if strings.Index(w, `watch.addEventListener("submit"`) > strings.Index(w, "button.click()") {
 		t.Error("the listener is added before the click")
 	}
+}
+
+// -- A slow browser call in the final check ----------------------------------------------------------------------------------------------
+
+// afterTheWrite makes the first n calls of the method that come after the write call time out (the page answers late, as a busy host
+// does); onTimeout runs at each of them. With n < 0 every such call times out.
+func afterTheWrite(h *harness, method string, n int, delay time.Duration, onTimeout func()) {
+	written := false
+	h.capture.Around = func(m, kind string, _ map[string]any, proceed func() (map[string]any, error)) (map[string]any, error) {
+		if kind == "write" {
+			written = true
+		}
+		if written && (m == method || kind == method) && n != 0 {
+			n--
+			time.Sleep(delay)
+			if onTimeout != nil {
+				onTimeout()
+			}
+			return nil, cdp.ErrTimeout
+		}
+		return proceed()
+	}
+}
+
+func (h *harness) wroteOnce() {
+	h.t.Helper()
+	if n := len(h.capture.Scripts("write")); n != 1 || h.core.fills() != 1 {
+		h.t.Errorf("the write ran %d times, the core was asked %d times", n, h.core.fills())
+	}
+	if h.page.Submits != 1 {
+		h.t.Errorf("submitted %d times", h.page.Submits)
+	}
+}
+
+func TestAFrameCallThatTimesOutOnceInTheFinalCheckIsTriedAgainAndTheResultIsOK(t *testing.T) {
+	h := newHarness(t)
+	fillFields(h, "username", "password", "otp")
+	afterTheWrite(h, "Page.getFrameTree", 1, 0, nil)
+	r := h.tool(nil)
+	h.expect(r, fill.OK)
+	if r["submitted"] != true || len(h.capture.Scripts("clear")) != 1 || !reflect.DeepEqual(h.page.DOM, map[string]string{"username": user}) {
+		t.Errorf("%v %v", r, h.page.DOM)
+	}
+	h.wroteOnce()
+}
+
+func TestAClearingCallThatTimesOutOnceIsTriedAgainAndTheReadBackDecides(t *testing.T) {
+	h := newHarness(t)
+	fillFields(h, "username", "password", "otp")
+	afterTheWrite(h, "clear", 1, 0, nil)
+	h.expect(h.tool(nil), fill.OK)
+	if len(h.capture.Scripts("clear")) != 2 || !reflect.DeepEqual(h.page.DOM, map[string]string{"username": user}) {
+		t.Errorf("%d %v", len(h.capture.Scripts("clear")), h.page.DOM)
+	}
+	h.wroteOnce()
+}
+
+func TestAPageThatNeverAnswersEndsAtTheLimitAsCleanupUnverified(t *testing.T) {
+	for _, method := range []string{"Page.getFrameTree", "clear"} {
+		h := newHarness(t)
+		fill.CheckLimit, fill.Poll, fill.SubmitWait = 300*time.Millisecond, 20*time.Millisecond, 100*time.Millisecond
+		h.sleep = func(d time.Duration) { h.sleeps = append(h.sleeps, d); time.Sleep(d) }
+		afterTheWrite(h, method, -1, 15*time.Millisecond, nil)
+		started := time.Now()
+		h.assertUnverified(h.tool(nil), both())
+		if took := time.Since(started); took > 2*fill.CheckLimit {
+			t.Errorf("%s: the check took %v, the limit is %v", method, took, fill.CheckLimit)
+		}
+		h.wroteOnce()
+	}
+}
+
+func TestADocumentThatChangesDuringASlowCallIsReadInItsNewWorld(t *testing.T) {
+	h := newHarness(t)
+	fillFields(h, "username", "password", "otp")
+	afterTheWrite(h, "Page.getFrameTree", 1, 0, func() { h.page.Navigate("") })
+	h.expect(h.tool(nil), fill.OK)
+	if !reflect.DeepEqual(ctxIDs(h.capture.Scripts("clear")), []float64{2}) {
+		t.Errorf("%v", ctxIDs(h.capture.Scripts("clear")))
+	}
+	h.wroteOnce()
+}
+
+func TestADocumentThatChangesDuringASlowClearingCallIsNotReadInTheOldWorld(t *testing.T) {
+	h := newHarness(t)
+	fillFields(h, "username", "password", "otp")
+	afterTheWrite(h, "clear", 1, 0, func() { h.page.Navigate("") })
+	h.expect(h.tool(nil), fill.OK)
+	if got := ctxIDs(h.capture.Scripts("clear")); !reflect.DeepEqual(got, []float64{1, 2}) {
+		t.Errorf("%v", got)
+	}
+	h.wroteOnce()
 }
