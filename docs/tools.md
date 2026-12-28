@@ -17,8 +17,9 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   model to close its own tab after the work), none gives `browser_required`. A form whose `action` has another origin than the page is
   refused as `origin_changed` and nothing is written.
   **How the form is submitted.** After the values are typed, the form's only submit button is clicked (a `button` of type `submit`, or with no type,
-  or an `input` of type `submit` or `image`, also one bound with `form=`; a control with a word such as `resend`, `cancel` or `google` is not counted,
-  in any language, and no sign-in word is needed), because some pages react to the click alone. A button that is not yet enabled is waited for up
+  or an `input` of type `submit` or `image`, also one bound with `form=`; a control whose id, name, class, label, title, value or text contains, as a whole word, one of a fixed English list of exclusion words
+  such as `resend`, `cancel` or `google` is not counted; the list is English only, so a control worded in another language is not excluded, while
+  the count of submit buttons works whatever the language of the page; no sign-in word is needed), because some pages react to the click alone. A button that is not yet enabled is waited for up
   to 1 s. With none or several such buttons, or when the button's `formaction` goes to another origin, the form is submitted with `requestSubmit()`.
   Either way, a native submission that the page did not cancel is stopped when it goes to another origin (`origin_changed`) or is a GET that would
   put the password or the code into the URL (`form_not_submittable`). These two can therefore come **after** the values were typed: the password
