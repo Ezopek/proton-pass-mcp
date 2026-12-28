@@ -148,6 +148,13 @@ func (e *endpoint) serve(conn net.Conn) {
 		}
 		noise, _ := json.Marshal(map[string]any{"method": "Event.noise", "params": map[string]any{}})
 		answer, _ := json.Marshal(map[string]any{"id": message["id"], "result": result})
+		if message["method"] == "Test.split" { // a reply cut in the middle of its frame, the rest after a pause
+			whole := frame(0x1, answer)
+			_, _ = conn.Write(whole[:len(whole)/2])
+			time.Sleep(400 * time.Millisecond)
+			_, _ = conn.Write(whole[len(whole)/2:])
+			continue
+		}
 		_, _ = conn.Write(append(frame(0x1, noise), frame(0x1, answer)...)) // an event before every reply
 	}
 }
@@ -226,5 +233,26 @@ func TestLoopbackNoListenerIsAConnectionErrorAndASilentPeerIsATimeout(t *testing
 	open, _ = cdp.MakeOpenPage(fmt.Sprintf("127.0.0.1:%d", free), nil, "")
 	if _, err := open(origin); err == nil || errors.Is(err, cdp.ErrTimeout) {
 		t.Errorf("no listener must be a connection error: %v", err)
+	}
+}
+
+// A deadline that passes in the middle of a frame must not lose the bytes already read: the next call goes on in the same frame.
+func TestLoopbackADeadlineInTheMiddleOfAFrameLeavesTheStreamUsable(t *testing.T) {
+	e := newEndpoint(t, origin+"/login")
+	open, _ := cdp.MakeOpenPage(fmt.Sprintf("127.0.0.1:%d", e.port()), nil, "")
+	h, err := open(origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if _, err := h.Call("Test.split", map[string]any{"a": 1}, h.PageSessionID(), 150*time.Millisecond); !errors.Is(err, cdp.ErrTimeout) {
+		t.Fatalf("want a timeout: %v", err)
+	}
+	reply, err := h.Call("Test.next", map[string]any{"b": 2}, h.PageSessionID(), 2*time.Second)
+	if err != nil {
+		t.Fatalf("the stream is unusable after the timeout: %v", err)
+	}
+	if reply["result"].(map[string]any)["echo"].(map[string]any)["b"] != 2.0 {
+		t.Errorf("wrong reply %v", reply)
 	}
 }
