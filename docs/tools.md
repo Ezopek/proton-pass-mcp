@@ -26,6 +26,12 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   and code fields were then cleared, and the native submission was cancelled. The page's own scripts may already have sent requests of their own, which
   the tool does not see. `ok` still means filled and submitted, not signed in; `submitted` says only that the
   click or `requestSubmit()` was done.
+  **`cleanup_unverified`.** After the values were typed, `login` checks the page once more: it waits for the document to be left, clears every password
+  and code field and reads them back. That check keeps going through a slow browser call (a page that is busy right after a sign-in) for at most 30 s
+  of real time, calls included, and `ok` needs a completed read-back of the current document that found no password or code in it. If the
+  time runs out first, or a call of the check fails, the answer is `cleanup_unverified` with `contact_operator`. It means that the form **may have
+  been submitted and the sign-in may have worked**: look at the page before anything else, and do not call `login` again until you have. Nothing is
+  typed or submitted a second time by the check, and a second `login` would type the values again.
   **The `www` twin (`fill_www`).** Off by default. In a vault with `fill` and `fill_www` on, when no login in any vault with `fill` has exactly the page's
   origin, a login saved for its twin is used: the same scheme and port, with `www.` taken off the host or put in front of it (`https://example.com`
   and `https://www.example.com`; one `www` label only, never `www2.` or `m.`; an IP address has no twin). The exact origin always wins, and

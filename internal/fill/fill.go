@@ -31,7 +31,11 @@
 //     Enter over CDP if the write call has time left (WriteTimeout), else nothing. A CDP error is commit_unknown.
 //  7. From that call on, whatever happens, the final check runs: it waits for the page to leave the document after a submit
 //     (SubmitWait), clears every password and code field of the top-level document that is current then and reads them back. A failed
-//     or non-empty read-back is cleanup_unverified, never ok. No retry.
+//     or non-empty read-back is cleanup_unverified, never ok. The write is never repeated: nothing is typed or submitted a second time.
+//     The check keeps real time: sleeps and the time spent in browser calls both count, and it ends at CheckLimit (30 s), the fixed upper
+//     limit of the whole check. A browser call that times out (a page that is busy after the sign-in) is tried again while that time
+//     lasts: the wait for the document, the new world, the clearing and the read-back all go on. When the limit ends without a completed
+//     read-back of the current document, the result is cleanup_unverified. Any other error of a call ends the check at once.
 //
 // The result holds fixed words, the candidates of an ambiguity and booleans. Never a password, username, code, seed, URL or tab detail;
 // every error is turned into a fixed code and no text of it is kept or logged.
@@ -55,6 +59,7 @@ var (
 	WriteTimeout = 3 * time.Second  // a TOTP code has at least 4 s of validity left; the write must not outlive that margin
 	SubmitWait   = 10 * time.Second // how long after a submit the page may take to leave the document before the check
 	Poll         = 250 * time.Millisecond
+	CheckLimit   = 30 * time.Second // the whole final check, calls included, whatever the page does
 )
 
 const worldName = "protonpass_fill"
@@ -214,10 +219,55 @@ type page struct {
 	loaderID  string
 	frameID   string
 	contextID float64
+
+	// The state of the final check: its clock is the sleeps plus the time spent in calls, and it ends at CheckLimit.
+	checking bool
+	spent    time.Duration
+	sleep    func(time.Duration)
 }
 
 func (p *page) call(method string, params map[string]any, timeout time.Duration) (map[string]any, error) {
-	return p.cdp.Call(method, params, p.session, timeout)
+	if !p.checking {
+		return p.cdp.Call(method, params, p.session, timeout)
+	}
+	left := CheckLimit - p.spent
+	if left <= 0 {
+		return nil, cdp.ErrTimeout
+	}
+	started := time.Now()
+	reply, err := p.cdp.Call(method, params, p.session, min(timeout, left))
+	p.spent += time.Since(started)
+	return reply, err
+}
+
+// nap sleeps within the final check and counts the time.
+func (p *page) nap(d time.Duration) {
+	p.sleep(d)
+	p.spent += d
+}
+
+// retry runs f until it succeeds. A timeout of a browser call is tried again while CheckLimit lasts; any other error ends it at once.
+func (p *page) retry(f func() error) bool {
+	for p.spent < CheckLimit {
+		err := f()
+		if err == nil {
+			return true
+		}
+		if !errors.Is(err, cdp.ErrTimeout) {
+			return false
+		}
+		p.nap(Poll)
+	}
+	return false
+}
+
+// sync reads the identity of the current document and opens a new world when it is not the one the world was made for.
+func (p *page) sync() bool {
+	var loader string
+	if !p.retry(func() (err error) { _, loader, err = p.frame(); return }) {
+		return false
+	}
+	return loader == p.loaderID || p.retry(p.open)
 }
 
 func sub(m map[string]any, keys ...string) (map[string]any, bool) {
@@ -419,43 +469,49 @@ func (p *page) write(plan map[string]any) wrote {
 }
 
 // clean is the final check: true only when a read-back of the current top-level document found no password or code value in it.
-// wait says that a form was, or may have been, submitted, so the page gets up to SubmitWait to leave the document. One clearing, no retry.
+// wait says that a form was, or may have been, submitted, so the page gets up to SubmitWait to leave the document. One clearing, no
+// retry of the write. The time is real: sleeps and calls count, and a browser call that times out is tried again until CheckLimit.
 func (p *page) clean(nonce string, sleep func(time.Duration), wait bool) bool {
-	var waited time.Duration
+	p.sleep, p.checking, p.spent = sleep, true, 0
+	defer func() { p.checking = false }()
+	limit := SubmitWait
+	if !wait {
+		limit = 0
+	}
 	changed := false
-	if wait {
-		for !changed && waited < SubmitWait {
-			sleep(Poll)
-			waited += Poll
-			_, loader, err := p.frame()
-			if err != nil {
-				return false
-			}
-			changed = loader != p.loaderID
+	for first := true; first || (!changed && p.spent < limit); first = false {
+		if wait {
+			p.nap(Poll)
 		}
-	} else {
-		_, loader, err := p.frame()
-		if err != nil {
+		var loader string
+		if !p.retry(func() (err error) { _, loader, err = p.frame(); return }) {
 			return false
 		}
 		changed = loader != p.loaderID
 	}
-	if changed && p.open() != nil {
+	if changed && !p.retry(p.open) {
 		return false
 	}
-	for {
+	for p.spent < CheckLimit {
 		done, err := p.run(ClearJS, map[string]any{"nonce": nonce}, CDPTimeout)
+		if errors.Is(err, cdp.ErrTimeout) { // the page may have changed in the meantime
+			p.nap(Poll)
+			if !p.sync() {
+				return false
+			}
+			continue
+		}
 		if err != nil {
 			return false
 		}
 		ready := done["ready"] == true
-		if ready || waited >= SubmitWait {
+		if ready || p.spent >= SubmitWait {
 			left, isNum := done["left"].(float64)
 			return done["code"] == "ok" && ready && isNum && left == 0
 		}
-		sleep(Poll)
-		waited += Poll
+		p.nap(Poll)
 	}
+	return false
 }
 
 // Login is the whole call; it returns the result and never panics. The sleep is time.Sleep when nil.
