@@ -22,7 +22,8 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   to 1 s. With none or several such buttons, or when the button's `formaction` goes to another origin, the form is submitted with `requestSubmit()`.
   Either way, a native submission that the page did not cancel is stopped when it goes to another origin (`origin_changed`) or is a GET that would
   put the password or the code into the URL (`form_not_submittable`). These two can therefore come **after** the values were typed: the password
-  and code fields were then cleared, and nothing was sent. `ok` still means filled and submitted, not signed in; `submitted` says only that the
+  and code fields were then cleared, and the native submission was cancelled. The page's own scripts may already have sent requests of their own, which
+  the tool does not see. `ok` still means filled and submitted, not signed in; `submitted` says only that the
   click or `requestSubmit()` was done.
   **The `www` twin (`fill_www`).** Off by default. In a vault with `fill` and `fill_www` on, when no login in any vault with `fill` has exactly the page's
   origin, a login saved for its twin is used: the same scheme and port, with `www.` taken off the host or put in front of it (`https://example.com`

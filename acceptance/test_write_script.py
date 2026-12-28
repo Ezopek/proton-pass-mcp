@@ -70,8 +70,9 @@ class WriteScriptTest(BrowserCase):
             time.sleep(1.0)  # the page's own request, or the navigation, is over
             loader_now, world_now = self.world(session)
             self.run_in(session, world_now, self.clear, {"nonce": "nonce"})
-            left = self.cdp.call("Runtime.evaluate", {"expression": "Array.from(document.querySelectorAll('input')).filter(function (i) {"
-                                 "return i.name !== 'username' && i.type !== 'hidden'; }).map(function (i) { return i.value; }).join('')",
+            left = self.cdp.call("Runtime.evaluate", {"expression": "(function walk(root) { return Array.from(root.querySelectorAll('*')).map(function (e) {"
+                                 "var own = e.localName === 'input' && e.name !== 'username' && e.type !== 'hidden' ? e.value : '';"
+                                 "return own + (e.shadowRoot ? walk(e.shadowRoot) : ''); }).join(''); })(document)",
                                  "returnByValue": True}, session_id=session)["result"]["result"]["value"]
             return answer, [e["event"] for e in self.site.trace], list(self.site.attempts), left
         finally:
