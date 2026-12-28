@@ -382,7 +382,7 @@ func (w *webSocket) parse() (rxFrame, int, error) {
 	if size > uint64(MaxMessage) || uint64(len(w.message))+size > uint64(MaxMessage) { // #nosec G115 -- both are non-negative
 		return rxFrame{}, 0, ErrCDP
 	}
-	if uint64(len(b)-at) < size {
+	if len(b)-at < int(size) { // #nosec G115 -- size <= MaxMessage
 		return rxFrame{}, 0, nil
 	}
 	end := at + int(size) // #nosec G115 -- size <= MaxMessage
