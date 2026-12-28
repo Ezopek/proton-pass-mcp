@@ -222,7 +222,8 @@ type page struct {
 
 	// The state of the final check: its clock is the sleeps plus the time spent in calls, and it ends at CheckLimit.
 	checking bool
-	spent    time.Duration
+	spent    time.Duration // sleeps requested plus time in calls
+	started  time.Time     // monotonic start of the check
 	sleep    func(time.Duration)
 }
 
@@ -230,7 +231,7 @@ func (p *page) call(method string, params map[string]any, timeout time.Duration)
 	if !p.checking {
 		return p.cdp.Call(method, params, p.session, timeout)
 	}
-	left := CheckLimit - p.spent
+	left := CheckLimit - p.elapsed()
 	if left <= 0 {
 		return nil, cdp.ErrTimeout
 	}
@@ -240,15 +241,22 @@ func (p *page) call(method string, params map[string]any, timeout time.Duration)
 	return reply, err
 }
 
+// elapsed is the time of the check: the monotonic wall time, or the sum of sleeps and calls when that is more (a faked sleep takes no wall time).
+func (p *page) elapsed() time.Duration { return max(p.spent, time.Since(p.started)) }
+
 // nap sleeps within the final check and counts the time.
 func (p *page) nap(d time.Duration) {
+	d = min(d, max(CheckLimit-p.elapsed(), 0))
+	if d <= 0 {
+		return
+	}
 	p.sleep(d)
 	p.spent += d
 }
 
 // retry runs f until it succeeds. A timeout of a browser call is tried again while CheckLimit lasts; any other error ends it at once.
 func (p *page) retry(f func() error) bool {
-	for p.spent < CheckLimit {
+	for p.elapsed() < CheckLimit {
 		err := f()
 		if err == nil {
 			return true
@@ -472,14 +480,14 @@ func (p *page) write(plan map[string]any) wrote {
 // wait says that a form was, or may have been, submitted, so the page gets up to SubmitWait to leave the document. One clearing, no
 // retry of the write. The time is real: sleeps and calls count, and a browser call that times out is tried again until CheckLimit.
 func (p *page) clean(nonce string, sleep func(time.Duration), wait bool) bool {
-	p.sleep, p.checking, p.spent = sleep, true, 0
+	p.sleep, p.checking, p.spent, p.started = sleep, true, 0, time.Now()
 	defer func() { p.checking = false }()
 	limit := SubmitWait
 	if !wait {
 		limit = 0
 	}
 	changed := false
-	for first := true; first || (!changed && p.spent < limit); first = false {
+	for first := true; first || (!changed && p.elapsed() < limit); first = false {
 		if wait {
 			p.nap(Poll)
 		}
@@ -492,7 +500,7 @@ func (p *page) clean(nonce string, sleep func(time.Duration), wait bool) bool {
 	if changed && !p.retry(p.open) {
 		return false
 	}
-	for p.spent < CheckLimit {
+	for p.elapsed() < CheckLimit {
 		done, err := p.run(ClearJS, map[string]any{"nonce": nonce}, CDPTimeout)
 		if errors.Is(err, cdp.ErrTimeout) { // the page may have changed in the meantime
 			p.nap(Poll)
@@ -504,8 +512,11 @@ func (p *page) clean(nonce string, sleep func(time.Duration), wait bool) bool {
 		if err != nil {
 			return false
 		}
+		if p.elapsed() > CheckLimit { // a read-back that came after the limit does not count
+			return false
+		}
 		ready := done["ready"] == true
-		if ready || p.spent >= SubmitWait {
+		if ready || p.elapsed() >= SubmitWait {
 			left, isNum := done["left"].(float64)
 			return done["code"] == "ok" && ready && isNum && left == 0
 		}

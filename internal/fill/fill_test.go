@@ -1491,7 +1491,7 @@ func TestAPageThatNeverAnswersEndsAtTheLimitAsCleanupUnverified(t *testing.T) {
 		afterTheWrite(h, method, -1, 15*time.Millisecond, nil)
 		started := time.Now()
 		h.assertUnverified(h.tool(nil), both())
-		if took := time.Since(started); took > 2*fill.CheckLimit {
+		if took := time.Since(started); took > fill.CheckLimit+100*time.Millisecond {
 			t.Errorf("%s: the check took %v, the limit is %v", method, took, fill.CheckLimit)
 		}
 		h.wroteOnce()
