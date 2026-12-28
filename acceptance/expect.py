@@ -20,7 +20,7 @@ EXPECT = {
     "T13": (OK,),  # a page without a form that is filled and submitted (click or Enter), or a username-only step whose field only its name declares
     "T13-off": (("denied", "form_not_submittable"),),  # the page has no form and the vault has fill_formless off, or the fields are half in a form: nothing read, nothing typed
     "T13-otp-off": (("denied", "permission_denied"),),  # a code step without a form, fill_otp off
-    "T13-denied": (("denied", "origin_changed"),),  # a field owned by a foreign form, or one that gains it while typed: nothing sent
+    "T13-denied": (("denied", "origin_changed"),),  # a field owned by a foreign form, or one that gains it while typed: no native submission
     "T17": (OK,),  # a code step that opens over the old sign-in form, marked or covered: the code is typed, nothing in the old fields
     "T17-nosign": (("denied", "form_not_submittable"),),  # two forms and neither a mark nor a cover: nothing read, nothing typed
     "T17-cross": (("denied", "origin_changed"),),  # the dialog's form posts to another origin: nothing typed
