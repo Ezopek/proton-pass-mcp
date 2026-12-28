@@ -28,7 +28,8 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   click or `requestSubmit()` was done.
   **`cleanup_unverified`.** After the values were typed, `login` checks the page once more: it waits for the document to be left, clears every password
   and code field and reads them back. That check keeps going through a slow browser call (a page that is busy right after a sign-in) for at most 30 s
-  of real time, calls included, and `ok` needs a completed read-back of the current document that found no password or code in it. If the
+  of real time, calls included, and `ok` needs a completed read-back of a ready (fully loaded) document that found no password or code in it. The wait
+  for the page to leave the old document is 10 s; a new document that is still loading after that is read again until it is ready or the 30 s end. If the
   time runs out first, or a call of the check fails, the answer is `cleanup_unverified` with `contact_operator`. It means that the form **may have
   been submitted and the sign-in may have worked**: look at the page before anything else, and do not call `login` again until you have. Nothing is
   typed or submitted a second time by the check, and a second `login` would type the values again.
