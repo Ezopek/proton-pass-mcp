@@ -18,7 +18,7 @@ The server offers twenty-one tools over stdio (MCP, JSON-RPC 2.0, one message pe
   refused as `origin_changed` and nothing is written.
   **How the form is submitted.** After the values are typed, the form's only submit button is clicked (a `button` of type `submit`, or with no type,
   or an `input` of type `submit` or `image`, also one bound with `form=`; a control whose id, name, class, label, title, value or text contains, as a whole word, one of a fixed English list of exclusion words
-  such as `resend`, `cancel` or `google` is not counted; the list is English only, so a control worded in another language is not excluded, while
+  such as `resend`, `cancel` or `google` is not counted; the list is English only, while
   the count of submit buttons works whatever the language of the page; no sign-in word is needed), because some pages react to the click alone. A button that is not yet enabled is waited for up
   to 1 s. With none or several such buttons, or when the button's `formaction` goes to another origin, the form is submitted with `requestSubmit()`.
   Either way, a native submission that the page did not cancel is stopped when it goes to another origin (`origin_changed`) or is a GET that would
