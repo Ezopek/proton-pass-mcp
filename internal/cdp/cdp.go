@@ -115,8 +115,9 @@ func mapErr(err error) error {
 
 // stream is a connection with a buffered reader, so that no byte of a frame is lost to the HTTP head.
 type stream struct {
-	conn net.Conn
-	r    *bufio.Reader
+	conn   net.Conn
+	r      *bufio.Reader
+	broken bool // a write failed, perhaps half way: the outgoing frames are no longer aligned, so every later write fails
 }
 
 func newStream(conn net.Conn) *stream { return &stream{conn: conn, r: bufio.NewReader(conn)} }
@@ -147,11 +148,17 @@ func (s *stream) readHead(deadline time.Time) ([]byte, error) {
 }
 
 func (s *stream) write(data []byte, deadline time.Time) error {
+	if s.broken {
+		return ErrConnection
+	}
 	if min := time.Now().Add(time.Millisecond); deadline.Before(min) {
 		deadline = min
 	}
 	_ = s.conn.SetWriteDeadline(deadline)
 	_, err := s.conn.Write(data)
+	if err != nil {
+		s.broken = true
+	}
 	return mapErr(err)
 }
 
@@ -224,7 +231,12 @@ func httpGetJSON(s *stream, hostHeader, path string, deadline time.Time) (map[st
 
 // webSocket sends and receives text messages of RFC 6455 as a client: masked frames out, fragments reassembled, ping answered, no
 // extensions, no Origin.
-type webSocket struct{ s *stream }
+type webSocket struct {
+	s       *stream
+	rx      []byte // bytes read and not yet part of a complete frame
+	message []byte // the fragments of a message that is not complete
+	started bool
+}
 
 func (w *webSocket) handshake(hostHeader, path string, deadline time.Time) error {
 	raw := make([]byte, 16)
@@ -277,69 +289,104 @@ func (w *webSocket) sendText(text []byte, deadline time.Time) error {
 	return w.sendFrame(0x1, text, deadline)
 }
 
-// recvText is the next complete text message, ErrTimeout at the deadline, or ErrConnection / ErrCDP.
+// recvText is the next complete text message, ErrTimeout at the deadline, or ErrConnection / ErrCDP. A deadline may pass in the middle
+// of a frame or of a fragmented message: the bytes already read stay in w.rx and w.message and the next call resumes there, so a
+// timeout never leaves the stream misframed.
 func (w *webSocket) recvText(deadline time.Time) ([]byte, error) {
-	var message []byte
-	started := false
 	for {
-		two, err := w.s.readExact(2, deadline)
+		frame, err := w.frame(deadline)
 		if err != nil {
 			return nil, err
 		}
-		first, second := two[0], two[1]
-		fin, opcode, masked, size := first&0x80 != 0, first&0x0F, second&0x80 != 0, uint64(second&0x7F)
-		if first&0x70 != 0 || masked {
-			return nil, ErrCDP // no extension is negotiated; a server never masks
-		}
-		switch size {
-		case 126:
-			b, err := w.s.readExact(2, deadline)
-			if err != nil {
-				return nil, err
-			}
-			size = uint64(binary.BigEndian.Uint16(b))
-		case 127:
-			b, err := w.s.readExact(8, deadline)
-			if err != nil {
-				return nil, err
-			}
-			size = binary.BigEndian.Uint64(b)
-		}
-		if size > uint64(MaxMessage) || uint64(len(message))+size > uint64(MaxMessage) { // #nosec G115 -- both are non-negative
-			return nil, ErrCDP
-		}
-		var payload []byte
-		if size > 0 {
-			if payload, err = w.s.readExact(int(size), deadline); err != nil {
-				return nil, err
-			}
-		}
-		if opcode >= 0x8 { // control frame
-			if !fin || size > 125 {
+		if frame.opcode >= 0x8 { // control frame
+			if !frame.fin || len(frame.payload) > 125 {
 				return nil, ErrCDP
 			}
-			if opcode == 0x8 {
+			if frame.opcode == 0x8 {
 				return nil, ErrConnection
 			}
-			if opcode == 0x9 {
-				if err := w.sendFrame(0xA, payload, deadline); err != nil {
+			if frame.opcode == 0x9 {
+				if err := w.sendFrame(0xA, frame.payload, deadline); err != nil {
 					return nil, err
 				}
 			}
 			continue
 		}
-		if (opcode != 0x0 && opcode != 0x1) || (opcode == 0x0) != started {
+		if (frame.opcode != 0x0 && frame.opcode != 0x1) || (frame.opcode == 0x0) != w.started {
 			return nil, ErrCDP // a binary message, a continuation out of order or a new message inside one
 		}
-		started = true
-		message = append(message, payload...)
-		if fin {
+		w.started = true
+		w.message = append(w.message, frame.payload...)
+		if frame.fin {
+			message := w.message
+			w.message, w.started = nil, false
 			if !utf8.Valid(message) {
 				return nil, ErrCDP
 			}
 			return message, nil
 		}
 	}
+}
+
+type rxFrame struct {
+	fin     bool
+	opcode  byte
+	payload []byte
+}
+
+// frame is the next complete frame. Bytes read before the deadline stay in w.rx; a frame is consumed only when all of it is there.
+func (w *webSocket) frame(deadline time.Time) (rxFrame, error) {
+	for {
+		if f, used, err := w.parse(); err != nil {
+			return rxFrame{}, err
+		} else if used > 0 {
+			w.rx = w.rx[used:]
+			return f, nil
+		}
+		_ = w.s.conn.SetReadDeadline(deadline)
+		chunk := make([]byte, 4096)
+		n, err := w.s.r.Read(chunk)
+		w.rx = append(w.rx, chunk[:n]...)
+		if err != nil && n == 0 {
+			return rxFrame{}, mapErr(err)
+		}
+	}
+}
+
+// parse reads one frame from the start of w.rx; used is 0 while the frame is incomplete.
+func (w *webSocket) parse() (rxFrame, int, error) {
+	b := w.rx
+	if len(b) < 2 {
+		return rxFrame{}, 0, nil
+	}
+	first, second := b[0], b[1]
+	fin, opcode, masked, size := first&0x80 != 0, first&0x0F, second&0x80 != 0, uint64(second&0x7F)
+	if first&0x70 != 0 || masked {
+		return rxFrame{}, 0, ErrCDP // no extension is negotiated; a server never masks
+	}
+	at := 2
+	switch size {
+	case 126:
+		if len(b) < at+2 {
+			return rxFrame{}, 0, nil
+		}
+		size = uint64(binary.BigEndian.Uint16(b[at:]))
+		at += 2
+	case 127:
+		if len(b) < at+8 {
+			return rxFrame{}, 0, nil
+		}
+		size = binary.BigEndian.Uint64(b[at:])
+		at += 8
+	}
+	if size > uint64(MaxMessage) || uint64(len(w.message))+size > uint64(MaxMessage) { // #nosec G115 -- both are non-negative
+		return rxFrame{}, 0, ErrCDP
+	}
+	if uint64(len(b)-at) < size {
+		return rxFrame{}, 0, nil
+	}
+	end := at + int(size) // #nosec G115 -- size <= MaxMessage
+	return rxFrame{fin: fin, opcode: opcode, payload: append([]byte(nil), b[at:end]...)}, end, nil
 }
 
 func (w *webSocket) close() {
